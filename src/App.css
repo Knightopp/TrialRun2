@@ -126,7 +126,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 6.5rem 3.5rem 2rem;
+  padding: 6.5rem 3.5rem 6.5rem;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -274,6 +274,9 @@
   flex-direction: column;
   align-items: flex-start;
   margin: 1.5rem 0 2rem;
+  padding-right: 7.5rem;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 /* TechText container with exact positioning */
@@ -637,6 +640,7 @@
   .hero-center-typography {
     margin: 1rem 0;
     width: 100%;
+    padding-right: 0;
   }
 
   .hero-techt-box {
