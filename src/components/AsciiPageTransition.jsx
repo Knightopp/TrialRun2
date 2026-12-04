@@ -110,7 +110,7 @@ export function AsciiCurtainStage({
 export function AsciiTransitionProvider({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [phase, setPhase] = useState('idle'); // 'idle' | 'prewarm' | 'rising' | 'revealing'
+  const [phase, setPhase] = useState('idle'); // 'idle' | 'prewarm' | 'rising' | 'holding' | 'revealing'
   const [curtainVariant, setCurtainVariant] = useState('mono');
   const phaseRef = useRef('idle');
   const pendingRef = useRef(null);
@@ -144,15 +144,21 @@ export function AsciiTransitionProvider({ children }) {
         setTimeout(() => options.onSwitched(), 60);
       }
     }
-    phaseRef.current = 'revealing';
-    setPhase('revealing');
-    const doneId = setTimeout(() => {
-      phaseRef.current = 'idle';
-      pendingRef.current = null;
-      switchedRef.current = false;
-      setPhase('idle');
-    }, 600);
-    timersRef.current.push(doneId);
+    // Hold 100% opaque curtain briefly so destination route & its WebGL background fully paint before fading out
+    phaseRef.current = 'holding';
+    setPhase('holding');
+    const revealId = setTimeout(() => {
+      phaseRef.current = 'revealing';
+      setPhase('revealing');
+      const doneId = setTimeout(() => {
+        phaseRef.current = 'idle';
+        pendingRef.current = null;
+        switchedRef.current = false;
+        setPhase('idle');
+      }, 600);
+      timersRef.current.push(doneId);
+    }, 240);
+    timersRef.current.push(revealId);
   }, [navigate]);
 
   const transitionNavigate = useCallback(
@@ -203,11 +209,12 @@ export function AsciiTransitionProvider({ children }) {
       const riseId = setTimeout(() => {
         phaseRef.current = 'rising';
         setPhase('rising');
+        // Generous fallback well beyond 1.25s glide so onTransitionEnd drives the switch cleanly
         const safetyId = setTimeout(() => {
           completeCoverAndSwitch();
-        }, 1600);
+        }, 2300);
         timersRef.current.push(safetyId);
-      }, 100);
+      }, 120);
       timersRef.current.push(riseId);
     },
     [clearTimers, completeCoverAndSwitch, location.pathname, navigate]
@@ -219,10 +226,10 @@ export function AsciiTransitionProvider({ children }) {
       {phase !== 'idle' && (
         <AsciiCurtainStage
           asciiMounted={true}
-          curtainRising={phase === 'rising' || phase === 'revealing'}
+          curtainRising={phase === 'rising' || phase === 'holding' || phase === 'revealing'}
           opacity={phase === 'revealing' ? 0 : 1}
           asciiOpacity={0.94}
-          durationSec={1.35}
+          durationSec={1.25}
           zIndex={99999999}
           variant={curtainVariant}
           onRiseComplete={completeCoverAndSwitch}
