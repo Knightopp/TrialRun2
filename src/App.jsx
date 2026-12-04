@@ -389,8 +389,16 @@ export default function App() {
   const [selectedEventTrack, setSelectedEventTrack] = useState('');
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
 
-  // Initial loader states
-  const [isAppLoading, setIsAppLoading] = useState(true);
+  // Initial loader states (dedicated sub-routes skip home splash slide)
+  const [isAppLoading, setIsAppLoading] = useState(
+    () =>
+      !(
+        location.pathname.startsWith('/register') ||
+        location.pathname.startsWith('/profile') ||
+        location.pathname.startsWith('/admin') ||
+        location.pathname.startsWith('/copper')
+      )
+  );
   const [eventsLoaded, setEventsLoaded] = useState(false);
 
   // Registration form states with robust instant localStorage initializers
@@ -1169,7 +1177,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       window.history.scrollRestoration = 'manual';
     }
     window.scrollTo(0, 0);
-    if (!isProfilePage && !isAdminPage && !isCopperPage) {
+    if (!isProfilePage && !isAdminPage && !isCopperPage && !isRegisterPage) {
       document.body.style.overflow = 'hidden';
     }
 
@@ -1922,8 +1930,8 @@ See you at *SRISHTI 2.7*! 🚀`;
       {/* Main App Content that slides up */}
       <div
         style={{
-          transition: 'transform 0.8s cubic-bezier(0.77, 0, 0.175, 1)',
-          transform: isAppLoading ? 'translateY(100vh)' : 'translateY(0)',
+          transition: isAppLoading ? 'transform 0.8s cubic-bezier(0.77, 0, 0.175, 1)' : 'none',
+          transform: isAppLoading ? 'translateY(100vh)' : 'none',
           minHeight: '100vh',
           width: '100%',
         }}
@@ -1967,17 +1975,13 @@ See you at *SRISHTI 2.7*! 🚀`;
               {/* Blue GradientASCII Background matching Profile architecture */}
               <div style={{
                 position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '140vh',
-                transform: 'translate3d(0, -40vh, 0)',
-                zIndex: -1,
+                inset: 0,
+                zIndex: 0,
                 pointerEvents: 'none',
                 overflow: 'hidden',
                 backgroundColor: '#030712',
                 backgroundImage: `
-                  radial-gradient(circle at 12% 35%, rgba(56, 189, 248, 0.09), transparent 46%),
+                  radial-gradient(circle at 12% 12%, rgba(56, 189, 248, 0.09), transparent 46%),
                   radial-gradient(rgba(165, 216, 255, 0.075) 1px, transparent 1px)
                 `,
                 backgroundSize: '100% 100%, 24px 24px'
