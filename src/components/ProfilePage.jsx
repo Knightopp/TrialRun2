@@ -190,49 +190,21 @@ export default function ProfilePage() {
   const getEventTrackMeta = (eventName = '', category = '') => {
     const hay = `${category} ${eventName}`.toLowerCase();
     if (/robot|tracebot|bot|hardware/.test(hay)) {
-      return { label: 'ROBOTICS', color: '#10b981', glow: 'rgba(16, 185, 129, 0.22)', icon: <FiCpu size={15} /> };
+      return { label: 'ROBOTICS', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiCpu size={15} /> };
     }
     if (/cultural|waltz|dance|music|art/.test(hay)) {
-      return { label: 'CULTURAL', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.22)', icon: <FiMusic size={15} /> };
+      return { label: 'CULTURAL', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiMusic size={15} /> };
     }
     if (/treasure|hunt|mind|quiz|puzzle|fun/.test(hay)) {
-      return { label: 'ARENA', color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.22)', icon: <FiCompass size={15} /> };
+      return { label: 'ARENA', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiCompass size={15} /> };
     }
     if (/hack|ai|ideathon/.test(hay)) {
-      return { label: 'HACKATHON', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiZap size={15} /> };
+      return { label: 'HACKATHON', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiZap size={15} /> };
     }
     if (/code|coding|debug|sprint|relay/.test(hay)) {
-      return { label: 'TECH', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiCode size={15} /> };
+      return { label: 'TECH', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiCode size={15} /> };
     }
-    return { label: (category || 'TECH').toUpperCase(), color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiTerminal size={15} /> };
-  };
-
-  const getEventCountdownBadge = (rawDate, isVerified, isAttended) => {
-    if (!isVerified && !isAttended) {
-      return { label: 'PENDING', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' };
-    }
-    if (isAttended) {
-      return { label: 'COMPLETED', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' };
-    }
-    if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const evDay = new Date(`${rawDate}T00:00:00`);
-      const diffDays = Math.round((evDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays < 0) {
-        return { label: 'COMPLETED', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' };
-      }
-      if (diffDays === 0) {
-        return { label: 'TODAY', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.45)' };
-      }
-      if (diffDays === 1) {
-        return { label: 'TOMORROW', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.4)' };
-      }
-      if (diffDays <= 30) {
-        return { label: `IN ${diffDays} DAYS`, color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' };
-      }
-    }
-    return { label: 'UPCOMING', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.1)', border: 'rgba(148, 163, 184, 0.25)' };
+    return { label: (category || 'TECH').toUpperCase(), color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiTerminal size={15} /> };
   };
 
   const handleShareOrVerifyCert = async (certItem, previewObj) => {
@@ -1293,13 +1265,12 @@ See you at *SRISHTI 2.7*! 🚀`;
   return (
     <div style={{
       minHeight: '100vh',
-      backgroundColor: '#06080c',
+      backgroundColor: '#050507',
       backgroundImage: `
-        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.06), transparent 46%),
-        radial-gradient(circle at 86% 24%, rgba(14, 165, 233, 0.045), transparent 44%),
-        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)
+        radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.045), transparent 46%),
+        radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
       `,
-      backgroundSize: '100% 100%, 100% 100%, 24px 24px',
+      backgroundSize: '100% 100%, 24px 24px',
       color: '#fff',
       fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
       padding: '2rem',
@@ -1325,8 +1296,8 @@ See you at *SRISHTI 2.7*! 🚀`;
         }
         .profile-cert-thumb-card:hover {
           transform: translateY(-3px);
-          border-color: rgba(56, 189, 248, 0.42) !important;
-          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+          border-color: rgba(255, 255, 255, 0.42) !important;
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
         }
         @media (max-width: 640px) {
           .profile-cert-gallery-grid {
@@ -1420,17 +1391,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                       alignItems: 'center',
                       gap: '0.5rem',
                       padding: '0.65rem 1.25rem',
-                      backgroundColor: 'rgba(56, 189, 248, 0.1)',
-                      color: '#38bdf8',
-                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.24)',
                       borderRadius: '10px',
                       cursor: 'pointer',
                       fontWeight: '600',
                       fontSize: '0.88rem',
                       transition: 'all 0.2s ease'
                     }}
-                    onMouseOver={e => e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.2)'}
-                    onMouseOut={e => e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.1)'}
+                    onMouseOver={e => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.14)'}
+                    onMouseOut={e => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)'}
                   >
                     <FiShield size={15} /> Admin Command Center
                   </button>
@@ -1507,7 +1478,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                           style={{
                             background: 'none',
                             border: 'none',
-                            color: '#38bdf8',
+                            color: '#ffffff',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '0.45rem',
@@ -1517,7 +1488,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                             padding: 0,
                             transition: 'opacity 0.2s ease'
                           }}
-                          onMouseOver={e => e.currentTarget.style.opacity = '0.75'}
+                          onMouseOver={e => e.currentTarget.style.opacity = '0.7'}
                           onMouseOut={e => e.currentTarget.style.opacity = '1'}
                         >
                           <FiEdit2 size={14} />
@@ -1729,13 +1700,13 @@ See you at *SRISHTI 2.7*! 🚀`;
                               <FiCreditCard size={18} />
                               <span>Digital Entry Pass</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.88rem', fontWeight: '600', color: isVerified ? '#10b981' : '#f59e0b' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.88rem', fontWeight: '600', color: isVerified ? '#ffffff' : '#a1a1aa' }}>
                               <span style={{
                                 width: '7px',
                                 height: '7px',
                                 borderRadius: '50%',
-                                backgroundColor: isVerified ? '#10b981' : '#f59e0b',
-                                boxShadow: isVerified ? '0 0 8px #10b981' : '0 0 8px #f59e0b'
+                                backgroundColor: isVerified ? '#ffffff' : '#71717a',
+                                boxShadow: isVerified ? '0 0 8px rgba(255, 255, 255, 0.65)' : 'none'
                               }}></span>
                               <span>{isVerified ? 'Verified' : 'Pending Approval'}</span>
                             </div>
@@ -1806,10 +1777,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       </h4>
 
                                       <div style={{ position: 'relative', padding: '8px' }}>
-                                        <div style={{ position: 'absolute', top: 0, left: 0, width: '14px', height: '14px', borderTop: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '4px 0 0 0' }}></div>
-                                        <div style={{ position: 'absolute', top: 0, right: 0, width: '14px', height: '14px', borderTop: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 4px 0 0' }}></div>
-                                        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '14px', height: '14px', borderBottom: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '0 0 0 4px' }}></div>
-                                        <div style={{ position: 'absolute', bottom: 0, right: 0, width: '14px', height: '14px', borderBottom: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 0 4px 0' }}></div>
+                                        <div style={{ position: 'absolute', top: 0, left: 0, width: '14px', height: '14px', borderTop: '4px solid #000000', borderLeft: '4px solid #000000', borderRadius: '4px 0 0 0' }}></div>
+                                        <div style={{ position: 'absolute', top: 0, right: 0, width: '14px', height: '14px', borderTop: '4px solid #000000', borderRight: '4px solid #000000', borderRadius: '0 4px 0 0' }}></div>
+                                        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '14px', height: '14px', borderBottom: '4px solid #000000', borderLeft: '4px solid #000000', borderRadius: '0 0 0 4px' }}></div>
+                                        <div style={{ position: 'absolute', bottom: 0, right: 0, width: '14px', height: '14px', borderBottom: '4px solid #000000', borderRight: '4px solid #000000', borderRadius: '0 0 4px 0' }}></div>
 
                                         <QRCodeSVG
                                           value={signedPassQr || passCode}
@@ -1869,10 +1840,10 @@ See you at *SRISHTI 2.7*! 🚀`;
 
                                   <div style={{ position: 'relative', zIndex: 1 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.65rem' }}>
-                                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', color: '#e2e8f0', letterSpacing: '0.2em', lineHeight: 1.4 }}>
-                                        SRISHTI 2.7<br/><span style={{ color: '#38bdf8' }}>DELEGATE PASS</span>
+                                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', color: '#e4e4e7', letterSpacing: '0.2em', lineHeight: 1.4 }}>
+                                        SRISHTI 2.7<br/><span style={{ color: '#ffffff' }}>DELEGATE PASS</span>
                                       </div>
-                                      <div style={{ height: '2px', width: '50px', background: 'linear-gradient(90deg, #38bdf8, transparent)' }}></div>
+                                      <div style={{ height: '2px', width: '50px', background: 'linear-gradient(90deg, #ffffff, transparent)' }}></div>
                                     </div>
 
                                     <h3 style={{
@@ -1882,17 +1853,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       lineHeight: 1.05,
                                       textTransform: 'uppercase',
                                       letterSpacing: '-0.02em',
-                                      background: 'linear-gradient(180deg, #ffffff 40%, #38bdf8 100%)',
+                                      background: 'linear-gradient(180deg, #ffffff 45%, #a1a1aa 100%)',
                                       WebkitBackgroundClip: 'text',
                                       WebkitTextFillColor: 'transparent',
-                                      filter: 'drop-shadow(0 0 20px rgba(56,189,248,0.5))'
+                                      filter: 'drop-shadow(0 0 18px rgba(255,255,255,0.22))'
                                     }}>
                                       {attendeeName}
                                     </h3>
 
                                     <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', marginBottom: '0.65rem' }}>
-                                      <div style={{ width: '4px', height: '20px', background: '#38bdf8', borderRadius: '2px', boxShadow: '0 0 10px #38bdf8' }}></div>
-                                      <p style={{ color: '#94a3b8', fontSize: '0.88rem', margin: 0, fontWeight: 500 }}>
+                                      <div style={{ width: '4px', height: '20px', background: '#ffffff', borderRadius: '2px', boxShadow: '0 0 10px rgba(255, 255, 255, 0.35)' }}></div>
+                                      <p style={{ color: '#a1a1aa', fontSize: '0.88rem', margin: 0, fontWeight: 500 }}>
                                         {college}
                                       </p>
                                     </div>
@@ -1906,9 +1877,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                             fontWeight: '700',
                                             padding: '0.2rem 0.55rem',
                                             borderRadius: '6px',
-                                            background: 'rgba(56, 189, 248, 0.12)',
-                                            border: '1px solid rgba(56, 189, 248, 0.35)',
-                                            color: '#38bdf8',
+                                            background: 'rgba(255, 255, 255, 0.08)',
+                                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                                            color: '#ffffff',
                                             letterSpacing: '0.04em',
                                             textTransform: 'uppercase',
                                             whiteSpace: 'nowrap'
@@ -1922,9 +1893,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           fontWeight: '700',
                                           padding: '0.2rem 0.55rem',
                                           borderRadius: '6px',
-                                          background: 'rgba(56, 189, 248, 0.12)',
-                                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                                          color: '#38bdf8',
+                                          background: 'rgba(255, 255, 255, 0.08)',
+                                          border: '1px solid rgba(255, 255, 255, 0.25)',
+                                          color: '#ffffff',
                                           letterSpacing: '0.04em',
                                           textTransform: 'uppercase',
                                           whiteSpace: 'nowrap'
@@ -1933,7 +1904,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         </span>
                                       )}
                                       {eventsList.length > 3 && (
-                                        <span style={{ fontSize: '0.68rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', fontWeight: 'bold' }}>
+                                        <span style={{ fontSize: '0.68rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.14)', color: '#ffffff', fontWeight: 'bold' }}>
                                           +{eventsList.length - 3} more
                                         </span>
                                       )}
@@ -1941,13 +1912,13 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   </div>
 
                                   <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 'auto', paddingTop: '0.35rem' }}>
-                                    <div style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', padding: '0.5rem 1rem', borderRadius: '12px', border: '1px solid rgba(56,189,248,0.3)', display: 'inline-flex', flexDirection: 'column', gap: '0.2rem', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
-                                      <span style={{ fontSize: '0.62rem', color: '#94a3b8', letterSpacing: '0.1em' }}>STATUS</span>
+                                    <div style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', padding: '0.5rem 1rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.24)', display: 'inline-flex', flexDirection: 'column', gap: '0.2rem', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
+                                      <span style={{ fontSize: '0.62rem', color: '#a1a1aa', letterSpacing: '0.1em' }}>STATUS</span>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                                        <div style={{ width: '16px', height: '16px', background: isVerified ? '#10b981' : '#f59e0b', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: isVerified ? '0 0 10px #10b981' : '0 0 10px #f59e0b' }}>
-                                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                        <div style={{ width: '16px', height: '16px', background: isVerified ? '#ffffff' : '#52525b', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: isVerified ? '0 0 10px rgba(255,255,255,0.45)' : 'none' }}>
+                                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={isVerified ? '#000000' : '#ffffff'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                         </div>
-                                        <span style={{ color: isVerified ? '#10b981' : '#f59e0b', fontWeight: 'bold', fontSize: '0.98rem', letterSpacing: '0.05em' }}>
+                                        <span style={{ color: isVerified ? '#ffffff' : '#a1a1aa', fontWeight: 'bold', fontSize: '0.98rem', letterSpacing: '0.05em' }}>
                                           {statusText}
                                         </span>
                                       </div>
@@ -2055,7 +2026,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 backdropFilter: 'blur(10px)',
                                 WebkitBackdropFilter: 'blur(10px)',
                                 borderRadius: '16px',
-                                border: '1px dashed rgba(245, 158, 11, 0.45)',
+                                border: '1px dashed rgba(255, 255, 255, 0.28)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
@@ -2069,20 +2040,20 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   width: '48px',
                                   height: '48px',
                                   borderRadius: '50%',
-                                  background: 'rgba(245, 158, 11, 0.15)',
-                                  border: '1px solid rgba(245, 158, 11, 0.5)',
+                                  background: 'rgba(255, 255, 255, 0.08)',
+                                  border: '1px solid rgba(255, 255, 255, 0.28)',
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
                                   marginBottom: '0.75rem'
                                 }}>
-                                  <FiLock size={22} color="#f59e0b" />
+                                  <FiLock size={22} color="#ffffff" />
                                 </div>
 
                                 <div style={{
                                   fontFamily: 'var(--font-mono)',
                                   fontSize: '0.75rem',
-                                  color: '#f59e0b',
+                                  color: '#a1a1aa',
                                   letterSpacing: '0.16em',
                                   fontWeight: 'bold',
                                   marginBottom: '0.35rem'
@@ -2164,7 +2135,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                               onMouseOver={e => e.currentTarget.style.color = '#ffffff'}
                               onMouseOut={e => e.currentTarget.style.color = '#cbd5e1'}
                             >
-                              <FiMail size={16} color="#38bdf8" />
+                              <FiMail size={16} color="#ffffff" />
                               <span>{emailingPass ? 'Sending...' : 'Send to Email'}</span>
                             </button>
 
@@ -2188,7 +2159,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                               onMouseOver={e => e.currentTarget.style.color = '#ffffff'}
                               onMouseOut={e => e.currentTarget.style.color = '#cbd5e1'}
                             >
-                              <FaWhatsapp size={17} color="#25D366" />
+                              <FaWhatsapp size={17} color="#ffffff" />
                               <span>{sendingWhatsApp ? 'Sending...' : (hasSentWhatsApp ? 'Send Again to WhatsApp' : 'Send to WhatsApp')}</span>
                             </button>
 
@@ -2197,8 +2168,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 onClick={() => setIsTicketTorn(false)}
                                 style={{
                                   background: 'none',
-                                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                                  color: '#38bdf8',
+                                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                                  color: '#ffffff',
                                   fontSize: '0.85rem',
                                   fontWeight: '500',
                                   cursor: 'pointer',
@@ -2219,7 +2190,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                             <div style={{
                               marginTop: '0.75rem',
                               fontSize: '0.85rem',
-                              color: emailPassMsg.type === 'success' ? '#10b981' : '#ef4444',
+                              color: emailPassMsg.type === 'success' ? '#ffffff' : '#d4d4d8',
                               fontWeight: '500'
                             }}>
                               {emailPassMsg.text}
@@ -2230,7 +2201,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                             <div style={{
                               marginTop: '0.75rem',
                               fontSize: '0.85rem',
-                              color: whatsAppPassMsg.type === 'success' ? '#4ade80' : '#ef4444',
+                              color: whatsAppPassMsg.type === 'success' ? '#ffffff' : '#d4d4d8',
                               fontWeight: '500',
                               display: 'flex',
                               alignItems: 'center',
@@ -2245,7 +2216,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   style={{
                                     background: 'none',
                                     border: 'none',
-                                    color: '#38bdf8',
+                                    color: '#ffffff',
                                     textDecoration: 'underline',
                                     cursor: 'pointer',
                                     fontSize: '0.82rem',
@@ -2283,16 +2254,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                       gap: '0.85rem'
                     }}>
                       <div className="profile-display-title" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.22rem', fontWeight: '700', letterSpacing: '-0.02em' }}>
-                        <FiCalendar size={18} color="#38bdf8" />
+                        <FiCalendar size={18} color="#ffffff" />
                         <span>Registered Competitions</span>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         <span className="profile-mono-meta" style={{
                           fontSize: '0.72rem',
-                          color: '#94a3b8',
+                          color: '#a1a1aa',
                           background: 'rgba(255, 255, 255, 0.04)',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          border: '1px solid rgba(255, 255, 255, 0.12)',
                           padding: '0.28rem 0.65rem',
                           borderRadius: '9999px'
                         }}>
@@ -2322,8 +2293,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                             height: '32px',
                             borderRadius: '9px',
                             backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            color: '#38bdf8',
+                            border: '1px solid rgba(255, 255, 255, 0.14)',
+                            color: '#ffffff',
                             cursor: 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -2331,12 +2302,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                             transition: 'all 0.2s ease'
                           }}
                           onMouseOver={e => {
-                            e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.14)';
-                            e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+                            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
+                            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.35)';
                           }}
                           onMouseOut={e => {
                             e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+                            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.14)';
                           }}
                         >
                           <FiRefreshCw size={14} />
@@ -2383,23 +2354,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                           top: '18px',
                           bottom: '18px',
                           width: '1.5px',
-                          background: 'linear-gradient(180deg, rgba(56, 189, 248, 0.55) 0%, rgba(148, 163, 184, 0.25) 60%, rgba(148, 163, 184, 0.06) 100%)'
+                          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.15) 60%, rgba(255, 255, 255, 0.05) 100%)'
                         }} />
 
                         {sortedRegistrations.map((reg, idx) => {
-                          const isVerified =
-                            reg.payment_status === 'verified' ||
-                            reg.payment_status === 'paid' ||
-                            reg.payment_status === 'free' ||
-                            reg.status === 'verified';
-                          const isAttended = Boolean(eventAttendance[reg.event_id]);
                           const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Coding and Debugging';
                           const venueName = reg.events?.venue || 'Campus Venue';
                           const regKey = String(reg.event_id || reg.events?.id || `reg-${idx}`);
                           const isCertSelected = selectedCertKey === regKey;
 
                           const track = getEventTrackMeta(eventName, reg.events?.category);
-                          const statusBadge = getEventCountdownBadge(reg.events?.date, isVerified, isAttended);
 
                           // Format date (e.g. 12 DEC 2026)
                           let eventDate = reg.events?.date || '12 Dec 2026';
@@ -2439,9 +2403,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 width: '13px',
                                 height: '13px',
                                 borderRadius: '50%',
-                                backgroundColor: isCertSelected ? '#38bdf8' : '#090d16',
-                                border: `2px solid ${isCertSelected ? '#e0f2fe' : track.color}`,
-                                boxShadow: isCertSelected ? '0 0 12px rgba(56, 189, 248, 0.8)' : `0 0 8px ${track.glow}`,
+                                backgroundColor: isCertSelected ? '#ffffff' : '#09090b',
+                                border: `2px solid ${isCertSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.4)'}`,
+                                boxShadow: isCertSelected ? '0 0 12px rgba(255, 255, 255, 0.45)' : 'none',
                                 zIndex: 2,
                                 transition: 'all 0.2s ease'
                               }} />
@@ -2455,12 +2419,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
                                   padding: '1rem 1.2rem 1rem 1.35rem',
-                                  backgroundColor: isCertSelected ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.02)',
+                                  backgroundColor: isCertSelected ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.02)',
                                   backdropFilter: isCertSelected ? 'blur(12px)' : 'none',
                                   WebkitBackdropFilter: isCertSelected ? 'blur(12px)' : 'none',
-                                  border: isCertSelected ? '1px solid rgba(56, 189, 248, 0.52)' : '1px solid rgba(255, 255, 255, 0.07)',
+                                  border: isCertSelected ? '1px solid rgba(255, 255, 255, 0.45)' : '1px solid rgba(255, 255, 255, 0.08)',
                                   boxShadow: isCertSelected
-                                    ? 'inset 0 0 26px rgba(56, 189, 248, 0.09), 0 10px 28px rgba(0, 0, 0, 0.5)'
+                                    ? 'inset 0 0 24px rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.5)'
                                     : 'none',
                                   borderRadius: '14px',
                                   transition: 'all 0.2s ease',
@@ -2470,41 +2434,39 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 onMouseOver={e => {
                                   if (!isCertSelected) {
                                     e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)';
                                   }
                                 }}
                                 onMouseOut={e => {
                                   if (!isCertSelected) {
                                     e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
-                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.07)';
+                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
                                   }
                                 }}
                               >
-                                {/* 2px Color-Coded Left Track Accent Bar */}
+                                {/* 2px Minimal White Left Accent Bar */}
                                 <div style={{
                                   position: 'absolute',
                                   left: 0,
                                   top: 0,
                                   bottom: 0,
-                                  width: '2.5px',
-                                  backgroundColor: track.color,
-                                  boxShadow: `0 0 10px ${track.glow}`
+                                  width: '2px',
+                                  backgroundColor: isCertSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.35)'
                                 }} />
 
-                                {/* Left Info with Crisp Vector Track Icon */}
+                                {/* Left Info with Crisp Minimal White Vector Icon */}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem', minWidth: 0 }}>
                                   <div style={{
                                     width: '40px',
                                     height: '40px',
                                     borderRadius: '11px',
                                     backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                                    border: `1px solid ${isCertSelected ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
-                                    color: track.color,
+                                    border: `1px solid ${isCertSelected ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.12)'}`,
+                                    color: '#ffffff',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    flexShrink: 0,
-                                    boxShadow: isCertSelected ? `0 0 14px ${track.glow}` : 'none'
+                                    flexShrink: 0
                                   }}>
                                     {track.icon}
                                   </div>
@@ -2514,7 +2476,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       <span className="profile-mono-meta" style={{
                                         fontSize: '0.62rem',
                                         fontWeight: '700',
-                                        color: track.color
+                                        color: '#a1a1aa'
                                       }}>
                                         {track.label}
                                       </span>
@@ -2548,21 +2510,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   </div>
                                 </div>
 
-                                {/* Right Dynamic Countdown / Status Pill & Chevron */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexShrink: 0 }}>
-                                  <span className="profile-mono-meta" style={{
-                                    padding: '0.3rem 0.65rem',
-                                    borderRadius: '9999px',
-                                    backgroundColor: statusBadge.bg,
-                                    border: `1px solid ${statusBadge.border}`,
-                                    color: statusBadge.color,
-                                    fontSize: '0.65rem',
-                                    fontWeight: '700'
-                                  }}>
-                                    {statusBadge.label}
-                                  </span>
-
-                                  <FiChevronRight size={15} color={isCertSelected ? '#38bdf8' : '#52525b'} />
+                                {/* Right Minimal White Clock Icon & Chevron */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+                                  <FiClock size={14} color="#ffffff" style={{ opacity: isCertSelected ? 1 : 0.72 }} />
+                                  <FiChevronRight size={15} color={isCertSelected ? '#ffffff' : '#52525b'} />
                                 </div>
                               </div>
                             </div>
@@ -2583,16 +2534,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                       gap: '1rem'
                     }}>
                       <div className="profile-display-title" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.22rem', fontWeight: '700', letterSpacing: '-0.02em' }}>
-                        <FiAward size={18} color="#38bdf8" />
+                        <FiAward size={18} color="#ffffff" />
                         <span>Event Certificates</span>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
                         <span className="profile-mono-meta" style={{
                           fontSize: '0.72rem',
-                          color: isCertPortalLocked ? '#fbbf24' : '#94a3b8',
-                          background: isCertPortalLocked ? 'rgba(245, 158, 11, 0.1)' : 'rgba(255, 255, 255, 0.04)',
-                          border: isCertPortalLocked ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
+                          color: '#d4d4d8',
+                          background: 'rgba(255, 255, 255, 0.05)',
+                          border: '1px solid rgba(255, 255, 255, 0.16)',
                           padding: '0.28rem 0.65rem',
                           borderRadius: '9999px'
                         }}>
@@ -2608,9 +2559,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                             disabled={downloadingAllCerts}
                             style={{
                               padding: '0.42rem 0.85rem',
-                              backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                              color: '#38bdf8',
-                              border: '1px solid rgba(56, 189, 248, 0.35)',
+                              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                              color: '#ffffff',
+                              border: '1px solid rgba(255, 255, 255, 0.25)',
                               borderRadius: '8px',
                               fontSize: '0.76rem',
                               fontWeight: '600',
@@ -2651,22 +2602,14 @@ See you at *SRISHTI 2.7*! 🚀`;
 
                       return (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                          {/* Trophy Case Spotlight Stage */}
+                          {/* Trophy Case Spotlight Stage (Monochrome) */}
                           <div style={{
                             position: 'relative',
                             borderRadius: '20px',
                             padding: '1.35rem',
-                            background: isCertPortalLocked
-                              ? 'radial-gradient(circle at 50% 38%, rgba(245, 158, 11, 0.1) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)'
-                              : activeCert?.isWinner
-                                ? 'radial-gradient(circle at 50% 38%, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)'
-                                : 'radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)',
-                            border: isCertPortalLocked
-                              ? '1px solid rgba(245, 158, 11, 0.32)'
-                              : activeCert?.isWinner
-                                ? '1px solid rgba(245, 158, 11, 0.4)'
-                                : '1px solid rgba(56, 189, 248, 0.28)',
-                            boxShadow: '0 28px 64px -12px rgba(0, 0, 0, 0.85), 0 0 42px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.09)',
+                            background: 'radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.06) 0%, rgba(16, 16, 20, 0.78) 52%, rgba(4, 4, 6, 0.98) 100%)',
+                            border: '1px solid rgba(255, 255, 255, 0.18)',
+                            boxShadow: '0 28px 64px -12px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '1.15rem'
@@ -2684,17 +2627,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   width: '56px',
                                   height: '56px',
                                   borderRadius: '50%',
-                                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
-                                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                                  border: '1px solid rgba(255, 255, 255, 0.25)',
                                   display: 'flex',
                                   alignItems: 'center',
-                                  justifyContent: 'center',
-                                  boxShadow: '0 0 24px rgba(245, 158, 11, 0.2)'
+                                  justifyContent: 'center'
                                 }}>
-                                  <FiLock size={24} color="#fbbf24" />
+                                  <FiLock size={22} color="#ffffff" />
                                 </div>
 
-                                <div className="profile-mono-meta" style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: '700' }}>
+                                <div className="profile-mono-meta" style={{ fontSize: '0.72rem', color: '#a1a1aa', fontWeight: '700' }}>
                                   CREDENTIAL VAULT LOCKED
                                 </div>
 
@@ -2705,16 +2647,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 <div className="profile-mono-meta" style={{
                                   padding: '0.55rem 1.1rem',
                                   borderRadius: '10px',
-                                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                                  border: '1px solid rgba(245, 158, 11, 0.3)',
-                                  color: '#fde68a',
+                                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                                  color: '#ffffff',
                                   fontSize: '0.92rem',
                                   fontWeight: '700'
                                 }}>
                                   {formatUnlockCountdown(certUnlockDate, lockNowMs)}
                                 </div>
 
-                                <p style={{ margin: 0, maxWidth: '410px', fontSize: '0.84rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                                <p style={{ margin: 0, maxWidth: '410px', fontSize: '0.84rem', color: '#a1a1aa', lineHeight: 1.55 }}>
                                   Participation &amp; Winner Merit certificates unlock automatically on{' '}
                                   <strong style={{ color: '#ffffff' }}>
                                     {certUnlockDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} at{' '}
@@ -2734,9 +2676,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     aspectRatio: '1600 / 1130',
                                     borderRadius: '12px',
                                     overflow: 'hidden',
-                                    background: '#04060b',
+                                    background: '#050507',
                                     border: '1px solid rgba(255, 255, 255, 0.14)',
-                                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.75), 0 0 28px rgba(56, 189, 248, 0.12)',
+                                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.78)',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -2756,7 +2698,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   )}
                                 </div>
 
-                                {/* Clean Metadata + Actions (No codes or "Verified" text below) */}
+                                {/* Clean Metadata + Monochrome Actions */}
                                 <div style={{
                                   display: 'flex',
                                   flexDirection: 'column',
@@ -2768,7 +2710,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       <h3 className="profile-display-title" style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.015em' }}>
                                         {activeCert.eventName}
                                       </h3>
-                                      <div className="profile-mono-meta" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                                      <div className="profile-mono-meta" style={{ fontSize: '0.68rem', color: '#71717a' }}>
                                         {activeCert.eventDate} • {activeCert.venue}
                                       </div>
                                     </div>
@@ -2780,9 +2722,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         gap: '0.35rem',
                                         padding: '0.35rem 0.75rem',
                                         borderRadius: '9999px',
-                                        backgroundColor: 'rgba(245, 158, 11, 0.16)',
-                                        border: '1px solid rgba(245, 158, 11, 0.45)',
-                                        color: '#fbbf24',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                                        border: '1px solid rgba(255, 255, 255, 0.35)',
+                                        color: '#ffffff',
                                         fontSize: '0.68rem',
                                         fontWeight: '700'
                                       }}>
@@ -2791,7 +2733,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     )}
                                   </div>
 
-                                  {/* Action Bar: Primary Cyan Download Official PNG | Secondary Share | Expand Icon */}
+                                  {/* Action Bar: White Primary Download Official PNG | Monochrome Share | Expand Icon */}
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
@@ -2800,11 +2742,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       style={{
                                         flex: '1 1 200px',
                                         padding: '0.68rem 1.25rem',
-                                        background: activeCert.isWinner
-                                          ? 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)'
-                                          : 'linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)',
-                                        color: '#020617',
-                                        border: '1px solid rgba(255, 255, 255, 0.35)',
+                                        backgroundColor: '#ffffff',
+                                        color: '#000000',
+                                        border: '1px solid #ffffff',
                                         borderRadius: '10px',
                                         fontSize: '0.84rem',
                                         fontWeight: '800',
@@ -2813,9 +2753,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         gap: '0.5rem',
-                                        boxShadow: activeCert.isWinner
-                                          ? '0 6px 22px rgba(245, 158, 11, 0.28)'
-                                          : '0 6px 22px rgba(56, 189, 248, 0.28)',
+                                        boxShadow: '0 6px 20px rgba(255, 255, 255, 0.14)',
                                         transition: 'all 0.2s ease'
                                       }}
                                     >
@@ -2828,9 +2766,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       onClick={() => handleShareOrVerifyCert(activeCert, activePreview)}
                                       style={{
                                         padding: '0.68rem 1rem',
-                                        backgroundColor: isShared ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 255, 255, 0.05)',
-                                        color: isShared ? '#34d399' : '#e4e4e7',
-                                        border: isShared ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(255, 255, 255, 0.14)',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                                        color: '#ffffff',
+                                        border: isShared ? '1px solid rgba(255, 255, 255, 0.5)' : '1px solid rgba(255, 255, 255, 0.16)',
                                         borderRadius: '10px',
                                         fontSize: '0.82rem',
                                         fontWeight: '600',
@@ -2854,8 +2792,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         width: '38px',
                                         height: '38px',
                                         backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                                        color: '#e4e4e7',
-                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        color: '#ffffff',
+                                        border: '1px solid rgba(255, 255, 255, 0.16)',
                                         borderRadius: '10px',
                                         cursor: 'pointer',
                                         display: 'inline-flex',
@@ -2865,12 +2803,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         transition: 'all 0.2s ease'
                                       }}
                                       onMouseOver={e => {
-                                        e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.45)';
-                                        e.currentTarget.style.color = '#38bdf8';
+                                        e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.45)';
                                       }}
                                       onMouseOut={e => {
-                                        e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.14)';
-                                        e.currentTarget.style.color = '#e4e4e7';
+                                        e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.16)';
                                       }}
                                     >
                                       <FiMaximize2 size={15} />
@@ -2882,24 +2818,24 @@ See you at *SRISHTI 2.7*! 🚀`;
                               <div style={{
                                 padding: '3rem 1.5rem',
                                 textAlign: 'center',
-                                color: '#fbbf24',
+                                color: '#a1a1aa',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
                                 gap: '0.6rem'
                               }}>
-                                <FiLock size={26} />
+                                <FiLock size={26} color="#ffffff" />
                                 <div className="profile-display-title" style={{ fontWeight: '700', fontSize: '1.05rem', color: '#ffffff' }}>
                                   {activeCert?.eventName}
                                 </div>
-                                <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
-                                  Unlocks once registration/payment verification completes.
+                                <div style={{ fontSize: '0.84rem', color: '#a1a1aa' }}>
+                                  Unlocks once registration verification completes.
                                 </div>
                               </div>
                             )}
                           </div>
 
-                          {/* 3-Column Glassmorphic Certificate Thumbnail Gallery */}
+                          {/* 3-Column Monochrome Certificate Thumbnail Gallery */}
                           <div className="profile-cert-gallery-grid">
                             {certificateItems.map((item) => {
                               const thumb = certPreviews[item.key];
@@ -2913,16 +2849,14 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   onClick={() => setSelectedCertKey(item.key)}
                                   style={{
                                     padding: '0.65rem',
-                                    backgroundColor: isSelected ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.025)',
+                                    backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.02)',
                                     backdropFilter: 'blur(10px)',
                                     WebkitBackdropFilter: 'blur(10px)',
                                     border: isSelected
-                                      ? item.isWinner && !isCertPortalLocked
-                                        ? '1px solid rgba(245, 158, 11, 0.58)'
-                                        : '1px solid rgba(56, 189, 248, 0.58)'
+                                      ? '1px solid rgba(255, 255, 255, 0.5)'
                                       : '1px solid rgba(255, 255, 255, 0.09)',
                                     boxShadow: isSelected
-                                      ? '0 0 20px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                                      ? '0 0 18px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.1)'
                                       : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
                                     borderRadius: '13px',
                                     display: 'flex',
@@ -2937,7 +2871,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     aspectRatio: '1600 / 1130',
                                     borderRadius: '8px',
                                     overflow: 'hidden',
-                                    background: '#04060b',
+                                    background: '#050507',
                                     border: '1px solid rgba(255, 255, 255, 0.09)',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -2956,7 +2890,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         </span>
                                       )
                                     ) : (
-                                      <FiLock size={16} color="#fbbf24" />
+                                      <FiLock size={15} color="#ffffff" style={{ opacity: 0.75 }} />
                                     )}
                                   </div>
 
@@ -2978,7 +2912,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           alignItems: 'center',
                                           gap: '0.25rem',
                                           fontSize: '0.58rem',
-                                          color: '#fbbf24',
+                                          color: '#ffffff',
                                           fontWeight: '700',
                                           marginTop: '0.15rem'
                                         }}>
@@ -3001,9 +2935,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           width: '28px',
                                           height: '28px',
                                           borderRadius: '8px',
-                                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                                          backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                                          color: '#38bdf8',
+                                          border: '1px solid #ffffff',
+                                          backgroundColor: '#ffffff',
+                                          color: '#000000',
                                           display: 'inline-flex',
                                           alignItems: 'center',
                                           justifyContent: 'center',
@@ -3037,7 +2971,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             WebkitBackdropFilter: 'blur(28px)',
             borderRadius: '28px',
             border: '1px solid rgba(255, 255, 255, 0.1)',
-            boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px rgba(56, 189, 248, 0.08)',
+            boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 255, 255, 0.05)',
             position: 'relative',
             overflow: 'hidden'
           }}>
@@ -3048,8 +2982,8 @@ See you at *SRISHTI 2.7*! 🚀`;
               left: '15%',
               right: '15%',
               height: '2px',
-              background: 'linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.85), transparent)',
-              boxShadow: '0 0 14px rgba(56, 189, 248, 0.5)'
+              background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent)',
+              boxShadow: '0 0 14px rgba(255, 255, 255, 0.35)'
             }} />
 
             {error && (
@@ -3082,7 +3016,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    color: '#38bdf8',
+                    color: '#ffffff',
                     fontSize: '0.72rem',
                     fontFamily: 'var(--font-mono, monospace)',
                     letterSpacing: '0.14em',
@@ -3122,7 +3056,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                         outline: 'none',
                         boxSizing: 'border-box'
                       }}
-                      onFocus={e => e.target.style.borderColor = '#38bdf8'}
+                      onFocus={e => e.target.style.borderColor = '#ffffff'}
                       onBlur={e => e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)'}
                     />
                   </div>
@@ -3160,7 +3094,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    color: '#38bdf8',
+                    color: '#ffffff',
                     fontSize: '0.72rem',
                     fontFamily: 'var(--font-mono, monospace)',
                     letterSpacing: '0.14em',
@@ -3199,7 +3133,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                         outline: 'none',
                         boxSizing: 'border-box'
                       }}
-                      onFocus={e => e.target.style.borderColor = '#38bdf8'}
+                      onFocus={e => e.target.style.borderColor = '#ffffff'}
                       onBlur={e => e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)'}
                     />
                   </div>
@@ -3225,7 +3159,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                           outline: 'none',
                           boxSizing: 'border-box'
                         }}
-                        onFocus={e => e.target.style.borderColor = '#38bdf8'}
+                        onFocus={e => e.target.style.borderColor = '#ffffff'}
                         onBlur={e => e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)'}
                       />
                     </div>
@@ -3280,7 +3214,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                         outline: 'none',
                         boxSizing: 'border-box'
                       }}
-                      onFocus={e => e.target.style.borderColor = '#38bdf8'}
+                      onFocus={e => e.target.style.borderColor = '#ffffff'}
                       onBlur={e => e.target.style.borderColor = 'rgba(255, 255, 255, 0.15)'}
                     />
                   </div>
@@ -3293,7 +3227,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.4rem',
-                    color: '#34d399',
+                    color: '#ffffff',
                     fontSize: '0.72rem',
                     fontFamily: 'var(--font-mono, monospace)',
                     letterSpacing: '0.14em',
@@ -3337,22 +3271,22 @@ See you at *SRISHTI 2.7*! 🚀`;
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: '#64748b', fontSize: '0.85rem' }}>Email</span>
-                    <span style={{ color: '#38bdf8', fontWeight: '600', fontSize: '0.92rem' }}>{session?.user?.email || email}</span>
+                    <span style={{ color: '#ffffff', fontWeight: '600', fontSize: '0.92rem' }}>{session?.user?.email || email}</span>
                   </div>
                 </div>
 
                 <div style={{
                   marginTop: '1.25rem',
                   padding: '0.85rem 1rem',
-                  backgroundColor: 'rgba(56, 189, 248, 0.08)',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
                   borderRadius: '12px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.65rem'
                 }}>
-                  <FiCheckCircle size={18} color="#38bdf8" style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: '0.82rem', color: '#93c5fd', lineHeight: 1.4 }}>
+                  <FiCheckCircle size={18} color="#ffffff" style={{ flexShrink: 0 }} />
+                  <span style={{ fontSize: '0.82rem', color: '#e4e4e7', lineHeight: 1.4 }}>
                     Upon completion, your profile will be created and you can immediately proceed to register for fest events.
                   </span>
                 </div>
@@ -3388,7 +3322,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             WebkitBackdropFilter: 'blur(28px)',
             borderRadius: '28px',
             border: '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 35px rgba(56, 189, 248, 0.08)',
+            boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 35px rgba(255, 255, 255, 0.05)',
             position: 'relative',
             overflow: 'hidden'
           }}>
@@ -3451,13 +3385,13 @@ See you at *SRISHTI 2.7*! 🚀`;
             {message && (
               <div style={{
                 padding: '0.85rem 1rem',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                color: '#34d399',
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                color: '#ffffff',
                 borderRadius: '14px',
                 marginBottom: '1.5rem',
                 fontSize: '0.88rem',
                 textAlign: 'center',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -3525,8 +3459,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                         boxSizing: 'border-box'
                       }}
                       onFocus={(e) => {
-                        e.target.style.borderColor = '#38bdf8';
-                        e.target.style.boxShadow = '0 0 15px rgba(56, 189, 248, 0.2)';
+                        e.target.style.borderColor = '#ffffff';
+                        e.target.style.boxShadow = '0 0 15px rgba(255, 255, 255, 0.16)';
                       }}
                       onBlur={(e) => {
                         e.target.style.borderColor = 'rgba(255, 255, 255, 0.12)';
