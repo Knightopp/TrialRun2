@@ -1825,22 +1825,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       ) : null}
                       <div className="reg-event-card-content">
                         <div className="reg-event-card-title">{ev.label}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
-                          <span className="reg-event-card-category">{ev.category}</span>
-                          <span style={{
-                            fontSize: '0.65rem',
-                            fontWeight: '700',
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: '4px',
-                            letterSpacing: '0.05em',
-                            textTransform: 'uppercase',
-                            background: ev.type === 'team' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(168, 85, 247, 0.25)',
-                            color: ev.type === 'team' ? '#38bdf8' : '#c084fc',
-                            border: ev.type === 'team' ? '1px solid rgba(56, 189, 248, 0.5)' : '1px solid rgba(168, 85, 247, 0.5)'
-                          }}>
-                            {ev.type === 'team' ? `TEAM (UP TO ${ev.maxTeamSize})` : 'SOLO'}
-                          </span>
-                        </div>
+                        <div className="reg-event-card-category">{ev.category}</div>
                         <div className="reg-event-card-active-line"></div>
                       </div>
                     </div>
