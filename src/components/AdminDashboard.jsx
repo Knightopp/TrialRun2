@@ -4548,6 +4548,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               registrations={registrations}
               arrivalCheckins={arrivalCheckins}
               eventAttendance={eventAttendance}
+              currentStaff={currentStaff}
               isDataLoading={isDataLoading}
               onRefreshDb={() => fetchAllData(adminRole, currentStaff?.id)}
               showToast={showToast}

@@ -7,8 +7,12 @@ import QRCode from 'qrcode';
 import {
   FiAward, FiDatabase, FiUploadCloud, FiGrid, FiPlus, FiTrash2,
   FiDownload, FiEye, FiRefreshCw, FiCheckCircle,
-  FiSearch, FiMail, FiLayers, FiChevronLeft, FiChevronRight, FiRotateCcw
+  FiSearch, FiMail, FiLayers, FiChevronLeft, FiChevronRight, FiRotateCcw, FiSave
 } from 'react-icons/fi';
+import {
+  fetchGlobalCertificateTemplate,
+  saveGlobalCertificateTemplate
+} from '../utils/certificateTemplateStore';
 import './CertificateGenerator.css';
 
 const DB_NAME = 'SmartCertGeneratorDB';
@@ -166,6 +170,7 @@ export default function CertificateGenerator({
   registrations = [],
   arrivalCheckins = [],
   eventAttendance = [],
+  currentStaff = null,
   isDataLoading = false,
   onRefreshDb = null,
   showToast = () => {}
@@ -199,6 +204,9 @@ export default function CertificateGenerator({
 
   const [hasTemplate, setHasTemplate] = useState(false);
   const [templateFileName, setTemplateFileName] = useState('');
+  const [templateDataUrl, setTemplateDataUrl] = useState('');
+  const [isPublishingGlobal, setIsPublishingGlobal] = useState(false);
+  const [publishedMeta, setPublishedMeta] = useState(null); // { updatedAt, updatedBy, templateName }
   const [isGridEnabled, setIsGridEnabled] = useState(false);
   const [isQrEnabled, setIsQrEnabled] = useState(false);
   const [qrColumn, setQrColumn] = useState('ParticipantCode');
@@ -744,9 +752,26 @@ export default function CertificateGenerator({
       const savedTplDataUrl = await idbGet('templateDataUrl');
       const savedTplName = await idbGet('templateFileName');
       const savedObjs = await idbGet('canvasObjects');
+
+      const remotePublished = await fetchGlobalCertificateTemplate();
+      if (remotePublished?.templateImage) {
+        setPublishedMeta({
+          updatedAt: remotePublished.updatedAt,
+          updatedBy: remotePublished.updatedBy,
+          templateName: remotePublished.templateName
+        });
+      }
+
       if (savedTplDataUrl) {
+        setTemplateDataUrl(savedTplDataUrl);
         if (savedTplName) setTemplateFileName(savedTplName);
         loadTemplateFromDataUrl(savedTplDataUrl, savedObjs);
+      } else if (remotePublished?.templateImage) {
+        setTemplateDataUrl(remotePublished.templateImage);
+        setTemplateFileName(remotePublished.templateName || 'Official Certificate Template');
+        if (remotePublished.fileNamePattern) setFileNamePattern(remotePublished.fileNamePattern);
+        if (remotePublished.qrColumn) setQrColumn(remotePublished.qrColumn);
+        loadTemplateFromDataUrl(remotePublished.templateImage, remotePublished.canvasObjects || []);
       }
     })();
 
@@ -765,13 +790,78 @@ export default function CertificateGenerator({
     const reader = new FileReader();
     reader.onload = async (ev) => {
       const dataUrl = ev.target.result;
+      setTemplateDataUrl(dataUrl);
       setTemplateFileName(file.name);
       await idbSet('templateDataUrl', dataUrl);
       await idbSet('templateFileName', file.name);
       loadTemplateFromDataUrl(dataUrl, null);
-      showToast(`Loaded template "${file.name}"`, 'success');
+      showToast(`Loaded template "${file.name}". Place your fields and click "Save & Publish for Everyone"!`, 'success');
     };
     reader.readAsDataURL(file);
+  };
+
+  const handlePublishForEveryone = async () => {
+    const canvas = fabricRef.current;
+    const activeTpl = templateDataUrl || (await idbGet('templateDataUrl'));
+    if (!canvas || !canvas.backgroundImage || !activeTpl) {
+      showToast('Upload a certificate template image first.', 'warning');
+      return;
+    }
+
+    const canvasObjects = canvas
+      .getObjects()
+      .filter((o) => o.id !== 'grid-line')
+      .map((o) => {
+        const serialized = o.toJSON(['id', 'isQrCode', 'columnHeader', '_uid']);
+        if (serialized.type === 'text' && serialized.id) {
+          serialized.text = `{${serialized.id}}`;
+        }
+        return serialized;
+      });
+
+    setIsPublishingGlobal(true);
+    const res = await saveGlobalCertificateTemplate({
+      templateImage: activeTpl,
+      templateName: templateFileName || 'SRISHTI 2.7 Official Certificate',
+      canvasObjects,
+      fileNamePattern,
+      qrColumn,
+      updatedBy: currentStaff?.email || currentStaff?.name || 'admin'
+    });
+    setIsPublishingGlobal(false);
+
+    if (res.ok) {
+      setPublishedMeta({
+        updatedAt: res.template.updatedAt,
+        updatedBy: res.template.updatedBy,
+        templateName: res.template.templateName
+      });
+      setStatusMessage('Saved & published! Every participant on /profile now uses this certificate template.');
+      showToast('Certificate template saved & published for all participants!', 'success');
+    } else {
+      showToast(`Could not publish template: ${res.error}`, 'error');
+    }
+  };
+
+  const handleLoadPublishedTemplate = async () => {
+    const remote = await fetchGlobalCertificateTemplate();
+    if (!remote?.templateImage) {
+      showToast('No published certificate template found yet.', 'info');
+      return;
+    }
+    setTemplateDataUrl(remote.templateImage);
+    setTemplateFileName(remote.templateName || 'Official Certificate Template');
+    if (remote.fileNamePattern) setFileNamePattern(remote.fileNamePattern);
+    if (remote.qrColumn) setQrColumn(remote.qrColumn);
+    await idbSet('templateDataUrl', remote.templateImage);
+    await idbSet('templateFileName', remote.templateName || 'Official Certificate Template');
+    loadTemplateFromDataUrl(remote.templateImage, remote.canvasObjects || []);
+    setPublishedMeta({
+      updatedAt: remote.updatedAt,
+      updatedBy: remote.updatedBy,
+      templateName: remote.templateName
+    });
+    showToast('Loaded live published certificate template.', 'success');
   };
 
   const handleCsvFile = (file) => {
@@ -1100,6 +1190,7 @@ export default function CertificateGenerator({
     }
     setHasTemplate(false);
     setTemplateFileName('');
+    setTemplateDataUrl('');
     setCsvData([]);
     setCsvFileName('');
     setLayers([]);
@@ -1252,11 +1343,35 @@ export default function CertificateGenerator({
               <FiRefreshCw className={isDataLoading ? 'spin' : ''} /> Refresh Data
             </button>
           )}
+          <button
+            type="button"
+            className="cert-btn cert-btn-sky"
+            onClick={handlePublishForEveryone}
+            disabled={!hasTemplate || isPublishingGlobal}
+            title="Save this certificate design globally so every participant sees & downloads it on /profile"
+          >
+            <FiSave /> {isPublishingGlobal ? 'Publishing...' : 'Save & Publish for Everyone'}
+          </button>
           <button type="button" className="cert-btn cert-btn-danger" onClick={handleResetWorkspace}>
             <FiRotateCcw /> Reset Canvas
           </button>
         </div>
       </div>
+
+      {publishedMeta && (
+        <div className="cert-db-banner ok">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <FiCheckCircle size={16} />
+            <span>
+              <strong>Published Live for All Participants:</strong> {publishedMeta.templateName || 'Official Template'}
+              {publishedMeta.updatedAt ? ` • Updated ${new Date(publishedMeta.updatedAt).toLocaleString()}` : ''}
+            </span>
+          </div>
+          <button type="button" className="cert-btn cert-btn-ghost" onClick={handleLoadPublishedTemplate}>
+            Reload Published Design
+          </button>
+        </div>
+      )}
 
       {/* Source Selector & Read-Only Connected Database Filters */}
       <div className="cert-db-filter-bar">
@@ -1717,6 +1832,16 @@ export default function CertificateGenerator({
                   placeholder="{ParticipantCode}_{Name}_Cert"
                 />
               </div>
+
+              <button
+                type="button"
+                className="cert-btn cert-btn-sky"
+                disabled={!hasTemplate || isPublishingGlobal}
+                onClick={handlePublishForEveryone}
+              >
+                <FiSave />
+                {isPublishingGlobal ? 'Publishing...' : 'Save & Publish for Everyone'}
+              </button>
 
               <button
                 type="button"

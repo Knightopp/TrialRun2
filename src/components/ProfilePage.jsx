@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { FiMail, FiLogOut, FiCalendar, FiArrowLeft, FiUser, FiPhone, FiBook, FiInfo, FiDownload, FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle, FiShield, FiMapPin, FiClock, FiKey, FiArrowRight, FiEdit2, FiChevronRight, FiCreditCard, FiAward, FiEye, FiX } from 'react-icons/fi';
+import {
+  FiMail, FiLogOut, FiCalendar, FiArrowLeft, FiUser, FiDownload,
+  FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle,
+  FiShield, FiMapPin, FiClock, FiArrowRight, FiEdit2, FiChevronRight,
+  FiCreditCard, FiAward, FiEye, FiX, FiCode, FiCpu, FiCompass,
+  FiMusic, FiZap, FiTerminal, FiCopy, FiCheck, FiShare2, FiMaximize2
+} from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import JSZip from 'jszip';
@@ -11,6 +17,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { generateEntryPassEmailHtml } from '../utils/entryPassEmail';
 import { generateCardImagePng, downloadPngFromDataUrl } from '../utils/cardImageGenerator';
 import { generateEventCertificatePng, buildCertificateCode } from '../utils/certificateCardGenerator';
+import { fetchGlobalCertificateTemplate, getLocalGlobalCertificateTemplate } from '../utils/certificateTemplateStore';
 import { supabase } from '../supabaseClient';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
@@ -71,6 +78,20 @@ export default function ProfilePage() {
   const [certPreviews, setCertPreviews] = useState({}); // { [key]: { dataUrl, fileName } }
   const [selectedCertKey, setSelectedCertKey] = useState(null);
   const [previewCertModal, setPreviewCertModal] = useState(null); // { title, certCode, dataUrl, fileName }
+  const [globalCertTemplate, setGlobalCertTemplate] = useState(() => getLocalGlobalCertificateTemplate());
+  const [copiedCertCode, setCopiedCertCode] = useState(null);
+  const [sharedCertCode, setSharedCertCode] = useState(null);
+  const [globalCertTemplate, setGlobalCertTemplate] = useState(() => getLocalGlobalCertificateTemplate());
+  const [copiedCertCode, setCopiedCertCode] = useState(null);
+  const [sharedCertCode, setSharedCertCode] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchGlobalCertificateTemplate().then((tpl) => {
+      if (alive && tpl) setGlobalCertTemplate(tpl);
+    });
+    return () => { alive = false; };
+  }, []);
 
   // 60-second cooldown timer for resending OTP
   useEffect(() => {
@@ -133,6 +154,100 @@ export default function ProfilePage() {
     return () => { alive = false; };
   }, []);
 
+  const sortedRegistrations = useMemo(() => {
+    return [...registrations].sort((a, b) => {
+      const da = `${a.events?.date || '9999-12-31'} ${a.events?.start_time || '00:00:00'}`;
+      const db = `${b.events?.date || '9999-12-31'} ${b.events?.start_time || '00:00:00'}`;
+      return da.localeCompare(db);
+    });
+  }, [registrations]);
+
+  const getEventTrackMeta = (eventName = '', category = '') => {
+    const hay = `${category} ${eventName}`.toLowerCase();
+    if (/robot|tracebot|bot|hardware/.test(hay)) {
+      return { label: 'ROBOTICS', color: '#10b981', glow: 'rgba(16, 185, 129, 0.22)', icon: <FiCpu size={15} /> };
+    }
+    if (/cultural|waltz|dance|music|art/.test(hay)) {
+      return { label: 'CULTURAL', color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.22)', icon: <FiMusic size={15} /> };
+    }
+    if (/treasure|hunt|mind|quiz|puzzle|fun/.test(hay)) {
+      return { label: 'ARENA', color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.22)', icon: <FiCompass size={15} /> };
+    }
+    if (/hack|ai|ideathon/.test(hay)) {
+      return { label: 'HACKATHON', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiZap size={15} /> };
+    }
+    if (/code|coding|debug|sprint|relay/.test(hay)) {
+      return { label: 'TECH', color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiCode size={15} /> };
+    }
+    return { label: (category || 'TECH').toUpperCase(), color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.22)', icon: <FiTerminal size={15} /> };
+  };
+
+  const getEventCountdownBadge = (rawDate, isVerified, isAttended) => {
+    if (!isVerified && !isAttended) {
+      return { label: 'PENDING', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.35)' };
+    }
+    if (isAttended) {
+      return { label: 'COMPLETED', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' };
+    }
+    if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const evDay = new Date(`${rawDate}T00:00:00`);
+      const diffDays = Math.round((evDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) {
+        return { label: 'COMPLETED', color: '#34d399', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.35)' };
+      }
+      if (diffDays === 0) {
+        return { label: 'TODAY', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.45)' };
+      }
+      if (diffDays === 1) {
+        return { label: 'TOMORROW', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)', border: 'rgba(56, 189, 248, 0.4)' };
+      }
+      if (diffDays <= 30) {
+        return { label: `IN ${diffDays} DAYS`, color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.35)' };
+      }
+    }
+    return { label: 'UPCOMING', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.1)', border: 'rgba(148, 163, 184, 0.25)' };
+  };
+
+  const handleCopyCredentialId = (certCode) => {
+    if (!certCode) return;
+    navigator.clipboard?.writeText(certCode).catch(() => {});
+    setCopiedCertCode(certCode);
+    setTimeout(() => {
+      setCopiedCertCode((prev) => (prev === certCode ? null : prev));
+    }, 1800);
+  };
+
+  const handleShareOrVerifyCert = async (certItem, previewObj) => {
+    if (!certItem) return;
+    const summary = `SRISHTI 2.7 Verified Credential\nParticipant: ${participantData?.name || 'Delegate'}\nEvent: ${certItem.eventName}\nCredential ID: ${certItem.certCode}`;
+    try {
+      if (navigator.share) {
+        if (previewObj?.dataUrl && navigator.canShare) {
+          const res = await fetch(previewObj.dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], previewObj.fileName || `${certItem.certCode}.png`, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: `${certItem.eventName} Certificate`, text: summary, files: [file] });
+            setSharedCertCode(certItem.certCode);
+            setTimeout(() => setSharedCertCode(null), 2000);
+            return;
+          }
+        }
+        await navigator.share({ title: `${certItem.eventName} Certificate`, text: summary, url: window.location.href });
+        setSharedCertCode(certItem.certCode);
+        setTimeout(() => setSharedCertCode(null), 2000);
+        return;
+      }
+    } catch (_) {}
+
+    navigator.clipboard?.writeText(summary).catch(() => {});
+    setSharedCertCode(certItem.certCode);
+    setMessage(`Copied verification details for ${certItem.certCode}`);
+    setTimeout(() => setSharedCertCode(null), 2000);
+  };
+
   const certificateItems = useMemo(() => {
     const pCode = participantData?.participant_code || registrations[0]?.participant_code || 'SRI27-PASS';
     const byKey = new Map();
@@ -170,6 +285,7 @@ export default function ProfilePage() {
         eventCategory: reg.events?.category || 'TECHNO-CULTURAL',
         venue: reg.events?.venue || 'St Thomas College, Thrissur',
         eventDate: formatDateLabel(reg.events?.date),
+        teamName: reg.team_name || 'Individual',
         isVerified,
         isAttended,
         unlocked: isVerified || isAttended,
@@ -204,14 +320,20 @@ export default function ProfilePage() {
     const dataUrl = await generateEventCertificatePng({
       participantName: participantData?.name || editName || 'Participant',
       participantCode: item.participantCode,
+      participantEmail: participantData?.email || session?.user?.email || '',
+      participantPhone: participantData?.phone || editPhone || '',
       college: participantData?.college || editCollege || 'St Thomas College, Thrissur',
       department: participantData?.department || editDepartment || '',
+      year: participantData?.year || editYear || '',
       eventName: item.eventName,
       eventCode: item.eventCode,
       eventCategory: item.eventCategory,
       venue: item.venue,
       eventDate: item.eventDate,
-      isAttended: item.isAttended
+      teamName: item.teamName || 'Individual',
+      position: 'Participation',
+      isAttended: item.isAttended,
+      globalTemplate: globalCertTemplate
     });
     const safeEvent = String(item.eventCode || item.eventName).replace(/[^a-z0-9_-]+/gi, '_');
     const safeCode = String(item.participantCode).replace(/[^a-z0-9_-]+/gi, '_');
@@ -253,7 +375,7 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [certificateItems, participantData, editName, editCollege, editDepartment]);
+  }, [certificateItems, participantData, editName, editCollege, editDepartment, editYear, editPhone, globalCertTemplate]);
 
   const handleDownloadEventCertificate = async (item, { previewOnly = false } = {}) => {
     if (!item?.unlocked) return;
@@ -323,6 +445,9 @@ export default function ProfilePage() {
 
   async function fetchUserData(userEmail) {
     const clean = (userEmail || '').trim().toLowerCase();
+    fetchGlobalCertificateTemplate().then((tpl) => {
+      if (tpl) setGlobalCertTemplate(tpl);
+    });
     const { data, error: profileError } = await supabase.functions.invoke('participant-profile', {
       body: { action: 'get' }
     });
@@ -1142,13 +1267,47 @@ See you at *SRISHTI 2.7*! 🚀`;
   return (
     <div style={{
       minHeight: '100vh',
-      backgroundColor: '#000',
+      backgroundColor: '#06080c',
+      backgroundImage: `
+        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.06), transparent 46%),
+        radial-gradient(circle at 86% 24%, rgba(14, 165, 233, 0.045), transparent 44%),
+        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)
+      `,
+      backgroundSize: '100% 100%, 100% 100%, 24px 24px',
       color: '#fff',
-      fontFamily: 'var(--font-sans)',
+      fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
       padding: '2rem',
       position: 'relative',
       overflowX: 'hidden'
     }}>
+      <style>{`
+        .profile-display-title {
+          font-family: 'Space Grotesk', 'Inter', sans-serif;
+        }
+        .profile-mono-meta {
+          font-family: 'JetBrains Mono', ui-monospace, monospace;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+        }
+        .profile-cert-gallery-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0.85rem;
+        }
+        .profile-cert-thumb-card {
+          transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .profile-cert-thumb-card:hover {
+          transform: translateY(-3px);
+          border-color: rgba(56, 189, 248, 0.42) !important;
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+        }
+        @media (max-width: 640px) {
+          .profile-cert-gallery-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+      `}</style>
       {/* React Bits Volumetric SideRays Ambient Background */}
       <div style={{
         position: 'fixed',
@@ -1206,13 +1365,13 @@ See you at *SRISHTI 2.7*! 🚀`;
                 }}>
                   SRISHTI 2.7
                 </div>
-                <h1 style={{
+                <h1 className="profile-display-title" style={{
                   fontSize: '3.2rem',
-                  fontWeight: '800',
+                  fontWeight: '700',
                   margin: '0 0 0.45rem 0',
-                  letterSpacing: '-0.02em',
+                  letterSpacing: '-0.03em',
                   color: '#ffffff',
-                  lineHeight: 1.1
+                  lineHeight: 1.08
                 }}>
                   My Space
                 </h1>
@@ -2087,33 +2246,35 @@ See you at *SRISHTI 2.7*! 🚀`;
                   alignItems: 'flex-start',
                   marginTop: '4.5rem'
                 }}>
-                  {/* Left Column: Registered Competitions */}
-                  <div style={{ flex: '1 1 380px', minWidth: '280px' }}>
+                  {/* Left Column: Registered Competitions (Chronological Timeline & Track System) */}
+                  <div style={{ flex: '1 1 390px', minWidth: '290px' }}>
                     <div style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      marginBottom: '1.25rem',
+                      marginBottom: '1.35rem',
                       flexWrap: 'wrap',
-                      gap: '1rem'
+                      gap: '0.85rem'
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
-                        <FiCalendar size={18} />
+                      <div className="profile-display-title" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.22rem', fontWeight: '700', letterSpacing: '-0.02em' }}>
+                        <FiCalendar size={18} color="#38bdf8" />
                         <span>Registered Competitions</span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-                        <span style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontSize: '0.8rem',
-                          color: '#71717a',
-                          letterSpacing: '0.08em',
-                          textTransform: 'uppercase'
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                        <span className="profile-mono-meta" style={{
+                          fontSize: '0.72rem',
+                          color: '#94a3b8',
+                          background: 'rgba(255, 255, 255, 0.04)',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          padding: '0.28rem 0.65rem',
+                          borderRadius: '9999px'
                         }}>
-                          {registrations.length} REGISTERED
+                          {registrations.length} SCHEDULED
                         </span>
 
                         <button
+                          type="button"
                           onClick={async () => {
                             const em = session?.user?.email || localStorage.getItem('srishti_session');
                             if (em) {
@@ -2121,34 +2282,43 @@ See you at *SRISHTI 2.7*! 🚀`;
                               setError(null);
                               try {
                                 await fetchUserData(em);
-                                setMessage('Refreshed registrations.');
+                                setMessage('Synced latest event schedule & certificates.');
                               } catch (err) {
                                 setError(err.message || 'Could not refresh registrations.');
                               }
                               setLoading(false);
                             }
                           }}
-                          title="Refresh registrations"
+                          title="Sync schedule & registrations"
+                          aria-label="Sync registrations"
                           style={{
-                            background: 'none',
-                            border: 'none',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '9px',
+                            backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                            border: '1px solid rgba(255, 255, 255, 0.12)',
                             color: '#38bdf8',
-                            fontSize: '0.88rem',
-                            fontWeight: '500',
                             cursor: 'pointer',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '0.45rem',
-                            padding: 0
+                            justifyContent: 'center',
+                            transition: 'all 0.2s ease'
+                          }}
+                          onMouseOver={e => {
+                            e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.14)';
+                            e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+                          }}
+                          onMouseOut={e => {
+                            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
+                            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
                           }}
                         >
                           <FiRefreshCw size={14} />
-                          <span>Refresh</span>
                         </button>
                       </div>
                     </div>
 
-                    {registrations.length === 0 ? (
+                    {sortedRegistrations.length === 0 ? (
                       <div style={{
                         padding: '3.5rem 2rem',
                         backgroundColor: 'rgba(255, 255, 255, 0.02)',
@@ -2157,7 +2327,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                         textAlign: 'center'
                       }}>
                         <FiCalendar size={42} color="#52525b" style={{ marginBottom: '1rem' }} />
-                        <h3 style={{ fontSize: '1.35rem', marginBottom: '0.4rem', fontWeight: '700', color: '#fff' }}>No Registered Competitions Yet</h3>
+                        <h3 className="profile-display-title" style={{ fontSize: '1.35rem', marginBottom: '0.4rem', fontWeight: '700', color: '#fff' }}>No Registered Competitions Yet</h3>
                         <p style={{ color: '#71717a', fontSize: '0.95rem', marginBottom: '1.75rem', maxWidth: '440px', margin: '0 auto 1.75rem' }}>
                           You haven't enrolled in any competitions yet. Explore our events and register to unlock your pass.
                         </p>
@@ -2179,15 +2349,33 @@ See you at *SRISHTI 2.7*! 🚀`;
                         </button>
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                        {registrations.map((reg, idx) => {
-                          const isVerified = reg.payment_status === 'verified' || reg.status === 'verified';
+                      <div style={{ position: 'relative', paddingLeft: '1.65rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                        {/* Connected Vertical Timeline Rail */}
+                        <div style={{
+                          position: 'absolute',
+                          left: '6px',
+                          top: '18px',
+                          bottom: '18px',
+                          width: '1.5px',
+                          background: 'linear-gradient(180deg, rgba(56, 189, 248, 0.55) 0%, rgba(148, 163, 184, 0.25) 60%, rgba(148, 163, 184, 0.06) 100%)'
+                        }} />
+
+                        {sortedRegistrations.map((reg, idx) => {
+                          const isVerified =
+                            reg.payment_status === 'verified' ||
+                            reg.payment_status === 'paid' ||
+                            reg.payment_status === 'free' ||
+                            reg.status === 'verified';
+                          const isAttended = Boolean(eventAttendance[reg.event_id]);
                           const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Coding and Debugging';
-                          const venueName = reg.events?.venue || 'Computer Lab';
+                          const venueName = reg.events?.venue || 'Campus Venue';
                           const regKey = String(reg.event_id || reg.events?.id || `reg-${idx}`);
                           const isCertSelected = selectedCertKey === regKey;
 
-                          // Format date (e.g. 12 Dec 2026)
+                          const track = getEventTrackMeta(eventName, reg.events?.category);
+                          const statusBadge = getEventCountdownBadge(reg.events?.date, isVerified, isAttended);
+
+                          // Format date (e.g. 12 DEC 2026)
                           let eventDate = reg.events?.date || '12 Dec 2026';
                           if (/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
                             try {
@@ -2211,114 +2399,145 @@ See you at *SRISHTI 2.7*! 🚀`;
                             }
                           }
 
-                          const avatarImg = reg.events?.image || 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
-
                           return (
                             <div
-                              key={reg.id || eventName}
-                              onClick={() => setSelectedCertKey(regKey)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                padding: '1.1rem 1.35rem',
-                                backgroundColor: isCertSelected ? 'rgba(56, 189, 248, 0.05)' : 'rgba(255, 255, 255, 0.02)',
-                                border: isCertSelected ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(255, 255, 255, 0.06)',
-                                borderRadius: '14px',
-                                transition: 'all 0.2s ease',
-                                gap: '1rem',
-                                cursor: 'pointer'
-                              }}
-                              onMouseOver={e => {
-                                if (!isCertSelected) {
-                                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.035)';
-                                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                                }
-                              }}
-                              onMouseOut={e => {
-                                if (!isCertSelected) {
-                                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
-                                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
-                                }
-                              }}
+                              key={reg.id || `${eventName}-${idx}`}
+                              style={{ position: 'relative' }}
                             >
-                              {/* Left Info with Round Image */}
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0 }}>
-                                <img
-                                  src={avatarImg}
-                                  alt={eventName}
-                                  style={{
-                                    width: '48px',
-                                    height: '48px',
-                                    borderRadius: '50%',
-                                    objectFit: 'cover',
-                                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                                    flexShrink: 0
-                                  }}
-                                  onError={e => {
-                                    e.currentTarget.src = 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
-                                  }}
-                                />
-                                <div style={{ minWidth: 0 }}>
-                                  <h4 style={{
-                                    color: '#ffffff',
-                                    fontSize: '1.02rem',
-                                    fontWeight: '700',
-                                    margin: '0 0 0.3rem 0',
-                                    letterSpacing: '-0.01em',
-                                    whiteSpace: 'nowrap',
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis'
-                                  }}>
-                                    {eventName}
-                                  </h4>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap', color: '#71717a', fontSize: '0.78rem' }}>
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                                      <FiCalendar size={12} /> {eventDate}
-                                    </span>
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                                      <FiClock size={12} /> {eventTime}
-                                    </span>
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                                      <FiMapPin size={12} /> {venueName}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
+                              {/* Timeline Node Dot */}
+                              <div style={{
+                                position: 'absolute',
+                                left: '-1.65rem',
+                                top: '50%',
+                                transform: 'translateY(-50%)',
+                                width: '13px',
+                                height: '13px',
+                                borderRadius: '50%',
+                                backgroundColor: isCertSelected ? '#38bdf8' : '#090d16',
+                                border: `2px solid ${isCertSelected ? '#e0f2fe' : track.color}`,
+                                boxShadow: isCertSelected ? '0 0 12px rgba(56, 189, 248, 0.8)' : `0 0 8px ${track.glow}`,
+                                zIndex: 2,
+                                transition: 'all 0.2s ease'
+                              }} />
 
-                              {/* Right Status Pill & Chevron */}
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
-                                <div style={{
-                                  display: 'inline-flex',
+                              <div
+                                onClick={() => setSelectedCertKey(regKey)}
+                                style={{
+                                  position: 'relative',
+                                  overflow: 'hidden',
+                                  display: 'flex',
                                   alignItems: 'center',
-                                  gap: '0.4rem',
-                                  padding: '0.35rem 0.85rem',
-                                  borderRadius: '9999px',
-                                  background: isVerified ? 'rgba(6, 182, 212, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                                  border: isVerified ? '1px solid rgba(6, 182, 212, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
-                                  color: isVerified ? '#38bdf8' : '#f59e0b',
-                                  fontSize: '0.78rem',
-                                  fontWeight: '600'
-                                }}>
-                                  <span style={{
-                                    width: '16px',
-                                    height: '16px',
-                                    borderRadius: '50%',
-                                    background: isVerified ? '#06b6d4' : '#f59e0b',
-                                    display: 'inline-flex',
+                                  justifyContent: 'space-between',
+                                  padding: '1rem 1.2rem 1rem 1.35rem',
+                                  backgroundColor: isCertSelected ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.02)',
+                                  backdropFilter: isCertSelected ? 'blur(12px)' : 'none',
+                                  WebkitBackdropFilter: isCertSelected ? 'blur(12px)' : 'none',
+                                  border: isCertSelected ? '1px solid rgba(56, 189, 248, 0.52)' : '1px solid rgba(255, 255, 255, 0.07)',
+                                  boxShadow: isCertSelected
+                                    ? 'inset 0 0 26px rgba(56, 189, 248, 0.09), 0 10px 28px rgba(0, 0, 0, 0.5)'
+                                    : 'none',
+                                  borderRadius: '14px',
+                                  transition: 'all 0.2s ease',
+                                  gap: '0.85rem',
+                                  cursor: 'pointer'
+                                }}
+                                onMouseOver={e => {
+                                  if (!isCertSelected) {
+                                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
+                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+                                  }
+                                }}
+                                onMouseOut={e => {
+                                  if (!isCertSelected) {
+                                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
+                                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.07)';
+                                  }
+                                }}
+                              >
+                                {/* 2px Color-Coded Left Track Accent Bar */}
+                                <div style={{
+                                  position: 'absolute',
+                                  left: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: '2.5px',
+                                  backgroundColor: track.color,
+                                  boxShadow: `0 0 10px ${track.glow}`
+                                }} />
+
+                                {/* Left Info with Crisp Vector Track Icon */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem', minWidth: 0 }}>
+                                  <div style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '11px',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                                    border: `1px solid ${isCertSelected ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+                                    color: track.color,
+                                    display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    color: '#000',
-                                    flexShrink: 0
+                                    flexShrink: 0,
+                                    boxShadow: isCertSelected ? `0 0 14px ${track.glow}` : 'none'
                                   }}>
-                                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                      <polyline points="20 6 9 17 4 12"></polyline>
-                                    </svg>
-                                  </span>
-                                  <span>{isVerified ? 'Registered' : 'Pending'}</span>
+                                    {track.icon}
+                                  </div>
+
+                                  <div style={{ minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                                      <span className="profile-mono-meta" style={{
+                                        fontSize: '0.62rem',
+                                        fontWeight: '700',
+                                        color: track.color
+                                      }}>
+                                        {track.label}
+                                      </span>
+                                      <span style={{ color: '#3f3f46', fontSize: '0.65rem' }}>•</span>
+                                      <span className="profile-mono-meta" style={{ fontSize: '0.64rem', color: '#71717a' }}>
+                                        {eventDate}
+                                      </span>
+                                    </div>
+
+                                    <h4 className="profile-display-title" style={{
+                                      color: '#ffffff',
+                                      fontSize: '1.02rem',
+                                      fontWeight: '700',
+                                      margin: '0 0 0.28rem 0',
+                                      letterSpacing: '-0.015em',
+                                      whiteSpace: 'nowrap',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis'
+                                    }}>
+                                      {eventName}
+                                    </h4>
+
+                                    <div className="profile-mono-meta" style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap', color: '#71717a', fontSize: '0.68rem' }}>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                        <FiClock size={11} /> {eventTime}
+                                      </span>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                        <FiMapPin size={11} /> {venueName}
+                                      </span>
+                                    </div>
+                                  </div>
                                 </div>
 
-                                <FiChevronRight size={16} color={isCertSelected ? '#38bdf8' : '#71717a'} />
+                                {/* Right Dynamic Countdown / Status Pill & Chevron */}
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexShrink: 0 }}>
+                                  <span className="profile-mono-meta" style={{
+                                    padding: '0.3rem 0.65rem',
+                                    borderRadius: '9999px',
+                                    backgroundColor: statusBadge.bg,
+                                    border: `1px solid ${statusBadge.border}`,
+                                    color: statusBadge.color,
+                                    fontSize: '0.65rem',
+                                    fontWeight: '700'
+                                  }}>
+                                    {statusBadge.label}
+                                  </span>
+
+                                  <FiChevronRight size={15} color={isCertSelected ? '#38bdf8' : '#52525b'} />
+                                </div>
                               </div>
                             </div>
                           );
@@ -2327,30 +2546,31 @@ See you at *SRISHTI 2.7*! 🚀`;
                     )}
                   </div>
 
-                  {/* Right Column (Same Level as Registered Competitions & Aligned Under Digital Entry Pass): Live Event Certificates */}
-                  <div style={{ flex: '1.4 1 540px', minWidth: '320px', maxWidth: '100%' }}>
+                  {/* Right Column: Event Certificates ("Trophy Case" Display) */}
+                  <div style={{ flex: '1.35 1 540px', minWidth: '320px', maxWidth: '100%' }}>
                     <div style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      marginBottom: '1.25rem',
+                      marginBottom: '1.35rem',
                       flexWrap: 'wrap',
                       gap: '1rem'
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
+                      <div className="profile-display-title" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.22rem', fontWeight: '700', letterSpacing: '-0.02em' }}>
                         <FiAward size={18} color="#38bdf8" />
                         <span>Event Certificates</span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                        <span style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontSize: '0.8rem',
-                          color: '#71717a',
-                          letterSpacing: '0.08em',
-                          textTransform: 'uppercase'
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                        <span className="profile-mono-meta" style={{
+                          fontSize: '0.72rem',
+                          color: '#94a3b8',
+                          background: 'rgba(255, 255, 255, 0.04)',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          padding: '0.28rem 0.65rem',
+                          borderRadius: '9999px'
                         }}>
-                          {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} AVAILABLE
+                          {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} CREDENTIALS
                         </span>
 
                         {certificateItems.filter((c) => c.unlocked).length > 1 && (
@@ -2359,12 +2579,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                             onClick={handleDownloadAllCertificatesZip}
                             disabled={downloadingAllCerts}
                             style={{
-                              padding: '0.45rem 0.9rem',
-                              backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                              padding: '0.42rem 0.85rem',
+                              backgroundColor: 'rgba(56, 189, 248, 0.12)',
                               color: '#38bdf8',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
                               borderRadius: '8px',
-                              fontSize: '0.78rem',
+                              fontSize: '0.76rem',
                               fontWeight: '600',
                               cursor: downloadingAllCerts ? 'not-allowed' : 'pointer',
                               opacity: downloadingAllCerts ? 0.6 : 1,
@@ -2399,32 +2619,38 @@ See you at *SRISHTI 2.7*! 🚀`;
                         certificateItems[0];
                       const activePreview = activeCert ? certPreviews[activeCert.key] : null;
                       const isActiveBusy = activeCert ? busyCertKey === activeCert.key : false;
+                      const isCopied = copiedCertCode === activeCert?.certCode;
+                      const isShared = sharedCertCode === activeCert?.certCode;
 
                       return (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-                          {/* Live Certificate Showcase (Visible Immediately Without Clicking Preview) */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                          {/* Trophy Case Spotlight Stage */}
                           <div style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                            border: '1px solid rgba(56, 189, 248, 0.25)',
-                            borderRadius: '16px',
-                            padding: '1rem',
+                            position: 'relative',
+                            borderRadius: '20px',
+                            padding: '1.35rem',
+                            background: 'radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)',
+                            border: '1px solid rgba(56, 189, 248, 0.28)',
+                            boxShadow: '0 28px 64px -12px rgba(0, 0, 0, 0.85), 0 0 42px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.09)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '0.9rem'
+                            gap: '1.15rem'
                           }}>
                             {activeCert?.unlocked ? (
                               <>
+                                {/* Physical Verified Credential Frame */}
                                 <div
                                   onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
-                                  title="Click to enlarge certificate"
+                                  title="Click to inspect full resolution"
                                   style={{
                                     position: 'relative',
                                     width: '100%',
                                     aspectRatio: '1600 / 1130',
-                                    borderRadius: '10px',
+                                    borderRadius: '12px',
                                     overflow: 'hidden',
-                                    background: '#05070d',
-                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                    background: '#04060b',
+                                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                                    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.75), 0 0 28px rgba(56, 189, 248, 0.12)',
                                     cursor: 'pointer',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -2438,121 +2664,199 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
                                     />
                                   ) : (
-                                    <span style={{ color: '#71717a', fontSize: '0.85rem', fontFamily: 'var(--font-mono)' }}>
-                                      Rendering certificate preview...
+                                    <span className="profile-mono-meta" style={{ color: '#71717a', fontSize: '0.75rem' }}>
+                                      Rendering verified credential...
                                     </span>
                                   )}
                                 </div>
 
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                                  <div>
-                                    <div style={{ fontSize: '0.95rem', fontWeight: '700', color: '#ffffff' }}>
-                                      {activeCert.eventName}
+                                {/* Credential Metadata + Interactive Serial Badge + Actions */}
+                                <div style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '0.9rem',
+                                  paddingTop: '0.2rem'
+                                }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                    <div>
+                                      <h3 className="profile-display-title" style={{ margin: '0 0 0.25rem 0', fontSize: '1.1rem', fontWeight: '700', color: '#ffffff', letterSpacing: '-0.015em' }}>
+                                        {activeCert.eventName}
+                                      </h3>
+                                      <div className="profile-mono-meta" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                                        {activeCert.eventDate} • {activeCert.venue}
+                                      </div>
                                     </div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#38bdf8' }}>
-                                      {activeCert.certCode}
-                                    </div>
-                                  </div>
 
-                                  <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                                    {/* Interactive Copyable Monospace Credential ID Badge */}
                                     <button
                                       type="button"
-                                      onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
+                                      onClick={() => handleCopyCredentialId(activeCert.certCode)}
+                                      title="Copy Credential ID"
+                                      className="profile-mono-meta"
                                       style={{
-                                        padding: '0.55rem 0.9rem',
-                                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                                        color: '#e4e4e7',
-                                        border: '1px solid rgba(255, 255, 255, 0.14)',
-                                        borderRadius: '8px',
-                                        fontSize: '0.8rem',
-                                        fontWeight: '600',
-                                        cursor: 'pointer',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: '0.4rem'
+                                        gap: '0.45rem',
+                                        padding: '0.4rem 0.75rem',
+                                        borderRadius: '9px',
+                                        backgroundColor: isCopied ? 'rgba(16, 185, 129, 0.14)' : 'rgba(56, 189, 248, 0.08)',
+                                        border: isCopied ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(56, 189, 248, 0.3)',
+                                        color: isCopied ? '#34d399' : '#7dd3fc',
+                                        fontSize: '0.72rem',
+                                        fontWeight: '700',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
                                       }}
                                     >
-                                      <FiEye size={14} />
-                                      <span>Expand</span>
+                                      <span>{isCopied ? 'COPIED' : activeCert.certCode}</span>
+                                      {isCopied ? <FiCheck size={13} /> : <FiCopy size={12} />}
                                     </button>
+                                  </div>
+
+                                  {/* Action Bar: Primary Cyan Download Official PNG | Secondary Share / Verify | Expand Icon */}
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
                                       disabled={isActiveBusy}
                                       onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: false })}
                                       style={{
-                                        padding: '0.6rem 1.2rem',
-                                        backgroundColor: '#ffffff',
-                                        color: '#000000',
-                                        border: 'none',
-                                        borderRadius: '8px',
+                                        flex: '1 1 200px',
+                                        padding: '0.68rem 1.25rem',
+                                        background: 'linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)',
+                                        color: '#020617',
+                                        border: '1px solid rgba(186, 230, 253, 0.45)',
+                                        borderRadius: '10px',
                                         fontSize: '0.84rem',
-                                        fontWeight: '700',
+                                        fontWeight: '800',
                                         cursor: isActiveBusy ? 'not-allowed' : 'pointer',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: '0.45rem',
-                                        boxShadow: '0 2px 10px rgba(255, 255, 255, 0.15)'
+                                        justifyContent: 'center',
+                                        gap: '0.5rem',
+                                        boxShadow: '0 6px 22px rgba(56, 189, 248, 0.28)',
+                                        transition: 'all 0.2s ease'
                                       }}
                                     >
                                       <FiDownload size={15} />
-                                      <span>{isActiveBusy ? 'Exporting...' : 'Download PNG'}</span>
+                                      <span>{isActiveBusy ? 'Exporting PNG...' : 'Download Official PNG'}</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => handleShareOrVerifyCert(activeCert, activePreview)}
+                                      style={{
+                                        padding: '0.68rem 1rem',
+                                        backgroundColor: isShared ? 'rgba(16, 185, 129, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+                                        color: isShared ? '#34d399' : '#e4e4e7',
+                                        border: isShared ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        fontSize: '0.82rem',
+                                        fontWeight: '600',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.45rem',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      {isShared ? <FiCheck size={14} /> : <FiShare2 size={14} />}
+                                      <span>{isShared ? 'Copied / Shared' : 'Share / Verify'}</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      title="Expand full-screen preview"
+                                      aria-label="Expand certificate preview"
+                                      onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
+                                      style={{
+                                        width: '38px',
+                                        height: '38px',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                                        color: '#e4e4e7',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '10px',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        flexShrink: 0,
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseOver={e => {
+                                        e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.45)';
+                                        e.currentTarget.style.color = '#38bdf8';
+                                      }}
+                                      onMouseOut={e => {
+                                        e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+                                        e.currentTarget.style.color = '#e4e4e7';
+                                      }}
+                                    >
+                                      <FiMaximize2 size={15} />
                                     </button>
                                   </div>
                                 </div>
                               </>
                             ) : (
                               <div style={{
-                                padding: '2.5rem 1.5rem',
+                                padding: '3rem 1.5rem',
                                 textAlign: 'center',
                                 color: '#fbbf24',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 alignItems: 'center',
-                                gap: '0.5rem'
+                                gap: '0.6rem'
                               }}>
-                                <FiLock size={24} />
-                                <div style={{ fontWeight: '700', color: '#ffffff' }}>{activeCert?.eventName}</div>
-                                <div style={{ fontSize: '0.82rem' }}>Unlocks once payment/registration is verified.</div>
+                                <FiLock size={26} />
+                                <div className="profile-display-title" style={{ fontWeight: '700', fontSize: '1.05rem', color: '#ffffff' }}>
+                                  {activeCert?.eventName}
+                                </div>
+                                <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
+                                  Unlocks automatically once registration/payment verification completes.
+                                </div>
                               </div>
                             )}
                           </div>
 
-                          {/* Per-Event Thumbnail Cards (Live Previews + 1-Click Individual Download) */}
-                          <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                            gap: '0.75rem'
-                          }}>
+                          {/* 3-Column Glassmorphic Certificate Thumbnail Gallery */}
+                          <div className="profile-cert-gallery-grid">
                             {certificateItems.map((item) => {
                               const thumb = certPreviews[item.key];
                               const isSelected = activeCert?.key === item.key;
                               const isBusy = busyCertKey === item.key;
+                              const statusColor = item.isAttended ? '#34d399' : item.isVerified ? '#38bdf8' : '#fbbf24';
+                              const statusLabel = item.isAttended ? 'ATTENDED' : item.isVerified ? 'VERIFIED' : 'PENDING';
 
                               return (
                                 <div
                                   key={item.key}
+                                  className="profile-cert-thumb-card"
                                   onClick={() => setSelectedCertKey(item.key)}
                                   style={{
                                     padding: '0.65rem',
-                                    backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                                    backgroundColor: isSelected ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.025)',
+                                    backdropFilter: 'blur(10px)',
+                                    WebkitBackdropFilter: 'blur(10px)',
                                     border: isSelected
-                                      ? '1px solid rgba(56, 189, 248, 0.55)'
-                                      : '1px solid rgba(255, 255, 255, 0.08)',
-                                    borderRadius: '12px',
+                                      ? '1px solid rgba(56, 189, 248, 0.58)'
+                                      : '1px solid rgba(255, 255, 255, 0.09)',
+                                    boxShadow: isSelected
+                                      ? '0 0 20px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
+                                      : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+                                    borderRadius: '13px',
                                     display: 'flex',
                                     flexDirection: 'column',
                                     gap: '0.55rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s ease'
+                                    cursor: 'pointer'
                                   }}
                                 >
                                   <div style={{
+                                    position: 'relative',
                                     width: '100%',
                                     aspectRatio: '1600 / 1130',
-                                    borderRadius: '7px',
+                                    borderRadius: '8px',
                                     overflow: 'hidden',
-                                    background: '#05070d',
-                                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                                    background: '#04060b',
+                                    border: '1px solid rgba(255, 255, 255, 0.09)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center'
@@ -2565,7 +2869,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                                         />
                                       ) : (
-                                        <span style={{ fontSize: '0.68rem', color: '#71717a' }}>Rendering...</span>
+                                        <span className="profile-mono-meta" style={{ fontSize: '0.6rem', color: '#71717a' }}>
+                                          Loading...
+                                        </span>
                                       )
                                     ) : (
                                       <FiLock size={16} color="#fbbf24" />
@@ -2574,7 +2880,7 @@ See you at *SRISHTI 2.7*! 🚀`;
 
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
                                     <div style={{ minWidth: 0 }}>
-                                      <div style={{
+                                      <div className="profile-display-title" style={{
                                         color: '#ffffff',
                                         fontSize: '0.78rem',
                                         fontWeight: '700',
@@ -2584,12 +2890,23 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       }}>
                                         {item.eventName}
                                       </div>
-                                      <div style={{
-                                        fontSize: '0.66rem',
-                                        color: item.isAttended ? '#34d399' : item.isVerified ? '#38bdf8' : '#fbbf24',
-                                        fontWeight: '600'
+                                      <div className="profile-mono-meta" style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.3rem',
+                                        fontSize: '0.58rem',
+                                        color: statusColor,
+                                        fontWeight: '700',
+                                        marginTop: '0.15rem'
                                       }}>
-                                        {item.isAttended ? 'Attended' : item.isVerified ? 'Verified' : 'Pending'}
+                                        <span style={{
+                                          width: '5px',
+                                          height: '5px',
+                                          borderRadius: '50%',
+                                          backgroundColor: statusColor,
+                                          boxShadow: `0 0 6px ${statusColor}`
+                                        }} />
+                                        <span>{statusLabel}</span>
                                       </div>
                                     </div>
 
@@ -2605,10 +2922,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         style={{
                                           width: '28px',
                                           height: '28px',
-                                          borderRadius: '7px',
-                                          border: 'none',
-                                          backgroundColor: '#ffffff',
-                                          color: '#000000',
+                                          borderRadius: '8px',
+                                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                                          backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                                          color: '#38bdf8',
                                           display: 'inline-flex',
                                           alignItems: 'center',
                                           justifyContent: 'center',
@@ -2616,7 +2933,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           flexShrink: 0
                                         }}
                                       >
-                                        <FiDownload size={13} />
+                                        <FiDownload size={12} />
                                       </button>
                                     )}
                                   </div>

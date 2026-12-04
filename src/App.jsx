@@ -298,7 +298,13 @@ export default function App() {
           .in('status', ['upcoming', 'ongoing']);
 
         if (!error && dbEvents && dbEvents.length > 0) {
-          const merged = dbEvents.map(ev => {
+          const visibleDbEvents = dbEvents.filter(
+            (ev) =>
+              ev.category !== 'SYSTEM' &&
+              ev.event_code !== 'COPPER_SYS_CONFIG' &&
+              ev.event_code !== 'CERT_TEMPLATE_CONFIG'
+          );
+          const merged = visibleDbEvents.map(ev => {
             const fallback = FEST_EVENTS.find(d => 
               d.id.toLowerCase() === ev.event_code?.toLowerCase() ||
               `sri27-${d.id.toLowerCase()}` === ev.event_code?.toLowerCase() ||
