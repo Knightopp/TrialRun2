@@ -1,13 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { FiMail, FiLogOut, FiCalendar, FiArrowLeft, FiUser, FiPhone, FiBook, FiInfo, FiDownload, FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle, FiShield, FiMapPin, FiClock, FiKey, FiArrowRight, FiEdit2, FiChevronRight, FiCreditCard } from 'react-icons/fi';
+import React, { useState, useEffect, useMemo } from 'react';
+import { FiMail, FiLogOut, FiCalendar, FiArrowLeft, FiUser, FiPhone, FiBook, FiInfo, FiDownload, FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle, FiShield, FiMapPin, FiClock, FiKey, FiArrowRight, FiEdit2, FiChevronRight, FiCreditCard, FiAward, FiEye, FiX } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
 import CodeSlots from './CodeSlots';
 import Stepper, { Step } from './Stepper';
 import TearTicket from './TearTicket';
 import { QRCodeSVG } from 'qrcode.react';
 import { generateEntryPassEmailHtml } from '../utils/entryPassEmail';
 import { generateCardImagePng, downloadPngFromDataUrl } from '../utils/cardImageGenerator';
+import { generateEventCertificatePng, buildCertificateCode } from '../utils/certificateCardGenerator';
 import { supabase } from '../supabaseClient';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
@@ -61,6 +64,11 @@ export default function ProfilePage() {
   const [otpCode, setOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isAdminUser, setIsAdminUser] = useState(false);
+
+  // Individual Event Certificates state
+  const [busyCertKey, setBusyCertKey] = useState(null);
+  const [downloadingAllCerts, setDownloadingAllCerts] = useState(false);
+  const [previewCertModal, setPreviewCertModal] = useState(null); // { title, certCode, dataUrl, fileName }
 
   // 60-second cooldown timer for resending OTP
   useEffect(() => {
@@ -122,6 +130,144 @@ export default function ProfilePage() {
     });
     return () => { alive = false; };
   }, []);
+
+  const certificateItems = useMemo(() => {
+    const pCode = participantData?.participant_code || registrations[0]?.participant_code || 'SRI27-PASS';
+    const byKey = new Map();
+
+    const formatDateLabel = (rawDate) => {
+      if (!rawDate) return '10–11 Dec 2026';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        try {
+          return new Date(`${rawDate}T00:00:00`).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric'
+          });
+        } catch (_) {}
+      }
+      return rawDate;
+    };
+
+    registrations.forEach((reg, idx) => {
+      const evId = reg.event_id || reg.events?.id || `reg-${idx}`;
+      const eventName = reg.events?.name || reg.event_name || reg.event_id || 'SRISHTI 2.7 Event';
+      const eventCode = reg.events?.event_code || reg.event_code || eventName;
+      const isVerified =
+        reg.payment_status === 'verified' ||
+        reg.payment_status === 'paid' ||
+        reg.payment_status === 'free' ||
+        reg.status === 'verified';
+      const attLog = eventAttendance[reg.event_id] || null;
+      const isAttended = Boolean(attLog);
+
+      byKey.set(String(evId), {
+        key: String(evId),
+        eventName,
+        eventCode,
+        eventCategory: reg.events?.category || 'TECHNO-CULTURAL',
+        venue: reg.events?.venue || 'St Thomas College, Thrissur',
+        eventDate: formatDateLabel(reg.events?.date),
+        isVerified,
+        isAttended,
+        unlocked: isVerified || isAttended,
+        certCode: buildCertificateCode(eventCode, pCode),
+        participantCode: pCode
+      });
+    });
+
+    Object.entries(eventAttendance).forEach(([evId, log]) => {
+      if (byKey.has(String(evId))) return;
+      const eventName = log.events?.name || 'SRISHTI 2.7 Event';
+      const eventCode = log.events?.event_code || eventName;
+      byKey.set(String(evId), {
+        key: String(evId),
+        eventName,
+        eventCode,
+        eventCategory: 'TECHNO-CULTURAL',
+        venue: 'St Thomas College, Thrissur',
+        eventDate: '10–11 Dec 2026',
+        isVerified: true,
+        isAttended: true,
+        unlocked: true,
+        certCode: buildCertificateCode(eventCode, pCode),
+        participantCode: pCode
+      });
+    });
+
+    return Array.from(byKey.values());
+  }, [participantData, registrations, eventAttendance]);
+
+  const buildCertificateForItem = async (item) => {
+    const dataUrl = await generateEventCertificatePng({
+      participantName: participantData?.name || editName || 'Participant',
+      participantCode: item.participantCode,
+      college: participantData?.college || editCollege || 'St Thomas College, Thrissur',
+      department: participantData?.department || editDepartment || '',
+      eventName: item.eventName,
+      eventCode: item.eventCode,
+      eventCategory: item.eventCategory,
+      venue: item.venue,
+      eventDate: item.eventDate,
+      isAttended: item.isAttended
+    });
+    const safeEvent = String(item.eventCode || item.eventName).replace(/[^a-z0-9_-]+/gi, '_');
+    const safeCode = String(item.participantCode).replace(/[^a-z0-9_-]+/gi, '_');
+    return {
+      dataUrl,
+      fileName: `Srishti_2.7_Certificate_${safeEvent}_${safeCode}.png`
+    };
+  };
+
+  const handleDownloadEventCertificate = async (item, { previewOnly = false } = {}) => {
+    if (!item?.unlocked) return;
+    setBusyCertKey(item.key);
+    setError(null);
+    try {
+      const { dataUrl, fileName } = await buildCertificateForItem(item);
+      if (!dataUrl) throw new Error('Could not render certificate image.');
+      if (previewOnly) {
+        setPreviewCertModal({
+          title: item.eventName,
+          certCode: item.certCode,
+          dataUrl,
+          fileName
+        });
+      } else {
+        downloadPngFromDataUrl(dataUrl, fileName);
+      }
+    } catch (err) {
+      console.error('Certificate render error:', err);
+      setError(err.message || 'Could not generate certificate.');
+    } finally {
+      setBusyCertKey(null);
+    }
+  };
+
+  const handleDownloadAllCertificatesZip = async () => {
+    const unlocked = certificateItems.filter((c) => c.unlocked);
+    if (unlocked.length === 0) return;
+    setDownloadingAllCerts(true);
+    setError(null);
+    try {
+      const zip = new JSZip();
+      for (const item of unlocked) {
+        const { dataUrl, fileName } = await buildCertificateForItem(item);
+        if (dataUrl) {
+          const base64 = dataUrl.split(',')[1];
+          zip.file(fileName, base64, { base64: true });
+        }
+      }
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const safeCode = String(participantData?.participant_code || 'Delegate').replace(/[^a-z0-9_-]+/gi, '_');
+      saveAs(blob, `Srishti_2.7_Certificates_${safeCode}.zip`);
+    } catch (err) {
+      console.error('Batch certificate ZIP error:', err);
+      setError('Could not package certificates ZIP.');
+    } finally {
+      setDownloadingAllCerts(false);
+    }
+  };
 
   async function fetchUserData(userEmail) {
     const clean = (userEmail || '').trim().toLowerCase();
@@ -2112,6 +2258,223 @@ See you at *SRISHTI 2.7*! 🚀`;
                     </div>
                   )}
                 </div>
+
+                {/* Bottom Section 2: Individual Event Certificates */}
+                <div style={{ marginTop: '4rem' }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '1.25rem',
+                    flexWrap: 'wrap',
+                    gap: '1rem'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
+                      <FiAward size={18} color="#38bdf8" />
+                      <span>Event Certificates</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                      <span style={{
+                        fontFamily: 'var(--font-mono, monospace)',
+                        fontSize: '0.8rem',
+                        color: '#71717a',
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase'
+                      }}>
+                        {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} AVAILABLE
+                      </span>
+
+                      {certificateItems.filter((c) => c.unlocked).length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadAllCertificatesZip}
+                          disabled={downloadingAllCerts}
+                          style={{
+                            padding: '0.5rem 1rem',
+                            backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                            color: '#38bdf8',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            borderRadius: '8px',
+                            fontSize: '0.82rem',
+                            fontWeight: '600',
+                            cursor: downloadingAllCerts ? 'not-allowed' : 'pointer',
+                            opacity: downloadingAllCerts ? 0.6 : 1,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem'
+                          }}
+                        >
+                          <FiDownload size={14} />
+                          <span>{downloadingAllCerts ? 'Packaging ZIP...' : 'Download All (ZIP)'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {certificateItems.length === 0 ? (
+                    <div style={{
+                      padding: '2.5rem 1.5rem',
+                      backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                      borderRadius: '14px',
+                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      textAlign: 'center',
+                      color: '#71717a',
+                      fontSize: '0.9rem'
+                    }}>
+                      Register for and participate in SRISHTI 2.7 events to unlock your downloadable certificates here.
+                    </div>
+                  ) : (
+                    <div style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                      gap: '1rem'
+                    }}>
+                      {certificateItems.map((item) => {
+                        const isBusy = busyCertKey === item.key;
+                        return (
+                          <div
+                            key={item.key}
+                            style={{
+                              padding: '1.25rem 1.35rem',
+                              backgroundColor: 'rgba(255, 255, 255, 0.025)',
+                              border: item.unlocked
+                                ? '1px solid rgba(56, 189, 248, 0.25)'
+                                : '1px solid rgba(255, 255, 255, 0.07)',
+                              borderRadius: '14px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              gap: '1rem'
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.55rem' }}>
+                                <span style={{
+                                  fontFamily: 'var(--font-mono, monospace)',
+                                  fontSize: '0.7rem',
+                                  color: '#38bdf8',
+                                  letterSpacing: '0.06em'
+                                }}>
+                                  {item.certCode}
+                                </span>
+                                <span style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.3rem',
+                                  padding: '0.2rem 0.6rem',
+                                  borderRadius: '9999px',
+                                  fontSize: '0.7rem',
+                                  fontWeight: '700',
+                                  background: item.isAttended
+                                    ? 'rgba(16, 185, 129, 0.14)'
+                                    : item.isVerified
+                                      ? 'rgba(56, 189, 248, 0.14)'
+                                      : 'rgba(245, 158, 11, 0.14)',
+                                  color: item.isAttended
+                                    ? '#34d399'
+                                    : item.isVerified
+                                      ? '#38bdf8'
+                                      : '#fbbf24',
+                                  border: `1px solid ${
+                                    item.isAttended
+                                      ? 'rgba(16, 185, 129, 0.35)'
+                                      : item.isVerified
+                                        ? 'rgba(56, 189, 248, 0.35)'
+                                        : 'rgba(245, 158, 11, 0.35)'
+                                  }`
+                                }}>
+                                  {item.isAttended ? 'Attended' : item.isVerified ? 'Verified' : 'Pending'}
+                                </span>
+                              </div>
+
+                              <h4 style={{
+                                color: '#ffffff',
+                                fontSize: '1.05rem',
+                                fontWeight: '700',
+                                margin: '0 0 0.35rem 0'
+                              }}>
+                                {item.eventName}
+                              </h4>
+
+                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                <span>{item.eventDate}</span>
+                                <span>•</span>
+                                <span>{item.venue}</span>
+                              </div>
+                            </div>
+
+                            {item.unlocked ? (
+                              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleDownloadEventCertificate(item, { previewOnly: true })}
+                                  style={{
+                                    flex: '0 0 auto',
+                                    padding: '0.55rem 0.9rem',
+                                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                                    color: '#e4e4e7',
+                                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                                    borderRadius: '8px',
+                                    fontSize: '0.8rem',
+                                    fontWeight: '600',
+                                    cursor: isBusy ? 'not-allowed' : 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.4rem'
+                                  }}
+                                >
+                                  <FiEye size={14} />
+                                  <span>Preview</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleDownloadEventCertificate(item, { previewOnly: false })}
+                                  style={{
+                                    flex: 1,
+                                    padding: '0.55rem 0.95rem',
+                                    backgroundColor: '#ffffff',
+                                    color: '#000000',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontSize: '0.82rem',
+                                    fontWeight: '700',
+                                    cursor: isBusy ? 'not-allowed' : 'pointer',
+                                    opacity: isBusy ? 0.65 : 1,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '0.45rem'
+                                  }}
+                                >
+                                  <FiDownload size={14} />
+                                  <span>{isBusy ? 'Generating...' : 'Download PNG'}</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                padding: '0.55rem 0.75rem',
+                                borderRadius: '8px',
+                                background: 'rgba(245, 158, 11, 0.08)',
+                                border: '1px dashed rgba(245, 158, 11, 0.3)',
+                                color: '#fbbf24',
+                                fontSize: '0.78rem'
+                              }}>
+                                <FiLock size={14} />
+                                <span>Unlocks once payment/registration is verified</span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -2779,6 +3142,119 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         )}
       </div>
+
+      {/* Certificate Preview Modal */}
+      {previewCertModal && (
+        <div
+          onClick={() => setPreviewCertModal(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 9999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1.25rem'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '920px',
+              backgroundColor: '#09090b',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              borderRadius: '18px',
+              padding: '1.25rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1rem',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.85)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#38bdf8' }}>
+                  {previewCertModal.certCode}
+                </div>
+                <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                  {previewCertModal.title} — Certificate Preview
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCertModal(null)}
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  borderRadius: '8px',
+                  width: '34px',
+                  height: '34px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                <FiX size={18} />
+              </button>
+            </div>
+
+            <img
+              src={previewCertModal.dataUrl}
+              alt={`${previewCertModal.title} Certificate`}
+              style={{
+                width: '100%',
+                height: 'auto',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.12)'
+              }}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
+              <button
+                type="button"
+                onClick={() => setPreviewCertModal(null)}
+                style={{
+                  padding: '0.6rem 1.1rem',
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  color: '#e4e4e7',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  borderRadius: '8px',
+                  fontSize: '0.85rem',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadPngFromDataUrl(previewCertModal.dataUrl, previewCertModal.fileName)}
+                style={{
+                  padding: '0.6rem 1.25rem',
+                  backgroundColor: '#ffffff',
+                  color: '#000000',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '0.85rem',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem'
+                }}
+              >
+                <FiDownload size={15} />
+                <span>Download Certificate (PNG)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
