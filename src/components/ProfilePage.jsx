@@ -1374,7 +1374,7 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
       {revealContent && (
-      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '2.5rem', paddingBottom: '6.5rem' }}>
+      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '2.5rem', paddingBottom: '5rem' }}>
 
         <button
           className="srishti-cascade-layer srishti-layer-1"
@@ -3687,108 +3687,6 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         )}
       </div>
-      )}
-
-      {/* Minimal Monochrome Floating Quick-Nav Pill for instant return to Main Page */}
-      {revealContent && !previewCertModal && (
-        <nav
-          aria-label="Profile quick navigation"
-          className="srishti-cascade-layer srishti-layer-4"
-          style={{
-            position: 'fixed',
-            bottom: '1.25rem',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 90,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.4rem',
-            backgroundColor: 'rgba(10, 10, 14, 0.88)',
-            backdropFilter: 'blur(18px)',
-            WebkitBackdropFilter: 'blur(18px)',
-            border: '1px solid rgba(255, 255, 255, 0.16)',
-            borderRadius: '9999px',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.72)'
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => transitionNavigate('/')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.52rem 1rem',
-              borderRadius: '9999px',
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: '#e4e4e7',
-              fontSize: '0.84rem',
-              fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s ease, color 0.2s ease'
-            }}
-            onMouseOver={e => {
-              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
-              e.currentTarget.style.color = '#ffffff';
-            }}
-            onMouseOut={e => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.color = '#e4e4e7';
-            }}
-          >
-            <FiHome size={14} />
-            <span>Main Page</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => transitionNavigate('/register')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.52rem 1rem',
-              borderRadius: '9999px',
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: '#a1a1aa',
-              fontSize: '0.84rem',
-              fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s ease, color 0.2s ease'
-            }}
-            onMouseOver={e => {
-              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
-              e.currentTarget.style.color = '#ffffff';
-            }}
-            onMouseOut={e => {
-              e.currentTarget.style.backgroundColor = 'transparent';
-              e.currentTarget.style.color = '#a1a1aa';
-            }}
-          >
-            <FiCalendar size={14} />
-            <span>Events</span>
-          </button>
-
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.42rem',
-              padding: '0.52rem 1rem',
-              borderRadius: '9999px',
-              backgroundColor: '#ffffff',
-              color: '#000000',
-              fontSize: '0.84rem',
-              fontWeight: '700'
-            }}
-          >
-            <FiUser size={14} />
-            <span>Profile</span>
-          </span>
-        </nav>
       )}
 
       {/* Certificate Preview Modal */}
