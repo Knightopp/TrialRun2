@@ -1341,28 +1341,26 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: Unified #050507 + dot-grid + GradientASCII wiped smoothly bottom-to-top via 320%-tall feathered alpha mask */}
+      {/* Layer 20: Unified 135vh stage (#050507 + dot-grid + GradientASCII all filling 100%) masked smoothly across top 35vh and gliding bottom-to-top */}
       <div style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        height: '135vh',
         pointerEvents: 'none',
         zIndex: 20,
         overflow: 'hidden',
         backgroundColor: '#050507',
         backgroundImage: `
-          radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.045), transparent 46%),
+          radial-gradient(circle at 12% 32%, rgba(255, 255, 255, 0.045), transparent 46%),
           radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
         `,
         backgroundSize: '100% 100%, 24px 24px',
-        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0.72) 54%, #000000 66%, #000000 100%)',
-        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0.72) 54%, #000000 66%, #000000 100%)',
-        WebkitMaskSize: '100% 320%',
-        maskSize: '100% 320%',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: curtainRising ? '0% 100%' : '0% 0%',
-        maskPosition: curtainRising ? '0% 100%' : '0% 0%',
-        transition: 'mask-position 1.6s cubic-bezier(0.22, 1, 0.36, 1), -webkit-mask-position 1.6s cubic-bezier(0.22, 1, 0.36, 1)'
+        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 10%, rgba(0, 0, 0, 0.8) 20%, #000000 26%, #000000 100%)',
+        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 10%, rgba(0, 0, 0, 0.8) 20%, #000000 26%, #000000 100%)',
+        transform: curtainRising ? 'translate3d(0, -35vh, 0)' : 'translate3d(0, 100vh, 0)',
+        transition: 'transform 1.6s cubic-bezier(0.22, 1, 0.36, 1)'
       }}>
         <div
           style={{
