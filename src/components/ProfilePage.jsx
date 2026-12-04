@@ -88,10 +88,9 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
-  // Loading -> seamless bottom-to-top ASCII wave rising above loader -> 3rd-quarter crossfade & top-to-bottom reveal
+  // Loading -> full-viewport feathered ASCII mask rising bottom-to-top above loader -> 3rd-quarter cascade
   const [mountStartedAt] = useState(() => Date.now());
   const [showSplashOverlay, setShowSplashOverlay] = useState(true);
-  const [splashFading, setSplashFading] = useState(false);
   const [curtainRising, setCurtainRising] = useState(false);
   const [revealContent, setRevealContent] = useState(false);
 
@@ -100,7 +99,6 @@ export default function ProfilePage() {
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
       setCurtainRising(true);
-      setSplashFading(true);
       setShowSplashOverlay(false);
       setRevealContent(true);
       return undefined;
@@ -111,14 +109,13 @@ export default function ProfilePage() {
     let splashDoneTimer = null;
     const riseTimer = setTimeout(() => {
       setCurtainRising(true);
-      // By the ~3rd quarter (~1050ms into the 1.5s rise), fade splash out & start top-to-bottom reveal
+      // By the ~3rd quarter (~1120ms of the 1.6s bottom-to-top sweep), cascade profile sections top-to-bottom
       revealTimer = setTimeout(() => {
-        setSplashFading(true);
         setRevealContent(true);
-      }, 1050);
+      }, 1120);
       splashDoneTimer = setTimeout(() => {
         setShowSplashOverlay(false);
-      }, 1700);
+      }, 1680);
     }, preRiseWaitMs);
 
     return () => {
@@ -1234,10 +1231,9 @@ See you at *SRISHTI 2.7*! 🚀`;
         }
       `}</style>
 
-      {/* Layer 10: SRISHTI 2.7 Loading Splash (softly fades away as Layer 20 ASCII rises above it) */}
+      {/* Layer 10: SRISHTI 2.7 Loading Splash (swept over smoothly from bottom-to-top by Layer 20) */}
       {showSplashOverlay && (
         <div
-          aria-hidden={splashFading}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1249,10 +1245,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             backgroundColor: '#000000',
             color: '#ffffff',
             padding: '2rem 1.5rem',
-            boxSizing: 'border-box',
-            opacity: splashFading ? 0 : 1,
-            transition: 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
-            pointerEvents: splashFading ? 'none' : 'auto'
+            boxSizing: 'border-box'
           }}
         >
           <div style={{
@@ -1348,38 +1341,48 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: Transparent organic ASCII dome rising smoothly from bottom above the loading screen (no flat cut edge) */}
+      {/* Layer 20: Unified #050507 + dot-grid + GradientASCII wiped smoothly bottom-to-top via 320%-tall feathered alpha mask */}
       <div style={{
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
         zIndex: 20,
         overflow: 'hidden',
-        opacity: !curtainRising ? 0 : (revealContent ? 0.56 : 0.92),
-        transform: curtainRising ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 62vh, 0)',
-        transition: 'transform 1.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1)'
+        backgroundColor: '#050507',
+        backgroundImage: `
+          radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.045), transparent 46%),
+          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
+        `,
+        backgroundSize: '100% 100%, 24px 24px',
+        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0.72) 54%, #000000 66%, #000000 100%)',
+        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 32%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0.72) 54%, #000000 66%, #000000 100%)',
+        WebkitMaskSize: '100% 320%',
+        maskSize: '100% 320%',
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskPosition: curtainRising ? '0% 100%' : '0% 0%',
+        maskPosition: curtainRising ? '0% 100%' : '0% 0%',
+        transition: 'mask-position 1.6s cubic-bezier(0.22, 1, 0.36, 1), -webkit-mask-position 1.6s cubic-bezier(0.22, 1, 0.36, 1)'
       }}>
         <div
           style={{
             width: '100%',
             height: '100%',
-            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.4) 20%, #000000 45%, #000000 100%)',
-            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.4) 20%, #000000 45%, #000000 100%)'
+            opacity: revealContent ? 0.56 : 0.92,
+            transition: 'opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)'
           }}
         >
           <SafeVisual>
             <GradientASCII
               colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
-              shape="rise"
+              shape="horizon"
               characters=" =+xX0S8#@"
               cellSize={18}
               density={0.8}
               glyphOpacity={0.85}
-              gradientOpacity={0.8}
-              softness={0.85}
-              scale={1.65}
-              glow={0.22}
-              grain={0.03}
+              gradientOpacity={0.78}
+              glow={0.2}
+              grain={0.08}
               intro={false}
               speed={0.75}
               mouseInteraction={true}
