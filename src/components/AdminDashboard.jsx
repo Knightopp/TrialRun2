@@ -7,13 +7,14 @@ import {
   FiTrash2, FiDownload, FiEye, FiRefreshCw, FiShield, 
   FiCheck, FiX, FiActivity, FiPhone, FiMail, FiBookOpen, 
   FiAlertCircle, FiLayers, FiUserCheck, FiAward, FiMapPin, FiLock,
-  FiStar, FiUploadCloud, FiExternalLink
+  FiStar, FiUploadCloud, FiExternalLink, FiFileText
 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
 import AdminAnalytics from './AdminAnalytics';
+import CertificateGenerator from './CertificateGenerator';
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
 import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
@@ -1974,6 +1975,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <FiStar />
                 <span>Sponsors</span>
                 <span className="admin-tab-counter">{sponsorsList.length}</span>
+              </button>
+            )}
+
+            {/* Bulk Certificate Generator (Admin only) */}
+            {adminRole === 'admin' && (
+              <button
+                onClick={() => { setActiveTab('certificates'); setSearchQuery(''); }}
+                className={`admin-tab-item ${activeTab === 'certificates' ? 'active' : ''}`}
+              >
+                <FiFileText />
+                <span>Certificates</span>
               </button>
             )}
           </nav>
@@ -4522,6 +4534,24 @@ See you at *SRISHTI 2.7*! 🚀`;
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB: BULK CERTIFICATE GENERATOR */}
+        {/* ========================================================================= */}
+        {activeTab === 'certificates' && adminRole === 'admin' && (
+          <div className="admin-tab-pane">
+            <CertificateGenerator
+              events={events}
+              participants={participants}
+              registrations={registrations}
+              arrivalCheckins={arrivalCheckins}
+              eventAttendance={eventAttendance}
+              isDataLoading={isDataLoading}
+              onRefreshDb={() => fetchAllData(adminRole, currentStaff?.id)}
+              showToast={showToast}
+            />
           </div>
         )}
       </main>
