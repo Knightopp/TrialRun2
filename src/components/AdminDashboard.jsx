@@ -9,7 +9,7 @@ import {
   FiAlertCircle, FiLayers, FiUserCheck, FiAward, FiMapPin, FiLock,
   FiStar, FiUploadCloud, FiExternalLink, FiFileText
 } from 'react-icons/fi';
-import { useNavigate } from 'react-router-dom';
+import { useTransitionNavigate } from './AsciiPageTransition';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
@@ -34,7 +34,7 @@ const DEFAULT_FEST_EVENTS = [
 ];
 
 export default function AdminDashboard() {
-  const navigate = useNavigate();
+  const { transitionNavigate: navigate } = useTransitionNavigate();
 
   // Authentication states
   const [identifier, setIdentifier] = useState(''); // username or email

@@ -4,10 +4,10 @@ import {
   FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle,
   FiShield, FiMapPin, FiClock, FiArrowRight, FiEdit2, FiChevronRight,
   FiCreditCard, FiAward, FiX, FiCode, FiCpu, FiCompass,
-  FiMusic, FiZap, FiTerminal, FiCheck, FiShare2, FiMaximize2
+  FiMusic, FiZap, FiTerminal, FiCheck, FiShare2, FiMaximize2, FiHome
 } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
-import { useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import CodeSlots from './CodeSlots';
@@ -25,11 +25,11 @@ import {
   makeWinnerLookupKey
 } from '../utils/certificateTemplateStore';
 import { supabase } from '../supabaseClient';
-import GradientASCII from './GradientASCII';
-import SafeVisual from './SafeVisual';
+import { AsciiCurtainStage, useTransitionNavigate } from './AsciiPageTransition';
 
 export default function ProfilePage() {
-  const navigate = useNavigate();
+  const { transitionNavigate } = useTransitionNavigate();
+  const location = useLocation();
   const [session, setSession] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -89,15 +89,23 @@ export default function ProfilePage() {
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
   // Loading -> 140vh feathered ASCII curtain rising slowly from bottom quarter (86vh) above loader to top (-40vh).
-  // Splash stays 100% solid at zIndex: 10 and is ONLY unmounted on Layer 20's transform transitionend (after completely hidden).
+  // When arriving from an in-app page transition, skip the duplicate splash and cascade straight in.
+  const skipSplashOnEntry = Boolean(location.state?.fromPageTransition);
   const [mountStartedAt] = useState(() => Date.now());
-  const [asciiMounted, setAsciiMounted] = useState(false);
-  const [showSplashOverlay, setShowSplashOverlay] = useState(true);
-  const [curtainRising, setCurtainRising] = useState(false);
+  const [asciiMounted, setAsciiMounted] = useState(skipSplashOnEntry);
+  const [showSplashOverlay, setShowSplashOverlay] = useState(!skipSplashOnEntry);
+  const [curtainRising, setCurtainRising] = useState(skipSplashOnEntry);
   const [revealContent, setRevealContent] = useState(false);
 
   useEffect(() => {
     if (initialLoading) return undefined;
+    if (skipSplashOnEntry) {
+      setAsciiMounted(true);
+      setCurtainRising(true);
+      setShowSplashOverlay(false);
+      setRevealContent(true);
+      return undefined;
+    }
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
       setAsciiMounted(true);
@@ -134,7 +142,7 @@ export default function ProfilePage() {
       if (revealTimer) clearTimeout(revealTimer);
       if (safetyTimer) clearTimeout(safetyTimer);
     };
-  }, [initialLoading, mountStartedAt]);
+  }, [initialLoading, mountStartedAt, skipSplashOnEntry]);
 
   const certUnlockDate = useMemo(() => getEffectiveUnlockAt(globalCertTemplate), [globalCertTemplate]);
   const isCertPortalLocked = isCertificatePortalLocked(globalCertTemplate, lockNowMs);
@@ -207,7 +215,7 @@ export default function ProfilePage() {
           const searchParams = new URLSearchParams(window.location.search);
           const redirectUrl = searchParams.get('redirect');
           if (redirectUrl && redirectUrl.startsWith('/')) {
-            navigate(redirectUrl);
+            transitionNavigate(redirectUrl);
             return;
           }
         }
@@ -744,7 +752,7 @@ export default function ProfilePage() {
         const searchParams = new URLSearchParams(window.location.search);
         const redirectUrl = searchParams.get('redirect');
         if (redirectUrl && redirectUrl.startsWith('/')) {
-          navigate(redirectUrl);
+          transitionNavigate(redirectUrl);
           return;
         }
       }
@@ -861,7 +869,7 @@ export default function ProfilePage() {
     const searchParams = new URLSearchParams(window.location.search);
     const redirectUrl = searchParams.get('redirect');
     if (redirectUrl && redirectUrl.startsWith('/')) {
-      navigate(redirectUrl);
+      transitionNavigate(redirectUrl);
     }
   };
   const handleLogout = () => {
@@ -1352,79 +1360,52 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: 140vh feathered ASCII sheet starting at bottom edge (86vh) and sliding slowly to top (-40vh) ABOVE loader while glyphs decode */}
-      <div
-        onTransitionEnd={(e) => {
-          if (e.target === e.currentTarget && e.propertyName === 'transform' && curtainRising) {
-            setShowSplashOverlay(false);
-          }
-        }}
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '140vh',
-          pointerEvents: 'none',
-          zIndex: 20,
-          overflow: 'hidden',
-          backgroundColor: '#050507',
-          backgroundImage: `
-            radial-gradient(circle at 12% 35%, rgba(255, 255, 255, 0.045), transparent 46%),
-            radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
-          `,
-          backgroundSize: '100% 100%, 24px 24px',
-          WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
-          maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
-          transform: curtainRising ? 'translate3d(0, -40vh, 0)' : 'translate3d(0, 86vh, 0)',
-          transition: 'transform 1.9s cubic-bezier(0.32, 0.08, 0.24, 1)'
-        }}
-      >
-        <div style={{
-          width: '100%',
-          height: '100%',
-          opacity: revealContent ? 0.56 : 0.94,
-          transition: 'opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1)'
-        }}>
-          {asciiMounted && (
-            <SafeVisual>
-              <GradientASCII
-                colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
-                shape="horizon"
-                characters=" =+xX0S8#@"
-                cellSize={18}
-                density={0.8}
-                glyphOpacity={0.88}
-                gradientOpacity={0.78}
-                glow={0.22}
-                grain={0.07}
-                intro={true}
-                speed={0.8}
-                mouseInteraction={true}
-                clickEffect="wave"
-              />
-            </SafeVisual>
-          )}
-        </div>
-      </div>
+      {/* Layer 20: Shared 140vh feathered ASCII curtain rising from bottom (86vh) above loader to top (-40vh) */}
+      <AsciiCurtainStage
+        asciiMounted={asciiMounted}
+        curtainRising={curtainRising}
+        opacity={1}
+        asciiOpacity={revealContent ? 0.56 : 0.94}
+        durationSec={1.9}
+        zIndex={20}
+        disableOpacityTransition={true}
+        onRiseComplete={() => setShowSplashOverlay(false)}
+      />
 
       {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
       {revealContent && (
-      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '3rem', paddingBottom: '5rem' }}>
+      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '2.5rem', paddingBottom: '6.5rem' }}>
 
         <button
           className="srishti-cascade-layer srishti-layer-1"
-          onClick={() => navigate('/')}
+          onClick={() => transitionNavigate('/')}
           style={{
-            display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-            background: 'none', border: 'none', color: '#71717a',
-            cursor: 'pointer', marginBottom: '2rem', fontSize: '0.9rem',
-            padding: '0', transition: 'color 0.2s ease'
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            backgroundColor: 'rgba(255, 255, 255, 0.06)',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            borderRadius: '9999px',
+            color: '#ffffff',
+            cursor: 'pointer',
+            marginBottom: '2rem',
+            fontSize: '0.86rem',
+            fontWeight: '600',
+            padding: '0.5rem 1.05rem',
+            transition: 'all 0.2s ease'
           }}
-          onMouseOver={e => e.currentTarget.style.color = '#fff'}
-          onMouseOut={e => e.currentTarget.style.color = '#71717a'}
+          onMouseOver={e => {
+            e.currentTarget.style.backgroundColor = '#ffffff';
+            e.currentTarget.style.color = '#000000';
+          }}
+          onMouseOut={e => {
+            e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)';
+            e.currentTarget.style.color = '#ffffff';
+          }}
         >
-          <FiArrowLeft size={16} /> Return Home
+          <FiArrowLeft size={15} />
+          <FiHome size={14} />
+          <span>Main Page</span>
         </button>
 
         {step === 'dashboard' ? (
@@ -1466,7 +1447,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                 {(isAdminUser || (session?.user?.email || '').toLowerCase().trim() === 'tsrknight@gmail.com') && (
                   <button
-                    onClick={() => navigate('/admin')}
+                    onClick={() => transitionNavigate('/admin')}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -2081,7 +2062,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 </p>
 
                                 <button
-                                  onClick={() => navigate('/register')}
+                                  onClick={() => transitionNavigate('/register')}
                                   style={{
                                     padding: '0.65rem 1.4rem',
                                     background: '#ffffff',
@@ -2410,7 +2391,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                           You haven't enrolled in any competitions yet. Explore our events and register to unlock your pass.
                         </p>
                         <button
-                          onClick={() => navigate('/register')}
+                          onClick={() => transitionNavigate('/register')}
                           style={{
                             padding: '0.75rem 1.6rem',
                             backgroundColor: '#ffffff',
@@ -3706,6 +3687,108 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         )}
       </div>
+      )}
+
+      {/* Minimal Monochrome Floating Quick-Nav Pill for instant return to Main Page */}
+      {revealContent && !previewCertModal && (
+        <nav
+          aria-label="Profile quick navigation"
+          className="srishti-cascade-layer srishti-layer-4"
+          style={{
+            position: 'fixed',
+            bottom: '1.25rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 90,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            padding: '0.4rem',
+            backgroundColor: 'rgba(10, 10, 14, 0.88)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            border: '1px solid rgba(255, 255, 255, 0.16)',
+            borderRadius: '9999px',
+            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.72)'
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => transitionNavigate('/')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.52rem 1rem',
+              borderRadius: '9999px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#e4e4e7',
+              fontSize: '0.84rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease, color 0.2s ease'
+            }}
+            onMouseOver={e => {
+              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
+              e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseOut={e => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              e.currentTarget.style.color = '#e4e4e7';
+            }}
+          >
+            <FiHome size={14} />
+            <span>Main Page</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => transitionNavigate('/register')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.52rem 1rem',
+              borderRadius: '9999px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#a1a1aa',
+              fontSize: '0.84rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              transition: 'background-color 0.2s ease, color 0.2s ease'
+            }}
+            onMouseOver={e => {
+              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
+              e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseOut={e => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              e.currentTarget.style.color = '#a1a1aa';
+            }}
+          >
+            <FiCalendar size={14} />
+            <span>Events</span>
+          </button>
+
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.42rem',
+              padding: '0.52rem 1rem',
+              borderRadius: '9999px',
+              backgroundColor: '#ffffff',
+              color: '#000000',
+              fontSize: '0.84rem',
+              fontWeight: '700'
+            }}
+          >
+            <FiUser size={14} />
+            <span>Profile</span>
+          </span>
+        </nav>
       )}
 
       {/* Certificate Preview Modal */}

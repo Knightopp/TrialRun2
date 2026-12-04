@@ -24,7 +24,8 @@ import Silk from './components/Silk';
 import PatternWaves from './components/PatternWaves';
 import SafeVisual from './components/SafeVisual';
 import { FiHome, FiCalendar, FiActivity, FiUserPlus, FiBookmark, FiCheckCircle, FiAlertCircle, FiLock, FiImage } from 'react-icons/fi';
-import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { useTransitionNavigate } from './components/AsciiPageTransition';
 import ColorBends from './components/ColorBends';
 import GlareHover from './components/GlareHover';
 import ProfilePage from './components/ProfilePage';
@@ -205,7 +206,7 @@ const GALLERY_ITEMS = [
 
 
 export default function App() {
-  const navigate = useNavigate();
+  const { transitionNavigate: navigate } = useTransitionNavigate();
   const location = useLocation();
 
   const isRegisterPage = location.pathname.startsWith('/register');
@@ -871,21 +872,21 @@ export default function App() {
     if (page === 'register') {
       if (!isRegisterPage) {
         navigate('/register');
-        window.scrollTo(scrollOpt);
       }
     } else {
       if (isRegisterPage) {
-        navigate('/');
-        setTimeout(() => {
-          if (targetSection) {
-            const el = getTargetEl(targetSection);
-            el?.scrollIntoView(scrollIntoOpt);
-            setActiveSection(targetSection);
-          } else {
-            window.scrollTo(scrollOpt);
-            setActiveSection('home');
+        navigate('/', {
+          onSwitched: () => {
+            if (targetSection) {
+              const el = getTargetEl(targetSection);
+              el?.scrollIntoView(scrollIntoOpt);
+              setActiveSection(targetSection);
+            } else {
+              window.scrollTo(scrollOpt);
+              setActiveSection('home');
+            }
           }
-        }, 100);
+        });
       } else {
         if (targetSection) {
           const el = getTargetEl(targetSection);
@@ -1168,7 +1169,9 @@ See you at *SRISHTI 2.7*! 🚀`;
       window.history.scrollRestoration = 'manual';
     }
     window.scrollTo(0, 0);
-    document.body.style.overflow = 'hidden';
+    if (!isProfilePage && !isAdminPage && !isCopperPage) {
+      document.body.style.overflow = 'hidden';
+    }
 
     // Use hardcoded FEST_EVENTS for the carousel since the DB lacks image and group columns
     setEventsLoaded(true);
@@ -1197,6 +1200,13 @@ See you at *SRISHTI 2.7*! 🚀`;
       document.body.style.overflow = 'auto';
     };
   }, []);
+
+  useEffect(() => {
+    if (location.state?.fromPageTransition && isAppLoading) {
+      setIsAppLoading(false);
+      document.body.style.overflow = 'auto';
+    }
+  }, [location.state, isAppLoading]);
 
   // Main Single-Page Content
   const mainSinglePageContent = (

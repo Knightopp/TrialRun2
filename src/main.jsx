@@ -38,12 +38,15 @@ class ErrorBoundary extends Component {
 }
 
 import { BrowserRouter } from 'react-router-dom';
+import { AsciiTransitionProvider } from './components/AsciiPageTransition';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
-        <App />
+        <AsciiTransitionProvider>
+          <App />
+        </AsciiTransitionProvider>
       </BrowserRouter>
     </ErrorBoundary>
   </StrictMode>,
