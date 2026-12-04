@@ -23,7 +23,7 @@ import SplitText from './components/SplitText';
 import Silk from './components/Silk';
 import PatternWaves from './components/PatternWaves';
 import SafeVisual from './components/SafeVisual';
-import { FiHome, FiCalendar, FiActivity, FiUserPlus, FiBookmark, FiCheckCircle, FiAlertCircle, FiLock, FiImage } from 'react-icons/fi';
+import { FiHome, FiCalendar, FiActivity, FiUserPlus, FiBookmark, FiCheckCircle, FiAlertCircle, FiLock, FiImage, FiArrowLeft, FiArrowRight, FiMapPin, FiUsers, FiUser } from 'react-icons/fi';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { useTransitionNavigate } from './components/AsciiPageTransition';
 import GradientASCII from './components/GradientASCII';
@@ -1557,25 +1557,53 @@ See you at *SRISHTI 2.7*! 🚀`;
     <div className="register-page-container">
       <div className="section-head-bar">
         <div>
-          <div className="section-eyebrow">OFFICIAL PORTAL // EDITION 2.7</div>
-          <h2 className="section-heading">DELEGATE REGISTRATION</h2>
+          <div className="section-eyebrow">SRISHTI 2.7 // EVENT DIRECTORY</div>
+          <h2 className="section-heading">Competitions & Events</h2>
+          <p className="section-subtitle">
+            Browse technical challenges, robotics arenas, and cultural showcases. Select an event to inspect details and claim your spot.
+          </p>
         </div>
         <button
           type="button"
-          className="register-nav-btn"
           onClick={() => navigateTo('main', 'home')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            padding: '0.6rem 1.2rem',
+            borderRadius: '9999px',
+            background: 'rgba(56, 189, 248, 0.1)',
+            border: '1px solid rgba(165, 216, 255, 0.28)',
+            color: '#f8fafc',
+            fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+            fontSize: '0.86rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            backdropFilter: 'blur(12px)'
+          }}
+          onMouseOver={e => {
+            e.currentTarget.style.background = '#f8fafc';
+            e.currentTarget.style.color = '#030712';
+          }}
+          onMouseOut={e => {
+            e.currentTarget.style.background = 'rgba(56, 189, 248, 0.1)';
+            e.currentTarget.style.color = '#f8fafc';
+          }}
         >
-          ← BACK TO HOME
+          <FiArrowLeft size={15} />
+          <FiHome size={14} />
+          <span>Main Page</span>
         </button>
       </div>
 
       {!isAuthLoading && (!currentUserSession || !hasParticipantProfile) && (
         <div style={{
-          background: 'rgba(12, 14, 20, 0.85)',
-          border: '1px solid rgba(255, 255, 255, 0.15)',
-          borderRadius: '16px',
-          padding: '1.75rem 1.6rem',
-          marginBottom: '2rem',
+          background: 'rgba(6, 10, 22, 0.84)',
+          border: '1px solid rgba(165, 216, 255, 0.2)',
+          borderRadius: '18px',
+          padding: '1.5rem 1.65rem',
+          marginBottom: '2.25rem',
           backdropFilter: 'blur(20px)',
           display: 'flex',
           alignItems: 'center',
@@ -1589,27 +1617,27 @@ See you at *SRISHTI 2.7*! 🚀`;
               width: '44px',
               height: '44px',
               borderRadius: '12px',
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
+              background: 'rgba(56, 189, 248, 0.12)',
+              border: '1px solid rgba(56, 189, 248, 0.28)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#ffffff',
+              color: '#7dd3fc',
               flexShrink: 0
             }}>
               <FiLock size={20} />
             </div>
             <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.12em', color: '#94a3b8', textTransform: 'uppercase', marginBottom: '2px' }}>
+              <div style={{ fontFamily: "'JetBrains Mono', ui-monospace, monospace", fontSize: '0.68rem', letterSpacing: '0.16em', color: '#7dd3fc', textTransform: 'uppercase', marginBottom: '4px', fontWeight: '600' }}>
                 {!currentUserSession ? 'LOGIN REQUIRED // EDITION 2.7' : 'PROFILE REQUIRED // EDITION 2.7'}
               </div>
-              <div style={{ fontFamily: 'var(--font-akira)', fontSize: '0.98rem', color: '#ffffff', marginBottom: '4px' }}>
-                {!currentUserSession ? 'LOG IN OR CREATE PROFILE FIRST' : 'MANDATORY PROFILE CREATION NEEDED'}
+              <div style={{ fontFamily: "'Space Grotesk', 'Inter', sans-serif", fontSize: '1.12rem', fontWeight: '700', letterSpacing: '-0.015em', color: '#f8fafc', marginBottom: '4px' }}>
+                {!currentUserSession ? 'Log in or create your profile first' : 'Complete your participant profile'}
               </div>
-              <div style={{ color: '#cbd5e1', fontSize: '0.84rem', lineHeight: '1.45' }}>
+              <div style={{ fontFamily: "'Inter', system-ui, sans-serif", color: '#94a3b8', fontSize: '0.88rem', lineHeight: '1.5' }}>
                 {!currentUserSession
-                  ? <>Please log in or create your official <strong>Participant Profile</strong> before registering for events.</>
-                  : <>You are logged in, but you must complete your <strong>Participant Profile</strong> before registering for events.</>
+                  ? <>Sign in or create your official <strong style={{ color: '#e2e8f0' }}>Participant Profile</strong> before registering for events.</>
+                  : <>You are signed in, but you must finish your <strong style={{ color: '#e2e8f0' }}>Participant Profile</strong> before registering.</>
                 }
               </div>
             </div>
@@ -1618,22 +1646,26 @@ See you at *SRISHTI 2.7*! 🚀`;
             type="button"
             onClick={() => navigate('/profile?redirect=/register')}
             style={{
-              padding: '0.75rem 1.5rem',
-              background: '#ffffff',
-              color: '#000000',
-              fontFamily: 'var(--font-akira)',
-              fontSize: '0.72rem',
-              fontWeight: '900',
-              letterSpacing: '0.04em',
-              borderRadius: '10px',
+              padding: '0.75rem 1.45rem',
+              background: '#f8fafc',
+              color: '#030712',
+              fontFamily: "'Space Grotesk', 'Inter', sans-serif",
+              fontSize: '0.86rem',
+              fontWeight: '700',
+              letterSpacing: '-0.01em',
+              borderRadius: '12px',
               border: 'none',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
-              boxShadow: '0 4px 14px rgba(255, 255, 255, 0.25)',
+              boxShadow: '0 6px 20px rgba(56, 189, 248, 0.22)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
               transition: 'transform 0.2s ease'
             }}
           >
-            {!currentUserSession ? 'GO TO PROFILE →' : 'COMPLETE PROFILE →'}
+            <span>{!currentUserSession ? 'Go to Profile' : 'Complete Profile'}</span>
+            <FiArrowRight size={15} />
           </button>
         </div>
       )}
@@ -1709,29 +1741,21 @@ See you at *SRISHTI 2.7*! 🚀`;
         const filteredGroupEvents = liveEvents.filter(ev => ev.group === groupName);
         if (filteredGroupEvents.length === 0) return null;
         return (
-          <div key={groupName} style={{ marginBottom: '2.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '0.95rem', color: '#f8fafc', letterSpacing: '0.05em' }}>
-                {groupName.toUpperCase()}
-              </h3>
-              <span style={{ 
-                fontFamily: 'var(--font-mono)', 
-                fontSize: '0.72rem', 
-                padding: '0.15rem 0.5rem', 
-                borderRadius: '12px', 
-                background: groupName === 'Solo Events' ? 'rgba(168, 85, 247, 0.2)' : 'rgba(56, 189, 248, 0.2)',
-                color: groupName === 'Solo Events' ? '#c084fc' : '#38bdf8',
-                border: groupName === 'Solo Events' ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)'
-              }}>
-                {filteredGroupEvents.length} {filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS'}
+          <div key={groupName} style={{ marginBottom: '3.25rem' }}>
+            <div className="events-track-header">
+              <h3 className="events-track-title">{groupName}</h3>
+              <span className="events-track-count">
+                {String(filteredGroupEvents.length).padStart(2, '0')} {filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS'}
               </span>
+              <div className="events-track-rule" aria-hidden="true" />
             </div>
             <div className="reg-events-carousel">
               {filteredGroupEvents.map((ev) => {
                 const isAlreadyEnrolled = isEventAlreadyRegistered(ev);
+                const eventFee = Math.max(0, Number(ev.fee) || 0);
                 return (
-                <div 
-                  key={ev.id} 
+                <div
+                  key={ev.id}
                   className={`reg-event-card ${selectedEventTrack === ev.label ? 'active' : ''} ${isAlreadyEnrolled ? 'already-registered' : ''}`}
                   onClick={() => {
                     if (!currentUserSession || !hasParticipantProfile) {
@@ -1763,82 +1787,124 @@ See you at *SRISHTI 2.7*! 🚀`;
                     setSelectedEventTrack(ev.label);
                     navigate(`/register/${ev.id}`);
                   }}
-                  style={{ flexShrink: 0, scrollSnapAlign: 'start', position: 'relative' }}
                 >
                   <GlareHover
-                    width="240px"
-                    height="340px"
-                    glareColor="#ffffff"
-                    glareOpacity={0.2}
+                    width="100%"
+                    height="100%"
+                    background="rgba(6, 10, 22, 0.84)"
+                    glareColor="#a5d8ff"
+                    glareOpacity={0.18}
                     glareAngle={-30}
-                    glareSize={200}
-                    borderRadius="12px"
-                    borderColor={isAlreadyEnrolled ? '#10b981' : (selectedEventTrack === ev.label ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)')}
+                    glareSize={220}
+                    borderRadius="18px"
+                    borderColor={
+                      isAlreadyEnrolled
+                        ? 'rgba(52, 211, 153, 0.55)'
+                        : selectedEventTrack === ev.label
+                          ? 'rgba(56, 189, 248, 0.7)'
+                          : 'rgba(165, 216, 255, 0.16)'
+                    }
                   >
                     <div className="reg-event-card-inner">
-                      <img src={ev.image} alt={ev.label} className="reg-event-card-bg" />
-                      <div className="reg-event-card-overlay"></div>
-                      {isAlreadyEnrolled ? (
-                        <div style={{
-                          position: 'absolute',
-                          top: '12px',
-                          right: '12px',
-                          zIndex: 10,
-                          background: 'rgba(16, 185, 129, 0.95)',
-                          color: '#ffffff',
-                          fontSize: '0.68rem',
-                          fontWeight: '800',
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '20px',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          letterSpacing: '0.04em',
-                          textTransform: 'uppercase',
-                          backdropFilter: 'blur(4px)'
-                        }}>
-                          <FiCheckCircle size={12} /> Already Registered
+                      <div className="reg-event-card-media">
+                        <img src={ev.image} alt={ev.label} className="reg-event-card-bg" />
+                        <div className="reg-event-card-overlay"></div>
+                        <div className="reg-event-card-top-badges">
+                          <span className="reg-event-card-category">{ev.category}</span>
+                          {isAlreadyEnrolled ? (
+                            <span style={{
+                              background: 'rgba(16, 185, 129, 0.92)',
+                              color: '#ffffff',
+                              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                              fontSize: '0.64rem',
+                              fontWeight: '700',
+                              padding: '0.26rem 0.62rem',
+                              borderRadius: '9999px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.32rem',
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              backdropFilter: 'blur(6px)'
+                            }}>
+                              <FiCheckCircle size={11} /> Enrolled
+                            </span>
+                          ) : isPortalClosed ? (
+                            <span style={{
+                              background: 'rgba(239, 68, 68, 0.88)',
+                              color: '#ffffff',
+                              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                              fontSize: '0.64rem',
+                              fontWeight: '700',
+                              padding: '0.26rem 0.62rem',
+                              borderRadius: '9999px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.32rem',
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              backdropFilter: 'blur(6px)'
+                            }}>
+                              <FiLock size={11} /> Closed
+                            </span>
+                          ) : (
+                            <span style={{
+                              background: 'rgba(30, 63, 216, 0.45)',
+                              border: '1px solid rgba(165, 216, 255, 0.35)',
+                              color: '#e0f2fe',
+                              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                              fontSize: '0.64rem',
+                              fontWeight: '700',
+                              padding: '0.26rem 0.62rem',
+                              borderRadius: '9999px',
+                              letterSpacing: '0.08em',
+                              textTransform: 'uppercase',
+                              backdropFilter: 'blur(8px)'
+                            }}>
+                              {eventFee > 0 ? `₹${eventFee}` : 'Free Entry'}
+                            </span>
+                          )}
                         </div>
-                      ) : isPortalClosed ? (
-                        <div style={{
-                          position: 'absolute',
-                          top: '12px',
-                          right: '12px',
-                          zIndex: 10,
-                          background: 'rgba(239, 68, 68, 0.9)',
-                          color: '#ffffff',
-                          fontSize: '0.68rem',
-                          fontWeight: '800',
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '20px',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          letterSpacing: '0.04em',
-                          textTransform: 'uppercase',
-                          backdropFilter: 'blur(4px)'
-                        }}>
-                          <FiLock size={11} /> Closed
-                        </div>
-                      ) : null}
+                      </div>
+
                       <div className="reg-event-card-content">
                         <div className="reg-event-card-title">{ev.label}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
-                          <span className="reg-event-card-category">{ev.category}</span>
+                        <p className="reg-event-card-desc">{ev.details}</p>
+
+                        <div className="reg-event-card-meta">
+                          <span className="reg-event-card-meta-item">
+                            <FiCalendar size={12} color="#7dd3fc" />
+                            <span>{ev.date}</span>
+                          </span>
+                          <span className="reg-event-card-meta-item">
+                            <FiMapPin size={12} color="#7dd3fc" />
+                            <span>{ev.venue}</span>
+                          </span>
+                        </div>
+
+                        <div className="reg-event-card-footer">
                           <span style={{
-                            fontSize: '0.65rem',
-                            fontWeight: '700',
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: '4px',
-                            letterSpacing: '0.05em',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                            fontSize: '0.66rem',
+                            fontWeight: '600',
+                            padding: '0.24rem 0.58rem',
+                            borderRadius: '6px',
+                            letterSpacing: '0.08em',
                             textTransform: 'uppercase',
-                            background: ev.type === 'team' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(168, 85, 247, 0.25)',
-                            color: ev.type === 'team' ? '#38bdf8' : '#c084fc',
-                            border: ev.type === 'team' ? '1px solid rgba(56, 189, 248, 0.5)' : '1px solid rgba(168, 85, 247, 0.5)'
+                            background: 'rgba(56, 189, 248, 0.12)',
+                            color: '#7dd3fc',
+                            border: '1px solid rgba(56, 189, 248, 0.28)'
                           }}>
-                            {ev.type === 'team' ? `TEAM (UP TO ${ev.maxTeamSize})` : 'SOLO'}
+                            {ev.type === 'team' ? <FiUsers size={11} /> : <FiUser size={11} />}
+                            {ev.type === 'team' ? `Squad · Max ${ev.maxTeamSize}` : 'Solo'}
+                          </span>
+
+                          <span className="reg-event-card-cta">
+                            <span>{isAlreadyEnrolled ? 'View Pass' : isPortalClosed ? 'Locked' : 'Register'}</span>
+                            <FiArrowRight size={13} />
                           </span>
                         </div>
                         <div className="reg-event-card-active-line"></div>
@@ -1848,8 +1914,6 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </div>
               );
             })}
-              {/* Cross-browser bulletproof DOM spacer to force scroll space */}
-              <div style={{ flexShrink: 0, width: '1.5rem', height: '1px', pointerEvents: 'none' }} aria-hidden="true" />
             </div>
           </div>
         );
