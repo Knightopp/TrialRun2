@@ -88,6 +88,35 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
+  // Loading -> bottom-to-top ASCII rise -> top-to-bottom layered reveal
+  const [mountStartedAt] = useState(() => Date.now());
+  const [showSplashOverlay, setShowSplashOverlay] = useState(true);
+  const [splashExiting, setSplashExiting] = useState(false);
+
+  useEffect(() => {
+    if (initialLoading) return undefined;
+    const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduceMotion) {
+      setSplashExiting(true);
+      setShowSplashOverlay(false);
+      return undefined;
+    }
+    const elapsed = Date.now() - mountStartedAt;
+    const holdMs = Math.max(0, 950 - elapsed);
+    let exitTimer = null;
+    const startExitTimer = setTimeout(() => {
+      setSplashExiting(true);
+      exitTimer = setTimeout(() => {
+        setShowSplashOverlay(false);
+      }, 580);
+    }, holdMs);
+
+    return () => {
+      clearTimeout(startExitTimer);
+      if (exitTimer) clearTimeout(exitTimer);
+    };
+  }, [initialLoading, mountStartedAt]);
+
   const certUnlockDate = useMemo(() => getEffectiveUnlockAt(globalCertTemplate), [globalCertTemplate]);
   const isCertPortalLocked = isCertificatePortalLocked(globalCertTemplate, lockNowMs);
 
@@ -1117,150 +1146,7 @@ See you at *SRISHTI 2.7*! 🚀`;
     return false;
   };
 
-  if (initialLoading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        width: '100vw',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#000000',
-        color: '#ffffff',
-        position: 'relative',
-        overflow: 'hidden',
-        padding: '2rem 1.5rem',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          textAlign: 'center',
-          maxWidth: '480px',
-          width: '100%',
-          position: 'relative',
-          zIndex: 1
-        }}>
-          {/* Top subtle edition header */}
-          <div style={{
-            fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-            fontSize: '0.85rem',
-            letterSpacing: '0.45em',
-            textTransform: 'uppercase',
-            color: '#8e8e93',
-            fontWeight: 500,
-            marginBottom: '3rem'
-          }}>
-            SRISHTI 2.7
-          </div>
-
-          {/* Central Metallic Chrome Srishti Logo */}
-          <div style={{
-            width: '68px',
-            height: '68px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '2.5rem',
-            position: 'relative'
-          }}>
-            <img
-              src="/assets/logo.png"
-              alt="Srishti Logo"
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'contain',
-                filter: 'grayscale(100%) brightness(1.22) contrast(1.15) drop-shadow(0 4px 16px rgba(255, 255, 255, 0.12))',
-                animation: 'srishtiLogoSheen 2.8s ease-in-out infinite alternate'
-              }}
-            />
-          </div>
-
-          {/* Primary Heading: Almost there */}
-          <h1 style={{
-            fontFamily: '"Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontSize: 'clamp(2.15rem, 5vw, 2.75rem)',
-            fontWeight: 700,
-            color: '#ffffff',
-            letterSpacing: '-0.025em',
-            lineHeight: 1.15,
-            margin: '0 0 0.85rem 0'
-          }}>
-            Almost there
-          </h1>
-
-          {/* Subtitle: Finalizing your entry... */}
-          <p style={{
-            fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-            fontSize: 'clamp(0.92rem, 2.5vw, 1.05rem)',
-            fontWeight: 400,
-            color: '#8e8e93',
-            letterSpacing: '0.015em',
-            margin: '0 0 2.75rem 0',
-            lineHeight: 1.4
-          }}>
-            Finalizing your entry...
-          </p>
-
-          {/* Sleek Horizontal Progress Bar with rounded tip */}
-          <div style={{
-            width: '100%',
-            maxWidth: '350px',
-            height: '3.5px',
-            backgroundColor: 'rgba(255, 255, 255, 0.16)',
-            borderRadius: '9999px',
-            position: 'relative',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: '#ffffff',
-              borderRadius: '9999px',
-              boxShadow: '0 0 8px rgba(255, 255, 255, 0.5), 0 0 2px #ffffff',
-              animation: 'srishtiBarProgress 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite'
-            }} />
-          </div>
-        </div>
-
-        <style>{`
-          @keyframes srishtiBarProgress {
-            0% {
-              width: 15%;
-            }
-            40% {
-              width: 58%;
-            }
-            70% {
-              width: 68%;
-            }
-            90% {
-              width: 82%;
-            }
-            100% {
-              width: 92%;
-            }
-          }
-          @keyframes srishtiLogoSheen {
-            0% {
-              opacity: 0.9;
-              transform: translateY(0px) scale(1);
-            }
-            100% {
-              opacity: 1;
-              transform: translateY(-2px) scale(1.02);
-            }
-          }
-        `}</style>
-      </div>
-    );
-  }
+  const revealContent = !initialLoading && (splashExiting || !showSplashOverlay);
 
   return (
     <div style={{
@@ -1299,41 +1185,216 @@ See you at *SRISHTI 2.7*! 🚀`;
           border-color: rgba(255, 255, 255, 0.42) !important;
           box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
         }
+        @keyframes srishtiBarProgress {
+          0% { width: 15%; }
+          40% { width: 58%; }
+          70% { width: 68%; }
+          90% { width: 82%; }
+          100% { width: 92%; }
+        }
+        @keyframes srishtiLogoSheen {
+          0% { opacity: 0.9; transform: translateY(0px) scale(1); }
+          100% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+        }
+        @keyframes srishtiAsciiRiseFromBottom {
+          0% {
+            clip-path: inset(100% 0 0 0);
+            transform: translate3d(0, 26px, 0);
+            opacity: 0.15;
+          }
+          100% {
+            clip-path: inset(0% 0 0 0);
+            transform: translate3d(0, 0, 0);
+            opacity: 1;
+          }
+        }
+        @keyframes srishtiLayerCascade {
+          0% {
+            opacity: 0;
+            transform: translate3d(0, -18px, 0);
+          }
+          100% {
+            opacity: 1;
+            transform: none;
+          }
+        }
+        .srishti-ascii-rise-layer {
+          animation: srishtiAsciiRiseFromBottom 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .srishti-cascade-layer {
+          animation: srishtiLayerCascade 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .srishti-layer-1 { animation-delay: 0.04s; }
+        .srishti-layer-2 { animation-delay: 0.13s; }
+        .srishti-layer-3 { animation-delay: 0.23s; }
+        .srishti-layer-4 { animation-delay: 0.34s; }
+        @media (prefers-reduced-motion: reduce) {
+          .srishti-ascii-rise-layer,
+          .srishti-cascade-layer {
+            animation: none !important;
+          }
+        }
         @media (max-width: 640px) {
           .profile-cert-gallery-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
       `}</style>
-      {/* React Bits GradientASCII Ambient Background */}
+
+      {/* Layer 10: SRISHTI 2.7 Loading Splash */}
+      {showSplashOverlay && (
+        <div
+          aria-hidden={splashExiting}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#000000',
+            color: '#ffffff',
+            padding: '2rem 1.5rem',
+            boxSizing: 'border-box',
+            opacity: splashExiting ? 0 : 1,
+            transition: 'opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1)',
+            pointerEvents: splashExiting ? 'none' : 'auto'
+          }}
+        >
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            maxWidth: '480px',
+            width: '100%',
+            position: 'relative',
+            zIndex: 1,
+            transform: splashExiting ? 'translate3d(0, -10px, 0) scale(0.985)' : 'translate3d(0, 0, 0) scale(1)',
+            transition: 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)'
+          }}>
+            <div style={{
+              fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
+              fontSize: '0.85rem',
+              letterSpacing: '0.45em',
+              textTransform: 'uppercase',
+              color: '#8e8e93',
+              fontWeight: 500,
+              marginBottom: '3rem'
+            }}>
+              SRISHTI 2.7
+            </div>
+
+            <div style={{
+              width: '68px',
+              height: '68px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '2.5rem',
+              position: 'relative'
+            }}>
+              <img
+                src="/assets/logo.png"
+                alt="Srishti Logo"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  filter: 'grayscale(100%) brightness(1.22) contrast(1.15) drop-shadow(0 4px 16px rgba(255, 255, 255, 0.12))',
+                  animation: 'srishtiLogoSheen 2.8s ease-in-out infinite alternate'
+                }}
+              />
+            </div>
+
+            <h1 style={{
+              fontFamily: '"Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              fontSize: 'clamp(2.15rem, 5vw, 2.75rem)',
+              fontWeight: 700,
+              color: '#ffffff',
+              letterSpacing: '-0.025em',
+              lineHeight: 1.15,
+              margin: '0 0 0.85rem 0'
+            }}>
+              Almost there
+            </h1>
+
+            <p style={{
+              fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
+              fontSize: 'clamp(0.92rem, 2.5vw, 1.05rem)',
+              fontWeight: 400,
+              color: '#8e8e93',
+              letterSpacing: '0.015em',
+              margin: '0 0 2.75rem 0',
+              lineHeight: 1.4
+            }}>
+              Finalizing your entry...
+            </p>
+
+            <div style={{
+              width: '100%',
+              maxWidth: '350px',
+              height: '3.5px',
+              backgroundColor: 'rgba(255, 255, 255, 0.16)',
+              borderRadius: '9999px',
+              position: 'relative',
+              overflow: 'hidden'
+            }}>
+              <div style={{
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: '#ffffff',
+                borderRadius: '9999px',
+                boxShadow: '0 0 8px rgba(255, 255, 255, 0.5), 0 0 2px #ffffff',
+                animation: 'srishtiBarProgress 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite'
+              }} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Layer 20: Persistent GradientASCII rising bottom-to-top above loader, then settling as ambient bg */}
       <div style={{
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
-        zIndex: 0,
+        zIndex: 20,
         overflow: 'hidden',
-        opacity: 0.55
+        opacity: showSplashOverlay && !splashExiting ? 0.92 : 0.52,
+        transition: 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)'
       }}>
-        <SafeVisual>
-          <GradientASCII
-            colors={['#18181b', '#ffffff', '#d4d4d8', '#52525b']}
-            shape="horizon"
-            characters=" =+xX0S8#@"
-            cellSize={18}
-            density={0.8}
-            glyphOpacity={0.78}
-            gradientOpacity={0.65}
-            glow={0.18}
-            grain={0.08}
-            mouseInteraction={true}
-            clickEffect="wave"
-          />
-        </SafeVisual>
+        <div
+          className="srishti-ascii-rise-layer"
+          style={{ width: '100%', height: '100%' }}
+        >
+          <SafeVisual>
+            <GradientASCII
+              colors={['#18181b', '#ffffff', '#d4d4d8', '#52525b']}
+              shape="horizon"
+              characters=" =+xX0S8#@"
+              cellSize={18}
+              density={0.8}
+              glyphOpacity={0.78}
+              gradientOpacity={0.65}
+              glow={0.18}
+              grain={0.08}
+              mouseInteraction={true}
+              clickEffect="wave"
+            />
+          </SafeVisual>
+        </div>
       </div>
 
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: '1180px', margin: '0 auto', paddingTop: '3rem', paddingBottom: '5rem' }}>
+      {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
+      {revealContent && (
+      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '3rem', paddingBottom: '5rem' }}>
 
         <button
+          className="srishti-cascade-layer srishti-layer-1"
           onClick={() => navigate('/')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
@@ -1349,8 +1410,8 @@ See you at *SRISHTI 2.7*! 🚀`;
 
         {step === 'dashboard' ? (
           <div>
-            {/* Header: SRISHTI 2.7 / My Space / Subtitle & Sign Out */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '3.5rem' }}>
+            {/* Layer 2: Header: SRISHTI 2.7 / My Space / Subtitle & Sign Out */}
+            <div className="srishti-cascade-layer srishti-layer-2" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '3.5rem' }}>
               <div>
                 <div style={{
                   fontFamily: 'var(--font-mono, monospace)',
@@ -1458,8 +1519,8 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
             ) : (
               <div>
-                {/* 2-Column Section: Left Profile, Right Digital Entry Pass */}
-                <div style={{
+                {/* Layer 3: 2-Column Section: Left Profile, Right Digital Entry Pass */}
+                <div className="srishti-cascade-layer srishti-layer-3" style={{
                   display: 'flex',
                   flexWrap: 'wrap',
                   gap: '3.5rem',
@@ -2236,8 +2297,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                   </div>
                 </div>
 
-                {/* Row 2 (Same Level & Equal Priority): Left Registered Competitions, Right Event Certificates */}
-                <div style={{
+                {/* Layer 4: Row 2 (Same Level & Equal Priority): Left Registered Competitions, Right Event Certificates */}
+                <div className="srishti-cascade-layer srishti-layer-4" style={{
                   display: 'flex',
                   flexWrap: 'wrap',
                   gap: '3.5rem',
@@ -2963,7 +3024,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             )}
           </div>
         ) : step === 'onboarding' ? (
-          <div style={{
+          <div className="srishti-cascade-layer srishti-layer-2" style={{
             maxWidth: '620px',
             margin: '2rem auto 0',
             padding: '2.5rem',
@@ -3314,7 +3375,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             </div>
           </div>
         ) : (
-          <div style={{
+          <div className="srishti-cascade-layer srishti-layer-2" style={{
             maxWidth: '480px',
             margin: '3rem auto 0',
             padding: '2.5rem',
@@ -3626,6 +3687,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         )}
       </div>
+      )}
 
       {/* Certificate Preview Modal */}
       {previewCertModal && (
