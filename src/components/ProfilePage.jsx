@@ -88,36 +88,41 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
-  // Loading -> progressive GradientASCII bottom-to-top decode above loader -> crossfade & top-to-bottom reveal
+  // Loading -> 140vh feathered ASCII curtain rising slowly from bottom quarter (86vh) above loader to top (-40vh),
+  // mounting GradientASCII intro={true} as the rise begins so glyphs decode & fill up smoothly upon completion
   const [mountStartedAt] = useState(() => Date.now());
   const [showSplashOverlay, setShowSplashOverlay] = useState(true);
-  const [splashFading, setSplashFading] = useState(false);
+  const [curtainRising, setCurtainRising] = useState(false);
   const [revealContent, setRevealContent] = useState(false);
 
   useEffect(() => {
     if (initialLoading) return undefined;
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
-      setSplashFading(true);
+      setCurtainRising(true);
       setShowSplashOverlay(false);
       setRevealContent(true);
       return undefined;
     }
-    // GradientASCII intro decodes bottom-to-top over 2.4s (2400ms);
-    // wait until ~1650ms (about ~70% / 3rd quarter as ASCII is filling up the top) before dissolving the splash & cascading components
     const elapsed = Date.now() - mountStartedAt;
-    const waitMs = Math.max(0, 1650 - elapsed);
+    const preRiseWaitMs = Math.max(0, 480 - elapsed);
+    let revealTimer = null;
     let splashDoneTimer = null;
-    const transitionTimer = setTimeout(() => {
-      setSplashFading(true);
-      setRevealContent(true);
+    const riseTimer = setTimeout(() => {
+      setCurtainRising(true);
+      // Begin top-to-bottom section cascade at ~3rd quarter (1420ms into the 1.9s rise)
+      revealTimer = setTimeout(() => {
+        setRevealContent(true);
+      }, 1420);
+      // Unmount covered loader once curtain has cleanly reached the top edge
       splashDoneTimer = setTimeout(() => {
         setShowSplashOverlay(false);
-      }, 750);
-    }, waitMs);
+      }, 1950);
+    }, preRiseWaitMs);
 
     return () => {
-      clearTimeout(transitionTimer);
+      clearTimeout(riseTimer);
+      if (revealTimer) clearTimeout(revealTimer);
       if (splashDoneTimer) clearTimeout(splashDoneTimer);
     };
   }, [initialLoading, mountStartedAt]);
@@ -1228,10 +1233,9 @@ See you at *SRISHTI 2.7*! 🚀`;
         }
       `}</style>
 
-      {/* Layer 10: SRISHTI 2.7 Loading Splash (fades gently as GradientASCII completes filling up above it) */}
+      {/* Layer 10: SRISHTI 2.7 Loading Splash (cleanly covered from bottom to top by Layer 20 above it) */}
       {showSplashOverlay && (
         <div
-          aria-hidden={splashFading}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1243,10 +1247,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             backgroundColor: '#000000',
             color: '#ffffff',
             padding: '2rem 1.5rem',
-            boxSizing: 'border-box',
-            opacity: splashFading ? 0 : 1,
-            transition: 'opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1)',
-            pointerEvents: splashFading ? 'none' : 'auto'
+            boxSizing: 'border-box'
           }}
         >
           <div style={{
@@ -1342,33 +1343,53 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: Transparent GradientASCII decoding & rising organically bottom-to-top via built-in intro shader above the loader */}
+      {/* Layer 20: 140vh feathered ASCII sheet starting at bottom edge (86vh) and sliding slowly to top (-40vh) ABOVE loader while glyphs decode */}
       <div style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        height: '140vh',
         pointerEvents: 'none',
         zIndex: 20,
         overflow: 'hidden',
-        opacity: revealContent ? 0.56 : 0.94,
-        transition: 'opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1)'
+        backgroundColor: '#050507',
+        backgroundImage: `
+          radial-gradient(circle at 12% 35%, rgba(255, 255, 255, 0.045), transparent 46%),
+          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
+        `,
+        backgroundSize: '100% 100%, 24px 24px',
+        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
+        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
+        transform: curtainRising ? 'translate3d(0, -40vh, 0)' : 'translate3d(0, 86vh, 0)',
+        transition: 'transform 1.9s cubic-bezier(0.32, 0.08, 0.24, 1)'
       }}>
-        <SafeVisual>
-          <GradientASCII
-            colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
-            shape="horizon"
-            characters=" =+xX0S8#@"
-            cellSize={18}
-            density={0.8}
-            glyphOpacity={0.88}
-            gradientOpacity={0.78}
-            glow={0.22}
-            grain={0.05}
-            intro={true}
-            speed={0.8}
-            mouseInteraction={true}
-            clickEffect="wave"
-          />
-        </SafeVisual>
+        <div style={{
+          width: '100%',
+          height: '100%',
+          opacity: revealContent ? 0.56 : 0.92,
+          transition: 'opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1)'
+        }}>
+          {curtainRising && (
+            <SafeVisual>
+              <GradientASCII
+                colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
+                shape="horizon"
+                characters=" =+xX0S8#@"
+                cellSize={18}
+                density={0.8}
+                glyphOpacity={0.88}
+                gradientOpacity={0.78}
+                glow={0.22}
+                grain={0.07}
+                intro={true}
+                speed={0.8}
+                mouseInteraction={true}
+                clickEffect="wave"
+              />
+            </SafeVisual>
+          )}
+        </div>
       </div>
 
       {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
