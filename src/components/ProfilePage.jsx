@@ -88,39 +88,36 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
-  // Loading -> full-viewport feathered ASCII mask rising bottom-to-top above loader -> 3rd-quarter cascade
+  // Loading -> progressive GradientASCII bottom-to-top decode above loader -> crossfade & top-to-bottom reveal
   const [mountStartedAt] = useState(() => Date.now());
   const [showSplashOverlay, setShowSplashOverlay] = useState(true);
-  const [curtainRising, setCurtainRising] = useState(false);
+  const [splashFading, setSplashFading] = useState(false);
   const [revealContent, setRevealContent] = useState(false);
 
   useEffect(() => {
     if (initialLoading) return undefined;
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
-      setCurtainRising(true);
+      setSplashFading(true);
       setShowSplashOverlay(false);
       setRevealContent(true);
       return undefined;
     }
+    // GradientASCII intro decodes bottom-to-top over 2.4s (2400ms);
+    // wait until ~1650ms (about ~70% / 3rd quarter as ASCII is filling up the top) before dissolving the splash & cascading components
     const elapsed = Date.now() - mountStartedAt;
-    const preRiseWaitMs = Math.max(0, 420 - elapsed);
-    let revealTimer = null;
+    const waitMs = Math.max(0, 1650 - elapsed);
     let splashDoneTimer = null;
-    const riseTimer = setTimeout(() => {
-      setCurtainRising(true);
-      // By the ~3rd quarter (~1120ms of the 1.6s bottom-to-top sweep), cascade profile sections top-to-bottom
-      revealTimer = setTimeout(() => {
-        setRevealContent(true);
-      }, 1120);
+    const transitionTimer = setTimeout(() => {
+      setSplashFading(true);
+      setRevealContent(true);
       splashDoneTimer = setTimeout(() => {
         setShowSplashOverlay(false);
-      }, 1680);
-    }, preRiseWaitMs);
+      }, 750);
+    }, waitMs);
 
     return () => {
-      clearTimeout(riseTimer);
-      if (revealTimer) clearTimeout(revealTimer);
+      clearTimeout(transitionTimer);
       if (splashDoneTimer) clearTimeout(splashDoneTimer);
     };
   }, [initialLoading, mountStartedAt]);
@@ -1231,9 +1228,10 @@ See you at *SRISHTI 2.7*! 🚀`;
         }
       `}</style>
 
-      {/* Layer 10: SRISHTI 2.7 Loading Splash (swept over smoothly from bottom-to-top by Layer 20) */}
+      {/* Layer 10: SRISHTI 2.7 Loading Splash (fades gently as GradientASCII completes filling up above it) */}
       {showSplashOverlay && (
         <div
+          aria-hidden={splashFading}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1245,7 +1243,10 @@ See you at *SRISHTI 2.7*! 🚀`;
             backgroundColor: '#000000',
             color: '#ffffff',
             padding: '2rem 1.5rem',
-            boxSizing: 'border-box'
+            boxSizing: 'border-box',
+            opacity: splashFading ? 0 : 1,
+            transition: 'opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1)',
+            pointerEvents: splashFading ? 'none' : 'auto'
           }}
         >
           <div style={{
@@ -1341,53 +1342,33 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: Unified 135vh stage (#050507 + dot-grid + GradientASCII all filling 100%) masked smoothly across top 35vh and gliding bottom-to-top */}
+      {/* Layer 20: Transparent GradientASCII decoding & rising organically bottom-to-top via built-in intro shader above the loader */}
       <div style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '135vh',
+        inset: 0,
         pointerEvents: 'none',
         zIndex: 20,
         overflow: 'hidden',
-        backgroundColor: '#050507',
-        backgroundImage: `
-          radial-gradient(circle at 12% 32%, rgba(255, 255, 255, 0.045), transparent 46%),
-          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
-        `,
-        backgroundSize: '100% 100%, 24px 24px',
-        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 10%, rgba(0, 0, 0, 0.8) 20%, #000000 26%, #000000 100%)',
-        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.25) 10%, rgba(0, 0, 0, 0.8) 20%, #000000 26%, #000000 100%)',
-        transform: curtainRising ? 'translate3d(0, -35vh, 0)' : 'translate3d(0, 100vh, 0)',
-        transition: 'transform 1.6s cubic-bezier(0.22, 1, 0.36, 1)'
+        opacity: revealContent ? 0.56 : 0.94,
+        transition: 'opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1)'
       }}>
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            opacity: revealContent ? 0.56 : 0.92,
-            transition: 'opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1)'
-          }}
-        >
-          <SafeVisual>
-            <GradientASCII
-              colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
-              shape="horizon"
-              characters=" =+xX0S8#@"
-              cellSize={18}
-              density={0.8}
-              glyphOpacity={0.85}
-              gradientOpacity={0.78}
-              glow={0.2}
-              grain={0.08}
-              intro={false}
-              speed={0.75}
-              mouseInteraction={true}
-              clickEffect="wave"
-            />
-          </SafeVisual>
-        </div>
+        <SafeVisual>
+          <GradientASCII
+            colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
+            shape="horizon"
+            characters=" =+xX0S8#@"
+            cellSize={18}
+            density={0.8}
+            glyphOpacity={0.88}
+            gradientOpacity={0.78}
+            glow={0.22}
+            grain={0.05}
+            intro={true}
+            speed={0.8}
+            mouseInteraction={true}
+            clickEffect="wave"
+          />
+        </SafeVisual>
       </div>
 
       {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
