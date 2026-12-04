@@ -150,12 +150,24 @@ export async function generateEventCertificatePng({
   eventDate = '10-11 Dec 2026',
   teamName = 'Individual',
   position = 'Participation',
+  isWinner = false,
   isAttended = false,
   globalTemplate = null
 }) {
   const certCode = buildCertificateCode(eventCode, participantCode);
+  const selectedTemplate = isWinner && globalTemplate?.winnerTemplateImage
+    ? {
+        templateImage: globalTemplate.winnerTemplateImage,
+        canvasObjects: globalTemplate.winnerCanvasObjects || []
+      }
+    : globalTemplate?.templateImage
+      ? {
+          templateImage: globalTemplate.templateImage,
+          canvasObjects: globalTemplate.canvasObjects || []
+        }
+      : null;
 
-  if (globalTemplate?.templateImage) {
+  if (selectedTemplate?.templateImage) {
     try {
       const fieldMap = {
         Name: participantName,
@@ -174,7 +186,7 @@ export async function generateEventCertificatePng({
         Position: position,
         CertificateID: certCode
       };
-      const rendered = await renderFromAdminTemplate(globalTemplate, fieldMap);
+      const rendered = await renderFromAdminTemplate(selectedTemplate, fieldMap);
       if (rendered) return rendered;
     } catch (err) {
       console.warn('Admin template render fallback:', err);
@@ -182,6 +194,10 @@ export async function generateEventCertificatePng({
   }
 
   // Fallback built-in SRISHTI 2.7 certificate canvas (1600x1130)
+  // Winners receive a distinct gold-accented Certificate of Merit; participants receive cyan Certificate of Participation.
+  const accentHex = isWinner ? '#f59e0b' : '#38bdf8';
+  const accentSoft = isWinner ? 'rgba(245, 158, 11, 0.14)' : 'rgba(56, 189, 248, 0.14)';
+  const accentBorder = isWinner ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.42)';
   const W = 1600;
   const H = 1130;
   const canvas = document.createElement('canvas');
@@ -191,10 +207,10 @@ export async function generateEventCertificatePng({
   if (!ctx) return null;
 
   const qrPayload = JSON.stringify({
-    cert: certCode,
-    code: participantCode,
     name: participantName,
-    event: eventName
+    event: eventName,
+    award: position,
+    college
   });
 
   const [logoImg, qrDataUrl] = await Promise.all([
@@ -211,13 +227,13 @@ export async function generateEventCertificatePng({
   ctx.fillRect(0, 0, W, H);
 
   const glowTop = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.16, 680);
-  glowTop.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+  glowTop.addColorStop(0, accentSoft);
   glowTop.addColorStop(1, 'rgba(5, 7, 13, 0)');
   ctx.fillStyle = glowTop;
   ctx.fillRect(0, 0, W, H);
 
   const glowBottom = ctx.createRadialGradient(W * 0.85, H * 0.88, 20, W * 0.85, H * 0.88, 520);
-  glowBottom.addColorStop(0, 'rgba(14, 165, 233, 0.12)');
+  glowBottom.addColorStop(0, accentSoft);
   glowBottom.addColorStop(1, 'rgba(5, 7, 13, 0)');
   ctx.fillStyle = glowBottom;
   ctx.fillRect(0, 0, W, H);
@@ -238,7 +254,7 @@ export async function generateEventCertificatePng({
   }
 
   roundRect(ctx, 42, 42, W - 84, H - 84, 24);
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+  ctx.strokeStyle = accentBorder;
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
@@ -254,7 +270,7 @@ export async function generateEventCertificatePng({
     [60, H - 60, 1, -1],
     [W - 60, H - 60, -1, -1]
   ];
-  ctx.strokeStyle = '#38bdf8';
+  ctx.strokeStyle = accentHex;
   ctx.lineWidth = 4;
   corners.forEach(([cx, cy, dx, dy]) => {
     ctx.beginPath();
@@ -269,7 +285,7 @@ export async function generateEventCertificatePng({
     ctx.drawImage(logoImg, W / 2 - 36, 94, 72, 72);
   }
 
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = accentHex;
   ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
   ctx.fillText('SRISHTI 2.7  •  NATIONAL LEVEL TECHNO-CULTURAL FEST', W / 2, 198);
 
@@ -279,7 +295,7 @@ export async function generateEventCertificatePng({
 
   const divGrad = ctx.createLinearGradient(280, 260, W - 280, 260);
   divGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-  divGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.6)');
+  divGrad.addColorStop(0.5, accentBorder);
   divGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.strokeStyle = divGrad;
   ctx.lineWidth = 1.5;
@@ -292,9 +308,9 @@ export async function generateEventCertificatePng({
   ctx.font = '800 58px "Akira Expanded", Inter, system-ui, sans-serif';
   ctx.fillText('CERTIFICATE', W / 2, 344);
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 22px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('OF PARTICIPATION', W / 2, 384);
+  ctx.fillStyle = isWinner ? '#fbbf24' : '#cbd5e1';
+  ctx.font = '700 22px "JetBrains Mono", ui-monospace, monospace';
+  ctx.fillText(isWinner ? `OF MERIT  •  ${String(position || 'WINNER').toUpperCase()}` : 'OF PARTICIPATION', W / 2, 384);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '500 22px Inter, system-ui, sans-serif';
@@ -306,7 +322,7 @@ export async function generateEventCertificatePng({
   ctx.font = `800 ${nameSize}px Inter, system-ui, sans-serif`;
   ctx.fillText(cleanName, W / 2, 534);
 
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.strokeStyle = accentBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(360, 558);
@@ -315,16 +331,18 @@ export async function generateEventCertificatePng({
 
   const subParts = [college, department].filter(Boolean).join('  •  ');
   const subSize = fitText(ctx, subParts, W - 280, 24, 'Inter, system-ui, sans-serif', '600');
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = accentHex;
   ctx.font = `600 ${subSize}px Inter, system-ui, sans-serif`;
   ctx.fillText(subParts, W / 2, 598);
 
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '400 23px Inter, system-ui, sans-serif';
   ctx.fillText(
-    isAttended
-      ? 'for active participation and verified attendance in the event'
-      : 'for official registration and participation in the event',
+    isWinner
+      ? `for securing ${String(position || 'Top Honors')} in the event`
+      : isAttended
+        ? 'for active participation and verified attendance in the event'
+        : 'for official participation in the event',
     W / 2,
     662
   );
@@ -332,9 +350,9 @@ export async function generateEventCertificatePng({
   const eventBoxW = Math.min(920, Math.max(520, ctx.measureText(eventName).width + 220));
   const eventBoxX = (W - eventBoxW) / 2;
   roundRect(ctx, eventBoxX, 688, eventBoxW, 92, 16);
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.09)';
+  ctx.fillStyle = accentSoft;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
+  ctx.strokeStyle = accentBorder;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -380,13 +398,6 @@ export async function generateEventCertificatePng({
     ctx.fill();
     ctx.drawImage(qrImg, W - 252, 868, 124, 124);
   }
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = '700 14px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(`CERT ID: ${certCode}`, W - 120, 1026);
-  ctx.fillStyle = '#71717a';
-  ctx.font = '500 13px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(`DELEGATE: ${participantCode}`, W - 120, 1048);
 
   return canvas.toDataURL('image/png', 1.0);
 }

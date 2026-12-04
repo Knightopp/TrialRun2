@@ -10,6 +10,9 @@ import {
   FiSearch, FiMail, FiLayers, FiChevronLeft, FiChevronRight, FiRotateCcw, FiSave
 } from 'react-icons/fi';
 import {
+  DEFAULT_CERT_UNLOCK_AT,
+  makeWinnerLookupKey,
+  isCertificatePortalLocked,
   fetchGlobalCertificateTemplate,
   saveGlobalCertificateTemplate
 } from '../utils/certificateTemplateStore';
@@ -205,8 +208,15 @@ export default function CertificateGenerator({
   const [hasTemplate, setHasTemplate] = useState(false);
   const [templateFileName, setTemplateFileName] = useState('');
   const [templateDataUrl, setTemplateDataUrl] = useState('');
+  const [templateSlot, setTemplateSlot] = useState('participation'); // 'participation' | 'winner'
+  const [winnerTemplateDataUrl, setWinnerTemplateDataUrl] = useState('');
+  const [winnerTemplateFileName, setWinnerTemplateFileName] = useState('');
+  const [winnerCanvasObjects, setWinnerCanvasObjects] = useState([]);
+  const [partCanvasObjects, setPartCanvasObjects] = useState([]);
+  const [winnersMap, setWinnersMap] = useState({}); // { "SRI271003::SRI27-RELAY": { participantCode, eventCode, position } }
+  const [unlockAt, setUnlockAt] = useState(DEFAULT_CERT_UNLOCK_AT);
   const [isPublishingGlobal, setIsPublishingGlobal] = useState(false);
-  const [publishedMeta, setPublishedMeta] = useState(null); // { updatedAt, updatedBy, templateName }
+  const [publishedMeta, setPublishedMeta] = useState(null); // { updatedAt, updatedBy, templateName, unlockAt }
   const [isGridEnabled, setIsGridEnabled] = useState(false);
   const [isQrEnabled, setIsQrEnabled] = useState(false);
   const [qrColumn, setQrColumn] = useState('ParticipantCode');
@@ -299,7 +309,9 @@ export default function CertificateGenerator({
         eventAttendanceMap.get(`${participant.id}::${evObj?.id}`) ||
         eventAttendanceMap.get(`${pCode}::${evCode}`)
       );
-      const position = positionOverrides[rowKey] ?? defaultPosition;
+      const winnerKey = makeWinnerLookupKey(pCode, evCode);
+      const savedWinner = winnersMap[winnerKey];
+      const position = positionOverrides[rowKey] ?? savedWinner?.position ?? defaultPosition;
 
       return {
         _rowKey: rowKey,
@@ -386,6 +398,7 @@ export default function CertificateGenerator({
     gateCheckedInSet,
     eventAttendanceMap,
     positionOverrides,
+    winnersMap,
     defaultPosition
   ]);
 
@@ -754,12 +767,23 @@ export default function CertificateGenerator({
       const savedObjs = await idbGet('canvasObjects');
 
       const remotePublished = await fetchGlobalCertificateTemplate();
-      if (remotePublished?.templateImage) {
+      if (remotePublished) {
         setPublishedMeta({
           updatedAt: remotePublished.updatedAt,
           updatedBy: remotePublished.updatedBy,
-          templateName: remotePublished.templateName
+          templateName: remotePublished.templateName,
+          unlockAt: remotePublished.unlockAt || DEFAULT_CERT_UNLOCK_AT
         });
+        if (remotePublished.unlockAt) setUnlockAt(remotePublished.unlockAt);
+        if (remotePublished.winners) setWinnersMap(remotePublished.winners);
+        if (remotePublished.winnerTemplateImage) {
+          setWinnerTemplateDataUrl(remotePublished.winnerTemplateImage);
+          setWinnerTemplateFileName(remotePublished.winnerTemplateName || 'Winner Certificate Template');
+          setWinnerCanvasObjects(remotePublished.winnerCanvasObjects || []);
+        }
+        if (remotePublished.canvasObjects) {
+          setPartCanvasObjects(remotePublished.canvasObjects);
+        }
       }
 
       if (savedTplDataUrl) {
@@ -785,30 +809,10 @@ export default function CertificateGenerator({
   // ---------------------------------------------------------------------------
   // 3. TEMPLATE & CSV FILE HANDLERS
   // ---------------------------------------------------------------------------
-  const handleTemplateFile = (file) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      const dataUrl = ev.target.result;
-      setTemplateDataUrl(dataUrl);
-      setTemplateFileName(file.name);
-      await idbSet('templateDataUrl', dataUrl);
-      await idbSet('templateFileName', file.name);
-      loadTemplateFromDataUrl(dataUrl, null);
-      showToast(`Loaded template "${file.name}". Place your fields and click "Save & Publish for Everyone"!`, 'success');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handlePublishForEveryone = async () => {
+  const serializeCanvasLayers = () => {
     const canvas = fabricRef.current;
-    const activeTpl = templateDataUrl || (await idbGet('templateDataUrl'));
-    if (!canvas || !canvas.backgroundImage || !activeTpl) {
-      showToast('Upload a certificate template image first.', 'warning');
-      return;
-    }
-
-    const canvasObjects = canvas
+    if (!canvas) return [];
+    return canvas
       .getObjects()
       .filter((o) => o.id !== 'grid-line')
       .map((o) => {
@@ -818,12 +822,108 @@ export default function CertificateGenerator({
         }
         return serialized;
       });
+  };
+
+  const handleSwitchTemplateSlot = (nextSlot) => {
+    if (nextSlot === templateSlot) return;
+    const currentObjs = serializeCanvasLayers();
+    if (templateSlot === 'participation') {
+      setPartCanvasObjects(currentObjs);
+    } else {
+      setWinnerCanvasObjects(currentObjs);
+    }
+
+    setTemplateSlot(nextSlot);
+    const canvas = fabricRef.current;
+    if (nextSlot === 'winner') {
+      if (winnerTemplateDataUrl) {
+        loadTemplateFromDataUrl(winnerTemplateDataUrl, winnerCanvasObjects);
+      } else if (canvas) {
+        canvas.clear();
+        canvas.setBackgroundImage(null, canvas.renderAll.bind(canvas));
+        setHasTemplate(false);
+        setLayers([]);
+        setActiveProps(null);
+      }
+    } else {
+      if (templateDataUrl) {
+        loadTemplateFromDataUrl(templateDataUrl, partCanvasObjects.length > 0 ? partCanvasObjects : currentObjs);
+      } else if (canvas) {
+        canvas.clear();
+        canvas.setBackgroundImage(null, canvas.renderAll.bind(canvas));
+        setHasTemplate(false);
+        setLayers([]);
+        setActiveProps(null);
+      }
+    }
+  };
+
+  const handleTemplateFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const dataUrl = ev.target.result;
+      if (templateSlot === 'winner') {
+        setWinnerTemplateDataUrl(dataUrl);
+        setWinnerTemplateFileName(file.name);
+        setWinnerCanvasObjects([]);
+        loadTemplateFromDataUrl(dataUrl, null);
+        showToast(`Loaded WINNER template "${file.name}". Place fields and click "Save & Publish for Everyone"!`, 'success');
+      } else {
+        setTemplateDataUrl(dataUrl);
+        setTemplateFileName(file.name);
+        setPartCanvasObjects([]);
+        await idbSet('templateDataUrl', dataUrl);
+        await idbSet('templateFileName', file.name);
+        loadTemplateFromDataUrl(dataUrl, null);
+        showToast(`Loaded PARTICIPATION template "${file.name}". Place fields and click "Save & Publish for Everyone"!`, 'success');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePublishForEveryone = async (overrideUnlockAt = null) => {
+    const activeParticipationTpl = templateDataUrl || (await idbGet('templateDataUrl'));
+    if (!activeParticipationTpl && !winnerTemplateDataUrl && Object.keys(winnersMap).length === 0) {
+      showToast('Upload at least a certificate template image first.', 'warning');
+      return;
+    }
+
+    const currentObjs = serializeCanvasLayers();
+    const finalPartObjs = templateSlot === 'participation' ? currentObjs : partCanvasObjects;
+    const finalWinnerObjs = templateSlot === 'winner' ? currentObjs : winnerCanvasObjects;
+    if (templateSlot === 'participation') setPartCanvasObjects(currentObjs);
+    else setWinnerCanvasObjects(currentObjs);
+
+    // Sync any positionOverrides into winnersMap cleanly
+    const mergedWinners = { ...winnersMap };
+    dbAllCandidateRows.forEach((r) => {
+      const wKey = makeWinnerLookupKey(r.ParticipantCode, r.EventCode);
+      const pos = positionOverrides[r._rowKey] ?? r.Position;
+      if (pos && pos.toLowerCase() !== 'participation') {
+        mergedWinners[wKey] = {
+          participantCode: r.ParticipantCode,
+          eventCode: r.EventCode,
+          position: pos
+        };
+      } else if (positionOverrides[r._rowKey]?.toLowerCase() === 'participation') {
+        delete mergedWinners[wKey];
+      }
+    });
+    setWinnersMap(mergedWinners);
+
+    const targetUnlockAt = typeof overrideUnlockAt === 'string' ? overrideUnlockAt : unlockAt;
 
     setIsPublishingGlobal(true);
     const res = await saveGlobalCertificateTemplate({
-      templateImage: activeTpl,
+      templateImage: activeParticipationTpl || null,
       templateName: templateFileName || 'SRISHTI 2.7 Official Certificate',
-      canvasObjects,
+      canvasObjects: finalPartObjs,
+      winnerTemplateImage: winnerTemplateDataUrl || null,
+      winnerTemplateName: winnerTemplateFileName || 'SRISHTI 2.7 Winner Certificate',
+      winnerCanvasObjects: finalWinnerObjs,
+      winners: mergedWinners,
+      unlockAt: targetUnlockAt || DEFAULT_CERT_UNLOCK_AT,
       fileNamePattern,
       qrColumn,
       updatedBy: currentStaff?.email || currentStaff?.name || 'admin'
@@ -831,13 +931,20 @@ export default function CertificateGenerator({
     setIsPublishingGlobal(false);
 
     if (res.ok) {
+      setUnlockAt(res.template.unlockAt);
       setPublishedMeta({
         updatedAt: res.template.updatedAt,
         updatedBy: res.template.updatedBy,
-        templateName: res.template.templateName
+        templateName: res.template.templateName,
+        unlockAt: res.template.unlockAt
       });
-      setStatusMessage('Saved & published! Every participant on /profile now uses this certificate template.');
-      showToast('Certificate template saved & published for all participants!', 'success');
+      const lockedState = isCertificatePortalLocked(res.template);
+      setStatusMessage(
+        lockedState
+          ? `Saved & published! Certificates locked until ${new Date(res.template.unlockAt).toLocaleString()}.`
+          : 'Saved & published! Certificates are unlocked live for all participants.'
+      );
+      showToast('Certificate templates, winners & release schedule published!', 'success');
     } else {
       showToast(`Could not publish template: ${res.error}`, 'error');
     }
@@ -845,23 +952,39 @@ export default function CertificateGenerator({
 
   const handleLoadPublishedTemplate = async () => {
     const remote = await fetchGlobalCertificateTemplate();
-    if (!remote?.templateImage) {
-      showToast('No published certificate template found yet.', 'info');
+    if (!remote) {
+      showToast('No published certificate config found yet.', 'info');
       return;
     }
-    setTemplateDataUrl(remote.templateImage);
-    setTemplateFileName(remote.templateName || 'Official Certificate Template');
+    if (remote.unlockAt) setUnlockAt(remote.unlockAt);
+    if (remote.winners) setWinnersMap(remote.winners);
     if (remote.fileNamePattern) setFileNamePattern(remote.fileNamePattern);
     if (remote.qrColumn) setQrColumn(remote.qrColumn);
-    await idbSet('templateDataUrl', remote.templateImage);
-    await idbSet('templateFileName', remote.templateName || 'Official Certificate Template');
-    loadTemplateFromDataUrl(remote.templateImage, remote.canvasObjects || []);
+    setPartCanvasObjects(remote.canvasObjects || []);
+    setWinnerCanvasObjects(remote.winnerCanvasObjects || []);
+    setWinnerTemplateDataUrl(remote.winnerTemplateImage || '');
+    setWinnerTemplateFileName(remote.winnerTemplateName || 'Winner Certificate Template');
+
+    if (remote.templateImage) {
+      setTemplateDataUrl(remote.templateImage);
+      setTemplateFileName(remote.templateName || 'Official Certificate Template');
+      await idbSet('templateDataUrl', remote.templateImage);
+      await idbSet('templateFileName', remote.templateName || 'Official Certificate Template');
+      if (templateSlot === 'participation') {
+        loadTemplateFromDataUrl(remote.templateImage, remote.canvasObjects || []);
+      }
+    }
+    if (templateSlot === 'winner' && remote.winnerTemplateImage) {
+      loadTemplateFromDataUrl(remote.winnerTemplateImage, remote.winnerCanvasObjects || []);
+    }
+
     setPublishedMeta({
       updatedAt: remote.updatedAt,
       updatedBy: remote.updatedBy,
-      templateName: remote.templateName
+      templateName: remote.templateName,
+      unlockAt: remote.unlockAt || DEFAULT_CERT_UNLOCK_AT
     });
-    showToast('Loaded live published certificate template.', 'success');
+    showToast('Loaded live published certificate configuration.', 'success');
   };
 
   const handleCsvFile = (file) => {
@@ -1346,9 +1469,9 @@ export default function CertificateGenerator({
           <button
             type="button"
             className="cert-btn cert-btn-sky"
-            onClick={handlePublishForEveryone}
-            disabled={!hasTemplate || isPublishingGlobal}
-            title="Save this certificate design globally so every participant sees & downloads it on /profile"
+            onClick={() => handlePublishForEveryone()}
+            disabled={(!hasTemplate && !templateDataUrl && !winnerTemplateDataUrl) || isPublishingGlobal}
+            title="Save participation & winner templates, winner awards, and lock schedule globally"
           >
             <FiSave /> {isPublishingGlobal ? 'Publishing...' : 'Save & Publish for Everyone'}
           </button>
@@ -1358,20 +1481,63 @@ export default function CertificateGenerator({
         </div>
       </div>
 
-      {publishedMeta && (
-        <div className="cert-db-banner ok">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-            <FiCheckCircle size={16} />
-            <span>
-              <strong>Published Live for All Participants:</strong> {publishedMeta.templateName || 'Official Template'}
-              {publishedMeta.updatedAt ? ` • Updated ${new Date(publishedMeta.updatedAt).toLocaleString()}` : ''}
-            </span>
+      {/* Template Slot Switcher & Release Lock Schedule Bar */}
+      <div className="cert-db-banner ok" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className="cert-mode-pills">
+            <button
+              type="button"
+              className={`cert-mode-pill ${templateSlot === 'participation' ? 'active' : ''}`}
+              onClick={() => handleSwitchTemplateSlot('participation')}
+            >
+              Participation Template
+            </button>
+            <button
+              type="button"
+              className={`cert-mode-pill ${templateSlot === 'winner' ? 'active' : ''}`}
+              onClick={() => handleSwitchTemplateSlot('winner')}
+            >
+              🏆 Winner / Merit Template
+            </button>
           </div>
-          <button type="button" className="cert-btn cert-btn-ghost" onClick={handleLoadPublishedTemplate}>
-            Reload Published Design
-          </button>
+          <span style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
+            {isCertificatePortalLocked({ unlockAt })
+              ? `🔒 Locked until ${new Date(unlockAt).toLocaleString()} (${Object.keys(winnersMap).length} winners assigned)`
+              : `🔓 Unlocked live (${Object.keys(winnersMap).length} winners assigned)`}
+          </span>
         </div>
-      )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="cert-btn cert-btn-ghost"
+            onClick={() => {
+              setUnlockAt(DEFAULT_CERT_UNLOCK_AT);
+              handlePublishForEveryone(DEFAULT_CERT_UNLOCK_AT);
+            }}
+            title="Lock participant certificates until Jan 8, 2027 5:00 PM IST"
+          >
+            Lock Until Jan 8, 5 PM
+          </button>
+          <button
+            type="button"
+            className="cert-btn cert-btn-ghost"
+            onClick={() => {
+              const nowIso = new Date(Date.now() - 60_000).toISOString();
+              setUnlockAt(nowIso);
+              handlePublishForEveryone(nowIso);
+            }}
+            title="Unlock certificates immediately"
+          >
+            Unlock Now
+          </button>
+          {publishedMeta && (
+            <button type="button" className="cert-btn cert-btn-ghost" onClick={handleLoadPublishedTemplate}>
+              Reload Published
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Source Selector & Read-Only Connected Database Filters */}
       <div className="cert-db-filter-bar">
@@ -1836,8 +2002,8 @@ export default function CertificateGenerator({
               <button
                 type="button"
                 className="cert-btn cert-btn-sky"
-                disabled={!hasTemplate || isPublishingGlobal}
-                onClick={handlePublishForEveryone}
+                disabled={(!hasTemplate && !templateDataUrl && !winnerTemplateDataUrl) || isPublishingGlobal}
+                onClick={() => handlePublishForEveryone()}
               >
                 <FiSave />
                 {isPublishingGlobal ? 'Publishing...' : 'Save & Publish for Everyone'}
@@ -2052,17 +2218,36 @@ export default function CertificateGenerator({
                       )}
                       <td>
                         {dataSourceMode === 'database' ? (
-                          <input
-                            className="cert-input"
-                            style={{ minWidth: '140px', padding: '0.35rem 0.55rem', fontSize: '0.76rem' }}
+                          <select
+                            className="cert-select"
+                            style={{ minWidth: '155px', padding: '0.35rem 0.55rem', fontSize: '0.76rem' }}
                             value={row.Position}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const nextPos = e.target.value;
+                              const wKey = makeWinnerLookupKey(row.ParticipantCode, row.EventCode);
                               setPositionOverrides((prev) => ({
                                 ...prev,
-                                [key]: e.target.value
-                              }))
-                            }
-                          />
+                                [key]: nextPos
+                              }));
+                              setWinnersMap((prev) => {
+                                const next = { ...prev };
+                                if (nextPos && nextPos.toLowerCase() !== 'participation') {
+                                  next[wKey] = {
+                                    participantCode: row.ParticipantCode,
+                                    eventCode: row.EventCode,
+                                    position: nextPos
+                                  };
+                                } else {
+                                  delete next[wKey];
+                                }
+                                return next;
+                              });
+                            }}
+                          >
+                            {POSITION_PRESETS.map((pos) => (
+                              <option key={pos} value={pos}>{pos}</option>
+                            ))}
+                          </select>
                         ) : (
                           <span>{row.Position || '—'}</span>
                         )}

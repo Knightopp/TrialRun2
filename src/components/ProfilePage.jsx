@@ -3,8 +3,8 @@ import {
   FiMail, FiLogOut, FiCalendar, FiArrowLeft, FiUser, FiDownload,
   FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle,
   FiShield, FiMapPin, FiClock, FiArrowRight, FiEdit2, FiChevronRight,
-  FiCreditCard, FiAward, FiEye, FiX, FiCode, FiCpu, FiCompass,
-  FiMusic, FiZap, FiTerminal, FiCopy, FiCheck, FiShare2, FiMaximize2
+  FiCreditCard, FiAward, FiX, FiCode, FiCpu, FiCompass,
+  FiMusic, FiZap, FiTerminal, FiCheck, FiShare2, FiMaximize2
 } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
@@ -16,8 +16,14 @@ import TearTicket from './TearTicket';
 import { QRCodeSVG } from 'qrcode.react';
 import { generateEntryPassEmailHtml } from '../utils/entryPassEmail';
 import { generateCardImagePng, downloadPngFromDataUrl } from '../utils/cardImageGenerator';
-import { generateEventCertificatePng, buildCertificateCode } from '../utils/certificateCardGenerator';
-import { fetchGlobalCertificateTemplate, getLocalGlobalCertificateTemplate } from '../utils/certificateTemplateStore';
+import { generateEventCertificatePng } from '../utils/certificateCardGenerator';
+import {
+  fetchGlobalCertificateTemplate,
+  getLocalGlobalCertificateTemplate,
+  getEffectiveUnlockAt,
+  isCertificatePortalLocked,
+  makeWinnerLookupKey
+} from '../utils/certificateTemplateStore';
 import { supabase } from '../supabaseClient';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
@@ -77,13 +83,32 @@ export default function ProfilePage() {
   const [downloadingAllCerts, setDownloadingAllCerts] = useState(false);
   const [certPreviews, setCertPreviews] = useState({}); // { [key]: { dataUrl, fileName } }
   const [selectedCertKey, setSelectedCertKey] = useState(null);
-  const [previewCertModal, setPreviewCertModal] = useState(null); // { title, certCode, dataUrl, fileName }
+  const [previewCertModal, setPreviewCertModal] = useState(null); // { title, dataUrl, fileName }
   const [globalCertTemplate, setGlobalCertTemplate] = useState(() => getLocalGlobalCertificateTemplate());
-  const [copiedCertCode, setCopiedCertCode] = useState(null);
-  const [sharedCertCode, setSharedCertCode] = useState(null);
-  const [globalCertTemplate, setGlobalCertTemplate] = useState(() => getLocalGlobalCertificateTemplate());
-  const [copiedCertCode, setCopiedCertCode] = useState(null);
-  const [sharedCertCode, setSharedCertCode] = useState(null);
+  const [sharedCertKey, setSharedCertKey] = useState(null);
+  const [lockNowMs, setLockNowMs] = useState(() => Date.now());
+
+  const certUnlockDate = useMemo(() => getEffectiveUnlockAt(globalCertTemplate), [globalCertTemplate]);
+  const isCertPortalLocked = isCertificatePortalLocked(globalCertTemplate, lockNowMs);
+
+  useEffect(() => {
+    if (!isCertPortalLocked) return undefined;
+    const timer = setInterval(() => {
+      setLockNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isCertPortalLocked]);
+
+  const formatUnlockCountdown = (targetDate, nowMs) => {
+    const diff = Math.max(0, targetDate.getTime() - nowMs);
+    const totalSec = Math.floor(diff / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hrs = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${days}d : ${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
+  };
 
   useEffect(() => {
     let alive = true;
@@ -210,46 +235,38 @@ export default function ProfilePage() {
     return { label: 'UPCOMING', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.1)', border: 'rgba(148, 163, 184, 0.25)' };
   };
 
-  const handleCopyCredentialId = (certCode) => {
-    if (!certCode) return;
-    navigator.clipboard?.writeText(certCode).catch(() => {});
-    setCopiedCertCode(certCode);
-    setTimeout(() => {
-      setCopiedCertCode((prev) => (prev === certCode ? null : prev));
-    }, 1800);
-  };
-
   const handleShareOrVerifyCert = async (certItem, previewObj) => {
-    if (!certItem) return;
-    const summary = `SRISHTI 2.7 Verified Credential\nParticipant: ${participantData?.name || 'Delegate'}\nEvent: ${certItem.eventName}\nCredential ID: ${certItem.certCode}`;
+    if (!certItem || isCertPortalLocked) return;
+    const summary = `SRISHTI 2.7 Official Certificate\nParticipant: ${participantData?.name || 'Delegate'}\nEvent: ${certItem.eventName}${certItem.isWinner ? `\nAward: ${certItem.position}` : ''}`;
     try {
       if (navigator.share) {
         if (previewObj?.dataUrl && navigator.canShare) {
           const res = await fetch(previewObj.dataUrl);
           const blob = await res.blob();
-          const file = new File([blob], previewObj.fileName || `${certItem.certCode}.png`, { type: 'image/png' });
+          const file = new File([blob], previewObj.fileName || `${certItem.eventCode}.png`, { type: 'image/png' });
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({ title: `${certItem.eventName} Certificate`, text: summary, files: [file] });
-            setSharedCertCode(certItem.certCode);
-            setTimeout(() => setSharedCertCode(null), 2000);
+            setSharedCertKey(certItem.key);
+            setTimeout(() => setSharedCertKey(null), 2000);
             return;
           }
         }
         await navigator.share({ title: `${certItem.eventName} Certificate`, text: summary, url: window.location.href });
-        setSharedCertCode(certItem.certCode);
-        setTimeout(() => setSharedCertCode(null), 2000);
+        setSharedCertKey(certItem.key);
+        setTimeout(() => setSharedCertKey(null), 2000);
         return;
       }
     } catch (_) {}
 
     navigator.clipboard?.writeText(summary).catch(() => {});
-    setSharedCertCode(certItem.certCode);
-    setMessage(`Copied verification details for ${certItem.certCode}`);
-    setTimeout(() => setSharedCertCode(null), 2000);
+    setSharedCertKey(certItem.key);
+    setMessage(`Copied certificate details for ${certItem.eventName}`);
+    setTimeout(() => setSharedCertKey(null), 2000);
   };
 
   const certificateItems = useMemo(() => {
     const pCode = participantData?.participant_code || registrations[0]?.participant_code || 'SRI27-PASS';
+    const winnersLookup = globalCertTemplate?.winners || {};
     const byKey = new Map();
 
     const formatDateLabel = (rawDate) => {
@@ -277,6 +294,8 @@ export default function ProfilePage() {
         reg.status === 'verified';
       const attLog = eventAttendance[reg.event_id] || null;
       const isAttended = Boolean(attLog);
+      const winnerEntry = winnersLookup[makeWinnerLookupKey(pCode, eventCode)] || null;
+      const isWinner = Boolean(winnerEntry);
 
       byKey.set(String(evId), {
         key: String(evId),
@@ -288,8 +307,9 @@ export default function ProfilePage() {
         teamName: reg.team_name || 'Individual',
         isVerified,
         isAttended,
+        isWinner,
+        position: winnerEntry?.position || 'Participation',
         unlocked: isVerified || isAttended,
-        certCode: buildCertificateCode(eventCode, pCode),
         participantCode: pCode
       });
     });
@@ -298,6 +318,8 @@ export default function ProfilePage() {
       if (byKey.has(String(evId))) return;
       const eventName = log.events?.name || 'SRISHTI 2.7 Event';
       const eventCode = log.events?.event_code || eventName;
+      const winnerEntry = winnersLookup[makeWinnerLookupKey(pCode, eventCode)] || null;
+      const isWinner = Boolean(winnerEntry);
       byKey.set(String(evId), {
         key: String(evId),
         eventName,
@@ -307,14 +329,15 @@ export default function ProfilePage() {
         eventDate: '10–11 Dec 2026',
         isVerified: true,
         isAttended: true,
+        isWinner,
+        position: winnerEntry?.position || 'Participation',
         unlocked: true,
-        certCode: buildCertificateCode(eventCode, pCode),
         participantCode: pCode
       });
     });
 
     return Array.from(byKey.values());
-  }, [participantData, registrations, eventAttendance]);
+  }, [participantData, registrations, eventAttendance, globalCertTemplate]);
 
   const buildCertificateForItem = async (item) => {
     const dataUrl = await generateEventCertificatePng({
@@ -331,7 +354,8 @@ export default function ProfilePage() {
       venue: item.venue,
       eventDate: item.eventDate,
       teamName: item.teamName || 'Individual',
-      position: 'Participation',
+      position: item.position || 'Participation',
+      isWinner: item.isWinner,
       isAttended: item.isAttended,
       globalTemplate: globalCertTemplate
     });
@@ -343,12 +367,15 @@ export default function ProfilePage() {
     };
   };
 
-  // Auto-render live previews for all unlocked certificates without requiring a click
+  // Auto-render live previews for all unlocked certificates once the portal unlock time has passed
   useEffect(() => {
     let cancelled = false;
     const unlocked = certificateItems.filter((c) => c.unlocked);
-    if (unlocked.length === 0) {
+    if (isCertPortalLocked || unlocked.length === 0) {
       setCertPreviews({});
+      if (unlocked.length > 0 && (!selectedCertKey || !certificateItems.some((c) => c.key === selectedCertKey))) {
+        setSelectedCertKey(unlocked[0].key);
+      }
       return undefined;
     }
 
@@ -375,16 +402,15 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [certificateItems, participantData, editName, editCollege, editDepartment, editYear, editPhone, globalCertTemplate]);
+  }, [isCertPortalLocked, certificateItems, participantData, editName, editCollege, editDepartment, editYear, editPhone, globalCertTemplate]);
 
   const handleDownloadEventCertificate = async (item, { previewOnly = false } = {}) => {
-    if (!item?.unlocked) return;
+    if (!item?.unlocked || isCertPortalLocked) return;
     const cached = certPreviews[item.key];
     if (cached?.dataUrl) {
       if (previewOnly) {
         setPreviewCertModal({
           title: item.eventName,
-          certCode: item.certCode,
           dataUrl: cached.dataUrl,
           fileName: cached.fileName
         });
@@ -403,7 +429,6 @@ export default function ProfilePage() {
       if (previewOnly) {
         setPreviewCertModal({
           title: item.eventName,
-          certCode: item.certCode,
           dataUrl,
           fileName
         });
@@ -419,6 +444,7 @@ export default function ProfilePage() {
   };
 
   const handleDownloadAllCertificatesZip = async () => {
+    if (isCertPortalLocked) return;
     const unlocked = certificateItems.filter((c) => c.unlocked);
     if (unlocked.length === 0) return;
     setDownloadingAllCerts(true);
@@ -2564,16 +2590,18 @@ See you at *SRISHTI 2.7*! 🚀`;
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
                         <span className="profile-mono-meta" style={{
                           fontSize: '0.72rem',
-                          color: '#94a3b8',
-                          background: 'rgba(255, 255, 255, 0.04)',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          color: isCertPortalLocked ? '#fbbf24' : '#94a3b8',
+                          background: isCertPortalLocked ? 'rgba(245, 158, 11, 0.1)' : 'rgba(255, 255, 255, 0.04)',
+                          border: isCertPortalLocked ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
                           padding: '0.28rem 0.65rem',
                           borderRadius: '9999px'
                         }}>
-                          {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} CREDENTIALS
+                          {isCertPortalLocked
+                            ? 'RELEASES JAN 8 • 5:00 PM'
+                            : `${certificateItems.filter((c) => c.unlocked).length} / ${certificateItems.length} AVAILABLE`}
                         </span>
 
-                        {certificateItems.filter((c) => c.unlocked).length > 1 && (
+                        {!isCertPortalLocked && certificateItems.filter((c) => c.unlocked).length > 1 && (
                           <button
                             type="button"
                             onClick={handleDownloadAllCertificatesZip}
@@ -2619,8 +2647,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                         certificateItems[0];
                       const activePreview = activeCert ? certPreviews[activeCert.key] : null;
                       const isActiveBusy = activeCert ? busyCertKey === activeCert.key : false;
-                      const isCopied = copiedCertCode === activeCert?.certCode;
-                      const isShared = sharedCertCode === activeCert?.certCode;
+                      const isShared = sharedCertKey === activeCert?.key;
 
                       return (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -2629,16 +2656,75 @@ See you at *SRISHTI 2.7*! 🚀`;
                             position: 'relative',
                             borderRadius: '20px',
                             padding: '1.35rem',
-                            background: 'radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)',
-                            border: '1px solid rgba(56, 189, 248, 0.28)',
+                            background: isCertPortalLocked
+                              ? 'radial-gradient(circle at 50% 38%, rgba(245, 158, 11, 0.1) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)'
+                              : activeCert?.isWinner
+                                ? 'radial-gradient(circle at 50% 38%, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)'
+                                : 'radial-gradient(circle at 50% 38%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(5, 8, 15, 0.96) 100%)',
+                            border: isCertPortalLocked
+                              ? '1px solid rgba(245, 158, 11, 0.32)'
+                              : activeCert?.isWinner
+                                ? '1px solid rgba(245, 158, 11, 0.4)'
+                                : '1px solid rgba(56, 189, 248, 0.28)',
                             boxShadow: '0 28px 64px -12px rgba(0, 0, 0, 0.85), 0 0 42px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.09)',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '1.15rem'
                           }}>
-                            {activeCert?.unlocked ? (
+                            {isCertPortalLocked ? (
+                              <div style={{
+                                padding: '3.25rem 1.5rem',
+                                textAlign: 'center',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '0.85rem'
+                              }}>
+                                <div style={{
+                                  width: '56px',
+                                  height: '56px',
+                                  borderRadius: '50%',
+                                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  boxShadow: '0 0 24px rgba(245, 158, 11, 0.2)'
+                                }}>
+                                  <FiLock size={24} color="#fbbf24" />
+                                </div>
+
+                                <div className="profile-mono-meta" style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: '700' }}>
+                                  CREDENTIAL VAULT LOCKED
+                                </div>
+
+                                <h3 className="profile-display-title" style={{ margin: 0, fontSize: '1.35rem', fontWeight: '700', color: '#ffffff' }}>
+                                  {activeCert?.eventName || 'Event Certificates'}
+                                </h3>
+
+                                <div className="profile-mono-meta" style={{
+                                  padding: '0.55rem 1.1rem',
+                                  borderRadius: '10px',
+                                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                                  color: '#fde68a',
+                                  fontSize: '0.92rem',
+                                  fontWeight: '700'
+                                }}>
+                                  {formatUnlockCountdown(certUnlockDate, lockNowMs)}
+                                </div>
+
+                                <p style={{ margin: 0, maxWidth: '410px', fontSize: '0.84rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                                  Participation &amp; Winner Merit certificates unlock automatically on{' '}
+                                  <strong style={{ color: '#ffffff' }}>
+                                    {certUnlockDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} at{' '}
+                                    {certUnlockDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                                  </strong>.
+                                </p>
+                              </div>
+                            ) : activeCert?.unlocked ? (
                               <>
-                                {/* Physical Verified Credential Frame */}
+                                {/* Physical Credential Frame */}
                                 <div
                                   onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
                                   title="Click to inspect full resolution"
@@ -2665,12 +2751,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     />
                                   ) : (
                                     <span className="profile-mono-meta" style={{ color: '#71717a', fontSize: '0.75rem' }}>
-                                      Rendering verified credential...
+                                      Rendering certificate...
                                     </span>
                                   )}
                                 </div>
 
-                                {/* Credential Metadata + Interactive Serial Badge + Actions */}
+                                {/* Clean Metadata + Actions (No codes or "Verified" text below) */}
                                 <div style={{
                                   display: 'flex',
                                   flexDirection: 'column',
@@ -2687,33 +2773,25 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       </div>
                                     </div>
 
-                                    {/* Interactive Copyable Monospace Credential ID Badge */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleCopyCredentialId(activeCert.certCode)}
-                                      title="Copy Credential ID"
-                                      className="profile-mono-meta"
-                                      style={{
+                                    {activeCert.isWinner && (
+                                      <span className="profile-mono-meta" style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: '0.45rem',
-                                        padding: '0.4rem 0.75rem',
-                                        borderRadius: '9px',
-                                        backgroundColor: isCopied ? 'rgba(16, 185, 129, 0.14)' : 'rgba(56, 189, 248, 0.08)',
-                                        border: isCopied ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(56, 189, 248, 0.3)',
-                                        color: isCopied ? '#34d399' : '#7dd3fc',
-                                        fontSize: '0.72rem',
-                                        fontWeight: '700',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                      }}
-                                    >
-                                      <span>{isCopied ? 'COPIED' : activeCert.certCode}</span>
-                                      {isCopied ? <FiCheck size={13} /> : <FiCopy size={12} />}
-                                    </button>
+                                        gap: '0.35rem',
+                                        padding: '0.35rem 0.75rem',
+                                        borderRadius: '9999px',
+                                        backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                                        border: '1px solid rgba(245, 158, 11, 0.45)',
+                                        color: '#fbbf24',
+                                        fontSize: '0.68rem',
+                                        fontWeight: '700'
+                                      }}>
+                                        <FiAward size={12} /> {activeCert.position}
+                                      </span>
+                                    )}
                                   </div>
 
-                                  {/* Action Bar: Primary Cyan Download Official PNG | Secondary Share / Verify | Expand Icon */}
+                                  {/* Action Bar: Primary Cyan Download Official PNG | Secondary Share | Expand Icon */}
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
@@ -2722,9 +2800,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       style={{
                                         flex: '1 1 200px',
                                         padding: '0.68rem 1.25rem',
-                                        background: 'linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)',
+                                        background: activeCert.isWinner
+                                          ? 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)'
+                                          : 'linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)',
                                         color: '#020617',
-                                        border: '1px solid rgba(186, 230, 253, 0.45)',
+                                        border: '1px solid rgba(255, 255, 255, 0.35)',
                                         borderRadius: '10px',
                                         fontSize: '0.84rem',
                                         fontWeight: '800',
@@ -2733,7 +2813,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         gap: '0.5rem',
-                                        boxShadow: '0 6px 22px rgba(56, 189, 248, 0.28)',
+                                        boxShadow: activeCert.isWinner
+                                          ? '0 6px 22px rgba(245, 158, 11, 0.28)'
+                                          : '0 6px 22px rgba(56, 189, 248, 0.28)',
                                         transition: 'all 0.2s ease'
                                       }}
                                     >
@@ -2760,7 +2842,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       }}
                                     >
                                       {isShared ? <FiCheck size={14} /> : <FiShare2 size={14} />}
-                                      <span>{isShared ? 'Copied / Shared' : 'Share / Verify'}</span>
+                                      <span>{isShared ? 'Shared' : 'Share'}</span>
                                     </button>
 
                                     <button
@@ -2811,7 +2893,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   {activeCert?.eventName}
                                 </div>
                                 <div style={{ fontSize: '0.84rem', color: '#cbd5e1' }}>
-                                  Unlocks automatically once registration/payment verification completes.
+                                  Unlocks once registration/payment verification completes.
                                 </div>
                               </div>
                             )}
@@ -2823,8 +2905,6 @@ See you at *SRISHTI 2.7*! 🚀`;
                               const thumb = certPreviews[item.key];
                               const isSelected = activeCert?.key === item.key;
                               const isBusy = busyCertKey === item.key;
-                              const statusColor = item.isAttended ? '#34d399' : item.isVerified ? '#38bdf8' : '#fbbf24';
-                              const statusLabel = item.isAttended ? 'ATTENDED' : item.isVerified ? 'VERIFIED' : 'PENDING';
 
                               return (
                                 <div
@@ -2837,7 +2917,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     backdropFilter: 'blur(10px)',
                                     WebkitBackdropFilter: 'blur(10px)',
                                     border: isSelected
-                                      ? '1px solid rgba(56, 189, 248, 0.58)'
+                                      ? item.isWinner && !isCertPortalLocked
+                                        ? '1px solid rgba(245, 158, 11, 0.58)'
+                                        : '1px solid rgba(56, 189, 248, 0.58)'
                                       : '1px solid rgba(255, 255, 255, 0.09)',
                                     boxShadow: isSelected
                                       ? '0 0 20px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
@@ -2861,7 +2943,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     alignItems: 'center',
                                     justifyContent: 'center'
                                   }}>
-                                    {item.unlocked ? (
+                                    {!isCertPortalLocked && item.unlocked ? (
                                       thumb?.dataUrl ? (
                                         <img
                                           src={thumb.dataUrl}
@@ -2890,27 +2972,23 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       }}>
                                         {item.eventName}
                                       </div>
-                                      <div className="profile-mono-meta" style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '0.3rem',
-                                        fontSize: '0.58rem',
-                                        color: statusColor,
-                                        fontWeight: '700',
-                                        marginTop: '0.15rem'
-                                      }}>
-                                        <span style={{
-                                          width: '5px',
-                                          height: '5px',
-                                          borderRadius: '50%',
-                                          backgroundColor: statusColor,
-                                          boxShadow: `0 0 6px ${statusColor}`
-                                        }} />
-                                        <span>{statusLabel}</span>
-                                      </div>
+                                      {!isCertPortalLocked && item.isWinner && (
+                                        <div className="profile-mono-meta" style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '0.25rem',
+                                          fontSize: '0.58rem',
+                                          color: '#fbbf24',
+                                          fontWeight: '700',
+                                          marginTop: '0.15rem'
+                                        }}>
+                                          <FiAward size={10} />
+                                          <span>{item.position}</span>
+                                        </div>
+                                      )}
                                     </div>
 
-                                    {item.unlocked && (
+                                    {!isCertPortalLocked && item.unlocked && (
                                       <button
                                         type="button"
                                         title={`Download ${item.eventName} certificate`}
@@ -3647,10 +3725,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#38bdf8' }}>
-                  {previewCertModal.certCode}
-                </div>
-                <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', color: '#ffffff' }}>
+                <h3 className="profile-display-title" style={{ margin: 0, fontSize: '1.1rem', color: '#ffffff' }}>
                   {previewCertModal.title} — Certificate Preview
                 </h3>
               </div>
