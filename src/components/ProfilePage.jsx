@@ -25,7 +25,7 @@ import {
   makeWinnerLookupKey
 } from '../utils/certificateTemplateStore';
 import { supabase } from '../supabaseClient';
-import SideRays from './SideRays';
+import GradientASCII from './GradientASCII';
 import SafeVisual from './SafeVisual';
 
 export default function ProfilePage() {
@@ -1305,27 +1305,28 @@ See you at *SRISHTI 2.7*! 🚀`;
           }
         }
       `}</style>
-      {/* React Bits Volumetric SideRays Ambient Background */}
+      {/* React Bits GradientASCII Ambient Background */}
       <div style={{
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
         zIndex: 0,
-        overflow: 'hidden'
+        overflow: 'hidden',
+        opacity: 0.55
       }}>
         <SafeVisual>
-          <SideRays
-            speed={2.0}
-            rayColor1="#ffffff"
-            rayColor2="#52525b"
-            intensity={1.5}
-            spread={2.2}
-            origin="top-right"
-            tilt={-5}
-            saturation={0}
-            blend={0.6}
-            falloff={1.6}
-            opacity={0.5}
+          <GradientASCII
+            colors={['#18181b', '#ffffff', '#d4d4d8', '#52525b']}
+            shape="horizon"
+            characters=" =+xX0S8#@"
+            cellSize={18}
+            density={0.8}
+            glyphOpacity={0.78}
+            gradientOpacity={0.65}
+            glow={0.18}
+            grain={0.08}
+            mouseInteraction={true}
+            clickEffect="wave"
           />
         </SafeVisual>
       </div>
