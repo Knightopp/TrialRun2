@@ -88,32 +88,35 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
-  // Loading -> bottom-to-top ASCII rise -> top-to-bottom layered reveal
+  // Loading -> literal bottom-to-top ASCII sheet rising above loader -> top-to-bottom layered reveal
   const [mountStartedAt] = useState(() => Date.now());
   const [showSplashOverlay, setShowSplashOverlay] = useState(true);
-  const [splashExiting, setSplashExiting] = useState(false);
+  const [curtainRising, setCurtainRising] = useState(false);
+  const [revealContent, setRevealContent] = useState(false);
 
   useEffect(() => {
     if (initialLoading) return undefined;
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
-      setSplashExiting(true);
+      setCurtainRising(true);
       setShowSplashOverlay(false);
+      setRevealContent(true);
       return undefined;
     }
     const elapsed = Date.now() - mountStartedAt;
-    const holdMs = Math.max(0, 950 - elapsed);
-    let exitTimer = null;
-    const startExitTimer = setTimeout(() => {
-      setSplashExiting(true);
-      exitTimer = setTimeout(() => {
+    const preRiseWaitMs = Math.max(0, 380 - elapsed); // ensure SRISHTI loader is visible before bottom-to-top wipe starts
+    let settleTimer = null;
+    const riseTimer = setTimeout(() => {
+      setCurtainRising(true);
+      settleTimer = setTimeout(() => {
         setShowSplashOverlay(false);
-      }, 580);
-    }, holdMs);
+        setRevealContent(true);
+      }, 820);
+    }, preRiseWaitMs);
 
     return () => {
-      clearTimeout(startExitTimer);
-      if (exitTimer) clearTimeout(exitTimer);
+      clearTimeout(riseTimer);
+      if (settleTimer) clearTimeout(settleTimer);
     };
   }, [initialLoading, mountStartedAt]);
 
@@ -1146,8 +1149,6 @@ See you at *SRISHTI 2.7*! 🚀`;
     return false;
   };
 
-  const revealContent = !initialLoading && (splashExiting || !showSplashOverlay);
-
   return (
     <div style={{
       minHeight: '100vh',
@@ -1196,18 +1197,6 @@ See you at *SRISHTI 2.7*! 🚀`;
           0% { opacity: 0.9; transform: translateY(0px) scale(1); }
           100% { opacity: 1; transform: translateY(-2px) scale(1.02); }
         }
-        @keyframes srishtiAsciiRiseFromBottom {
-          0% {
-            clip-path: inset(100% 0 0 0);
-            transform: translate3d(0, 26px, 0);
-            opacity: 0.15;
-          }
-          100% {
-            clip-path: inset(0% 0 0 0);
-            transform: translate3d(0, 0, 0);
-            opacity: 1;
-          }
-        }
         @keyframes srishtiLayerCascade {
           0% {
             opacity: 0;
@@ -1218,9 +1207,6 @@ See you at *SRISHTI 2.7*! 🚀`;
             transform: none;
           }
         }
-        .srishti-ascii-rise-layer {
-          animation: srishtiAsciiRiseFromBottom 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
         .srishti-cascade-layer {
           animation: srishtiLayerCascade 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
@@ -1229,7 +1215,6 @@ See you at *SRISHTI 2.7*! 🚀`;
         .srishti-layer-3 { animation-delay: 0.23s; }
         .srishti-layer-4 { animation-delay: 0.34s; }
         @media (prefers-reduced-motion: reduce) {
-          .srishti-ascii-rise-layer,
           .srishti-cascade-layer {
             animation: none !important;
           }
@@ -1241,10 +1226,9 @@ See you at *SRISHTI 2.7*! 🚀`;
         }
       `}</style>
 
-      {/* Layer 10: SRISHTI 2.7 Loading Splash */}
+      {/* Layer 10: SRISHTI 2.7 Loading Splash (covered bottom-to-top by Layer 20) */}
       {showSplashOverlay && (
         <div
-          aria-hidden={splashExiting}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1256,10 +1240,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             backgroundColor: '#000000',
             color: '#ffffff',
             padding: '2rem 1.5rem',
-            boxSizing: 'border-box',
-            opacity: splashExiting ? 0 : 1,
-            transition: 'opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1)',
-            pointerEvents: splashExiting ? 'none' : 'auto'
+            boxSizing: 'border-box'
           }}
         >
           <div style={{
@@ -1271,9 +1252,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             maxWidth: '480px',
             width: '100%',
             position: 'relative',
-            zIndex: 1,
-            transform: splashExiting ? 'translate3d(0, -10px, 0) scale(0.985)' : 'translate3d(0, 0, 0) scale(1)',
-            transition: 'transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)'
+            zIndex: 1
           }}>
             <div style={{
               fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
@@ -1357,19 +1336,31 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {/* Layer 20: Persistent GradientASCII rising bottom-to-top above loader, then settling as ambient bg */}
+      {/* Layer 20: Solid dark + GradientASCII sheet sliding literally from bottom (100%) to top (0%) ABOVE the loading screen */}
       <div style={{
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
         zIndex: 20,
         overflow: 'hidden',
-        opacity: showSplashOverlay && !splashExiting ? 0.92 : 0.52,
-        transition: 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)'
+        backgroundColor: '#050507',
+        backgroundImage: `
+          radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.045), transparent 46%),
+          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
+        `,
+        backgroundSize: '100% 100%, 24px 24px',
+        borderTop: showSplashOverlay ? '1px solid rgba(255, 255, 255, 0.32)' : '1px solid transparent',
+        boxShadow: showSplashOverlay ? '0 -24px 70px rgba(255, 255, 255, 0.14)' : 'none',
+        transform: curtainRising ? 'translate3d(0, 0%, 0)' : 'translate3d(0, 100%, 0)',
+        transition: 'transform 0.82s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s ease, box-shadow 0.4s ease'
       }}>
         <div
-          className="srishti-ascii-rise-layer"
-          style={{ width: '100%', height: '100%' }}
+          style={{
+            width: '100%',
+            height: '100%',
+            opacity: revealContent ? 0.54 : 0.92,
+            transition: 'opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1)'
+          }}
         >
           <SafeVisual>
             <GradientASCII
@@ -1378,10 +1369,11 @@ See you at *SRISHTI 2.7*! 🚀`;
               characters=" =+xX0S8#@"
               cellSize={18}
               density={0.8}
-              glyphOpacity={0.78}
-              gradientOpacity={0.65}
-              glow={0.18}
+              glyphOpacity={0.82}
+              gradientOpacity={0.78}
+              glow={0.22}
               grain={0.08}
+              intro={false}
               mouseInteraction={true}
               clickEffect="wave"
             />
