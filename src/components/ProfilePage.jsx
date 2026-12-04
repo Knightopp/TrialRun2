@@ -88,9 +88,10 @@ export default function ProfilePage() {
   const [sharedCertKey, setSharedCertKey] = useState(null);
   const [lockNowMs, setLockNowMs] = useState(() => Date.now());
 
-  // Loading -> 140vh feathered ASCII curtain rising slowly from bottom quarter (86vh) above loader to top (-40vh),
-  // mounting GradientASCII intro={true} as the rise begins so glyphs decode & fill up smoothly upon completion
+  // Loading -> 140vh feathered ASCII curtain rising slowly from bottom quarter (86vh) above loader to top (-40vh).
+  // Splash stays 100% solid at zIndex: 10 and is ONLY unmounted on Layer 20's transform transitionend (after completely hidden).
   const [mountStartedAt] = useState(() => Date.now());
+  const [asciiMounted, setAsciiMounted] = useState(false);
   const [showSplashOverlay, setShowSplashOverlay] = useState(true);
   const [curtainRising, setCurtainRising] = useState(false);
   const [revealContent, setRevealContent] = useState(false);
@@ -99,31 +100,39 @@ export default function ProfilePage() {
     if (initialLoading) return undefined;
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (reduceMotion) {
+      setAsciiMounted(true);
       setCurtainRising(true);
       setShowSplashOverlay(false);
       setRevealContent(true);
       return undefined;
     }
     const elapsed = Date.now() - mountStartedAt;
-    const preRiseWaitMs = Math.max(0, 480 - elapsed);
+    const preRiseWaitMs = Math.max(0, 360 - elapsed);
+    let riseStartTimer = null;
     let revealTimer = null;
-    let splashDoneTimer = null;
-    const riseTimer = setTimeout(() => {
-      setCurtainRising(true);
-      // Begin top-to-bottom section cascade at ~3rd quarter (1420ms into the 1.9s rise)
-      revealTimer = setTimeout(() => {
-        setRevealContent(true);
-      }, 1420);
-      // Unmount covered loader once curtain has cleanly reached the top edge
-      splashDoneTimer = setTimeout(() => {
-        setShowSplashOverlay(false);
-      }, 1950);
+    let safetyTimer = null;
+
+    // Step 1: mount & warm WebGL GradientASCII inside off-screen bottom curtain first so transform runs silky smooth
+    const mountTimer = setTimeout(() => {
+      setAsciiMounted(true);
+      riseStartTimer = setTimeout(() => {
+        setCurtainRising(true);
+        // Step 2: start cascading top-to-bottom sections near 3rd quarter (~1450ms into the 1.9s rise)
+        revealTimer = setTimeout(() => {
+          setRevealContent(true);
+        }, 1450);
+        // Fallback cleanup only if transitionend doesn't fire (e.g. backgrounded tab)
+        safetyTimer = setTimeout(() => {
+          setShowSplashOverlay(false);
+        }, 2800);
+      }, 120);
     }, preRiseWaitMs);
 
     return () => {
-      clearTimeout(riseTimer);
+      clearTimeout(mountTimer);
+      if (riseStartTimer) clearTimeout(riseStartTimer);
       if (revealTimer) clearTimeout(revealTimer);
-      if (splashDoneTimer) clearTimeout(splashDoneTimer);
+      if (safetyTimer) clearTimeout(safetyTimer);
     };
   }, [initialLoading, mountStartedAt]);
 
@@ -1344,33 +1353,40 @@ See you at *SRISHTI 2.7*! 🚀`;
       )}
 
       {/* Layer 20: 140vh feathered ASCII sheet starting at bottom edge (86vh) and sliding slowly to top (-40vh) ABOVE loader while glyphs decode */}
-      <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '140vh',
-        pointerEvents: 'none',
-        zIndex: 20,
-        overflow: 'hidden',
-        backgroundColor: '#050507',
-        backgroundImage: `
-          radial-gradient(circle at 12% 35%, rgba(255, 255, 255, 0.045), transparent 46%),
-          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
-        `,
-        backgroundSize: '100% 100%, 24px 24px',
-        WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
-        maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
-        transform: curtainRising ? 'translate3d(0, -40vh, 0)' : 'translate3d(0, 86vh, 0)',
-        transition: 'transform 1.9s cubic-bezier(0.32, 0.08, 0.24, 1)'
-      }}>
+      <div
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === 'transform' && curtainRising) {
+            setShowSplashOverlay(false);
+          }
+        }}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: '140vh',
+          pointerEvents: 'none',
+          zIndex: 20,
+          overflow: 'hidden',
+          backgroundColor: '#050507',
+          backgroundImage: `
+            radial-gradient(circle at 12% 35%, rgba(255, 255, 255, 0.045), transparent 46%),
+            radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
+          `,
+          backgroundSize: '100% 100%, 24px 24px',
+          WebkitMaskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
+          maskImage: 'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
+          transform: curtainRising ? 'translate3d(0, -40vh, 0)' : 'translate3d(0, 86vh, 0)',
+          transition: 'transform 1.9s cubic-bezier(0.32, 0.08, 0.24, 1)'
+        }}
+      >
         <div style={{
           width: '100%',
           height: '100%',
-          opacity: revealContent ? 0.56 : 0.92,
+          opacity: revealContent ? 0.56 : 0.94,
           transition: 'opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1)'
         }}>
-          {curtainRising && (
+          {asciiMounted && (
             <SafeVisual>
               <GradientASCII
                 colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
