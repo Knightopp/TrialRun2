@@ -65,9 +65,11 @@ export default function ProfilePage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isAdminUser, setIsAdminUser] = useState(false);
 
-  // Individual Event Certificates state
+  // Individual Event Certificates state (auto-rendered live previews)
   const [busyCertKey, setBusyCertKey] = useState(null);
   const [downloadingAllCerts, setDownloadingAllCerts] = useState(false);
+  const [certPreviews, setCertPreviews] = useState({}); // { [key]: { dataUrl, fileName } }
+  const [selectedCertKey, setSelectedCertKey] = useState(null);
   const [previewCertModal, setPreviewCertModal] = useState(null); // { title, certCode, dataUrl, fileName }
 
   // 60-second cooldown timer for resending OTP
@@ -219,13 +221,63 @@ export default function ProfilePage() {
     };
   };
 
+  // Auto-render live previews for all unlocked certificates without requiring a click
+  useEffect(() => {
+    let cancelled = false;
+    const unlocked = certificateItems.filter((c) => c.unlocked);
+    if (unlocked.length === 0) {
+      setCertPreviews({});
+      return undefined;
+    }
+
+    if (!selectedCertKey || !certificateItems.some((c) => c.key === selectedCertKey)) {
+      setSelectedCertKey(unlocked[0].key);
+    }
+
+    (async () => {
+      const nextMap = {};
+      for (const item of unlocked) {
+        if (cancelled) return;
+        try {
+          const rendered = await buildCertificateForItem(item);
+          if (rendered?.dataUrl) {
+            nextMap[item.key] = rendered;
+          }
+        } catch (_) {}
+      }
+      if (!cancelled) {
+        setCertPreviews(nextMap);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [certificateItems, participantData, editName, editCollege, editDepartment]);
+
   const handleDownloadEventCertificate = async (item, { previewOnly = false } = {}) => {
     if (!item?.unlocked) return;
+    const cached = certPreviews[item.key];
+    if (cached?.dataUrl) {
+      if (previewOnly) {
+        setPreviewCertModal({
+          title: item.eventName,
+          certCode: item.certCode,
+          dataUrl: cached.dataUrl,
+          fileName: cached.fileName
+        });
+      } else {
+        downloadPngFromDataUrl(cached.dataUrl, cached.fileName);
+      }
+      return;
+    }
+
     setBusyCertKey(item.key);
     setError(null);
     try {
       const { dataUrl, fileName } = await buildCertificateForItem(item);
       if (!dataUrl) throw new Error('Could not render certificate image.');
+      setCertPreviews((prev) => ({ ...prev, [item.key]: { dataUrl, fileName } }));
       if (previewOnly) {
         setPreviewCertModal({
           title: item.eventName,
@@ -252,10 +304,10 @@ export default function ProfilePage() {
     try {
       const zip = new JSZip();
       for (const item of unlocked) {
-        const { dataUrl, fileName } = await buildCertificateForItem(item);
-        if (dataUrl) {
-          const base64 = dataUrl.split(',')[1];
-          zip.file(fileName, base64, { base64: true });
+        const rendered = certPreviews[item.key] || (await buildCertificateForItem(item));
+        if (rendered?.dataUrl) {
+          const base64 = rendered.dataUrl.split(',')[1];
+          zip.file(rendered.fileName, base64, { base64: true });
         }
       }
       const blob = await zip.generateAsync({ type: 'blob' });
@@ -1170,7 +1222,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                   margin: 0,
                   fontWeight: '400'
                 }}>
-                  Your profile, passes and registrations.
+                  Your profile, passes, registrations and certificates.
                 </p>
               </div>
 
@@ -2027,453 +2079,555 @@ See you at *SRISHTI 2.7*! 🚀`;
                   </div>
                 </div>
 
-                {/* Bottom Section: Registered Competitions */}
-                <div style={{ marginTop: '4.5rem' }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '1.25rem',
-                    flexWrap: 'wrap',
-                    gap: '1rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
-                      <FiCalendar size={18} />
-                      <span>Registered Competitions</span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                      <span style={{
-                        fontFamily: 'var(--font-mono, monospace)',
-                        fontSize: '0.8rem',
-                        color: '#71717a',
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase'
-                      }}>
-                        {registrations.length} REGISTERED
-                      </span>
-
-                      <button
-                        onClick={async () => {
-                          const em = session?.user?.email || localStorage.getItem('srishti_session');
-                          if (em) {
-                            setLoading(true);
-                            setError(null);
-                            try {
-                              await fetchUserData(em);
-                              setMessage('Refreshed registrations.');
-                            } catch (err) {
-                              setError(err.message || 'Could not refresh registrations.');
-                            }
-                            setLoading(false);
-                          }
-                        }}
-                        title="Refresh registrations"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#38bdf8',
-                          fontSize: '0.88rem',
-                          fontWeight: '500',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          padding: 0
-                        }}
-                      >
-                        <FiRefreshCw size={14} />
-                        <span>Refresh</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {registrations.length === 0 ? (
+                {/* Row 2 (Same Level & Equal Priority): Left Registered Competitions, Right Event Certificates */}
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '3.5rem',
+                  alignItems: 'flex-start',
+                  marginTop: '4.5rem'
+                }}>
+                  {/* Left Column: Registered Competitions */}
+                  <div style={{ flex: '1 1 380px', minWidth: '280px' }}>
                     <div style={{
-                      padding: '3.5rem 2rem',
-                      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                      borderRadius: '16px',
-                      border: '1px solid rgba(255, 255, 255, 0.06)',
-                      textAlign: 'center'
-                    }}>
-                      <FiCalendar size={42} color="#52525b" style={{ marginBottom: '1rem' }} />
-                      <h3 style={{ fontSize: '1.35rem', marginBottom: '0.4rem', fontWeight: '700', color: '#fff' }}>No Registered Competitions Yet</h3>
-                      <p style={{ color: '#71717a', fontSize: '0.95rem', marginBottom: '1.75rem', maxWidth: '440px', margin: '0 auto 1.75rem' }}>
-                        You haven't enrolled in any competitions yet. Explore our events and register to unlock your pass.
-                      </p>
-                      <button
-                        onClick={() => navigate('/register')}
-                        style={{
-                          padding: '0.75rem 1.6rem',
-                          backgroundColor: '#ffffff',
-                          color: '#000000',
-                          border: 'none',
-                          borderRadius: '8px',
-                          fontWeight: '600',
-                          cursor: 'pointer',
-                          fontSize: '0.9rem',
-                          boxShadow: '0 4px 14px rgba(255, 255, 255, 0.15)'
-                        }}
-                      >
-                        Browse Events & Register
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                      {registrations.map(reg => {
-                        const isVerified = reg.payment_status === 'verified' || reg.status === 'verified';
-                        const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Coding and Debugging';
-                        const venueName = reg.events?.venue || 'Computer Lab';
-
-                        // Format date (e.g. 12 Dec 2026)
-                        let eventDate = reg.events?.date || '12 Dec 2026';
-                        if (/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
-                          try {
-                            const d = new Date(eventDate + 'T00:00:00');
-                            eventDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-                          } catch (_) {}
-                        }
-
-                        // Format time (e.g. 10:00 AM)
-                        let eventTime = '10:00 AM';
-                        if (reg.events?.start_time) {
-                          const t = reg.events.start_time.substring(0, 5);
-                          const [hh, mm] = t.split(':');
-                          const hNum = parseInt(hh, 10);
-                          if (!isNaN(hNum)) {
-                            const ampm = hNum >= 12 ? 'PM' : 'AM';
-                            const h12 = hNum % 12 || 12;
-                            eventTime = `${h12}:${mm} ${ampm}`;
-                          } else {
-                            eventTime = t;
-                          }
-                        }
-
-                        const avatarImg = reg.events?.image || 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
-
-                        return (
-                          <div
-                            key={reg.id || eventName}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '1.25rem 1.6rem',
-                              backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                              border: '1px solid rgba(255, 255, 255, 0.06)',
-                              borderRadius: '14px',
-                              transition: 'all 0.2s ease',
-                              gap: '1rem'
-                            }}
-                            onMouseOver={e => {
-                              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.035)';
-                              e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                            }}
-                            onMouseOut={e => {
-                              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
-                              e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
-                            }}
-                          >
-                            {/* Left Info with Round Image */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', minWidth: 0 }}>
-                              <img
-                                src={avatarImg}
-                                alt={eventName}
-                                style={{
-                                  width: '54px',
-                                  height: '54px',
-                                  borderRadius: '50%',
-                                  objectFit: 'cover',
-                                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                                  flexShrink: 0
-                                }}
-                                onError={e => {
-                                  e.currentTarget.src = 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
-                                }}
-                              />
-                              <div style={{ minWidth: 0 }}>
-                                <h4 style={{
-                                  color: '#ffffff',
-                                  fontSize: '1.15rem',
-                                  fontWeight: '700',
-                                  margin: '0 0 0.35rem 0',
-                                  letterSpacing: '-0.01em',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis'
-                                }}>
-                                  {eventName}
-                                </h4>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap', color: '#71717a', fontSize: '0.85rem' }}>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                                    <FiCalendar size={13} /> {eventDate}
-                                  </span>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                                    <FiClock size={13} /> {eventTime}
-                                  </span>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                                    <FiMapPin size={13} /> {venueName}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Right Status Pill & Chevron */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexShrink: 0 }}>
-                              <div style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.45rem',
-                                padding: '0.45rem 1.15rem',
-                                borderRadius: '9999px',
-                                background: isVerified ? 'rgba(6, 182, 212, 0.12)' : 'rgba(245, 158, 11, 0.12)',
-                                border: isVerified ? '1px solid rgba(6, 182, 212, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
-                                color: isVerified ? '#38bdf8' : '#f59e0b',
-                                fontSize: '0.85rem',
-                                fontWeight: '600'
-                              }}>
-                                <span style={{
-                                  width: '18px',
-                                  height: '18px',
-                                  borderRadius: '50%',
-                                  background: isVerified ? '#06b6d4' : '#f59e0b',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  color: '#000',
-                                  flexShrink: 0
-                                }}>
-                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                  </svg>
-                                </span>
-                                <span>{isVerified ? 'Registered' : 'Pending'}</span>
-                              </div>
-
-                              <FiChevronRight size={18} color="#71717a" />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bottom Section 2: Individual Event Certificates */}
-                <div style={{ marginTop: '4rem' }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '1.25rem',
-                    flexWrap: 'wrap',
-                    gap: '1rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
-                      <FiAward size={18} color="#38bdf8" />
-                      <span>Event Certificates</span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                      <span style={{
-                        fontFamily: 'var(--font-mono, monospace)',
-                        fontSize: '0.8rem',
-                        color: '#71717a',
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase'
-                      }}>
-                        {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} AVAILABLE
-                      </span>
-
-                      {certificateItems.filter((c) => c.unlocked).length > 1 && (
-                        <button
-                          type="button"
-                          onClick={handleDownloadAllCertificatesZip}
-                          disabled={downloadingAllCerts}
-                          style={{
-                            padding: '0.5rem 1rem',
-                            backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                            color: '#38bdf8',
-                            border: '1px solid rgba(56, 189, 248, 0.35)',
-                            borderRadius: '8px',
-                            fontSize: '0.82rem',
-                            fontWeight: '600',
-                            cursor: downloadingAllCerts ? 'not-allowed' : 'pointer',
-                            opacity: downloadingAllCerts ? 0.6 : 1,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.45rem'
-                          }}
-                        >
-                          <FiDownload size={14} />
-                          <span>{downloadingAllCerts ? 'Packaging ZIP...' : 'Download All (ZIP)'}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {certificateItems.length === 0 ? (
-                    <div style={{
-                      padding: '2.5rem 1.5rem',
-                      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                      borderRadius: '14px',
-                      border: '1px solid rgba(255, 255, 255, 0.06)',
-                      textAlign: 'center',
-                      color: '#71717a',
-                      fontSize: '0.9rem'
-                    }}>
-                      Register for and participate in SRISHTI 2.7 events to unlock your downloadable certificates here.
-                    </div>
-                  ) : (
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '1.25rem',
+                      flexWrap: 'wrap',
                       gap: '1rem'
                     }}>
-                      {certificateItems.map((item) => {
-                        const isBusy = busyCertKey === item.key;
-                        return (
-                          <div
-                            key={item.key}
-                            style={{
-                              padding: '1.25rem 1.35rem',
-                              backgroundColor: 'rgba(255, 255, 255, 0.025)',
-                              border: item.unlocked
-                                ? '1px solid rgba(56, 189, 248, 0.25)'
-                                : '1px solid rgba(255, 255, 255, 0.07)',
-                              borderRadius: '14px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              justifyContent: 'space-between',
-                              gap: '1rem'
-                            }}
-                          >
-                            <div>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.55rem' }}>
-                                <span style={{
-                                  fontFamily: 'var(--font-mono, monospace)',
-                                  fontSize: '0.7rem',
-                                  color: '#38bdf8',
-                                  letterSpacing: '0.06em'
-                                }}>
-                                  {item.certCode}
-                                </span>
-                                <span style={{
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
+                        <FiCalendar size={18} />
+                        <span>Registered Competitions</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                        <span style={{
+                          fontFamily: 'var(--font-mono, monospace)',
+                          fontSize: '0.8rem',
+                          color: '#71717a',
+                          letterSpacing: '0.08em',
+                          textTransform: 'uppercase'
+                        }}>
+                          {registrations.length} REGISTERED
+                        </span>
+
+                        <button
+                          onClick={async () => {
+                            const em = session?.user?.email || localStorage.getItem('srishti_session');
+                            if (em) {
+                              setLoading(true);
+                              setError(null);
+                              try {
+                                await fetchUserData(em);
+                                setMessage('Refreshed registrations.');
+                              } catch (err) {
+                                setError(err.message || 'Could not refresh registrations.');
+                              }
+                              setLoading(false);
+                            }
+                          }}
+                          title="Refresh registrations"
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#38bdf8',
+                            fontSize: '0.88rem',
+                            fontWeight: '500',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            padding: 0
+                          }}
+                        >
+                          <FiRefreshCw size={14} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {registrations.length === 0 ? (
+                      <div style={{
+                        padding: '3.5rem 2rem',
+                        backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        textAlign: 'center'
+                      }}>
+                        <FiCalendar size={42} color="#52525b" style={{ marginBottom: '1rem' }} />
+                        <h3 style={{ fontSize: '1.35rem', marginBottom: '0.4rem', fontWeight: '700', color: '#fff' }}>No Registered Competitions Yet</h3>
+                        <p style={{ color: '#71717a', fontSize: '0.95rem', marginBottom: '1.75rem', maxWidth: '440px', margin: '0 auto 1.75rem' }}>
+                          You haven't enrolled in any competitions yet. Explore our events and register to unlock your pass.
+                        </p>
+                        <button
+                          onClick={() => navigate('/register')}
+                          style={{
+                            padding: '0.75rem 1.6rem',
+                            backgroundColor: '#ffffff',
+                            color: '#000000',
+                            border: 'none',
+                            borderRadius: '8px',
+                            fontWeight: '600',
+                            cursor: 'pointer',
+                            fontSize: '0.9rem',
+                            boxShadow: '0 4px 14px rgba(255, 255, 255, 0.15)'
+                          }}
+                        >
+                          Browse Events & Register
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                        {registrations.map((reg, idx) => {
+                          const isVerified = reg.payment_status === 'verified' || reg.status === 'verified';
+                          const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Coding and Debugging';
+                          const venueName = reg.events?.venue || 'Computer Lab';
+                          const regKey = String(reg.event_id || reg.events?.id || `reg-${idx}`);
+                          const isCertSelected = selectedCertKey === regKey;
+
+                          // Format date (e.g. 12 Dec 2026)
+                          let eventDate = reg.events?.date || '12 Dec 2026';
+                          if (/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+                            try {
+                              const d = new Date(eventDate + 'T00:00:00');
+                              eventDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                            } catch (_) {}
+                          }
+
+                          // Format time (e.g. 10:00 AM)
+                          let eventTime = '10:00 AM';
+                          if (reg.events?.start_time) {
+                            const t = reg.events.start_time.substring(0, 5);
+                            const [hh, mm] = t.split(':');
+                            const hNum = parseInt(hh, 10);
+                            if (!isNaN(hNum)) {
+                              const ampm = hNum >= 12 ? 'PM' : 'AM';
+                              const h12 = hNum % 12 || 12;
+                              eventTime = `${h12}:${mm} ${ampm}`;
+                            } else {
+                              eventTime = t;
+                            }
+                          }
+
+                          const avatarImg = reg.events?.image || 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
+
+                          return (
+                            <div
+                              key={reg.id || eventName}
+                              onClick={() => setSelectedCertKey(regKey)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '1.1rem 1.35rem',
+                                backgroundColor: isCertSelected ? 'rgba(56, 189, 248, 0.05)' : 'rgba(255, 255, 255, 0.02)',
+                                border: isCertSelected ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid rgba(255, 255, 255, 0.06)',
+                                borderRadius: '14px',
+                                transition: 'all 0.2s ease',
+                                gap: '1rem',
+                                cursor: 'pointer'
+                              }}
+                              onMouseOver={e => {
+                                if (!isCertSelected) {
+                                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.035)';
+                                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+                                }
+                              }}
+                              onMouseOut={e => {
+                                if (!isCertSelected) {
+                                  e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.02)';
+                                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
+                                }
+                              }}
+                            >
+                              {/* Left Info with Round Image */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0 }}>
+                                <img
+                                  src={avatarImg}
+                                  alt={eventName}
+                                  style={{
+                                    width: '48px',
+                                    height: '48px',
+                                    borderRadius: '50%',
+                                    objectFit: 'cover',
+                                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                                    flexShrink: 0
+                                  }}
+                                  onError={e => {
+                                    e.currentTarget.src = 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop';
+                                  }}
+                                />
+                                <div style={{ minWidth: 0 }}>
+                                  <h4 style={{
+                                    color: '#ffffff',
+                                    fontSize: '1.02rem',
+                                    fontWeight: '700',
+                                    margin: '0 0 0.3rem 0',
+                                    letterSpacing: '-0.01em',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis'
+                                  }}>
+                                    {eventName}
+                                  </h4>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap', color: '#71717a', fontSize: '0.78rem' }}>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                      <FiCalendar size={12} /> {eventDate}
+                                    </span>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                      <FiClock size={12} /> {eventTime}
+                                    </span>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                      <FiMapPin size={12} /> {venueName}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Right Status Pill & Chevron */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexShrink: 0 }}>
+                                <div style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: '0.3rem',
-                                  padding: '0.2rem 0.6rem',
+                                  gap: '0.4rem',
+                                  padding: '0.35rem 0.85rem',
                                   borderRadius: '9999px',
-                                  fontSize: '0.7rem',
-                                  fontWeight: '700',
-                                  background: item.isAttended
-                                    ? 'rgba(16, 185, 129, 0.14)'
-                                    : item.isVerified
-                                      ? 'rgba(56, 189, 248, 0.14)'
-                                      : 'rgba(245, 158, 11, 0.14)',
-                                  color: item.isAttended
-                                    ? '#34d399'
-                                    : item.isVerified
-                                      ? '#38bdf8'
-                                      : '#fbbf24',
-                                  border: `1px solid ${
-                                    item.isAttended
-                                      ? 'rgba(16, 185, 129, 0.35)'
-                                      : item.isVerified
-                                        ? 'rgba(56, 189, 248, 0.35)'
-                                        : 'rgba(245, 158, 11, 0.35)'
-                                  }`
+                                  background: isVerified ? 'rgba(6, 182, 212, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                                  border: isVerified ? '1px solid rgba(6, 182, 212, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
+                                  color: isVerified ? '#38bdf8' : '#f59e0b',
+                                  fontSize: '0.78rem',
+                                  fontWeight: '600'
                                 }}>
-                                  {item.isAttended ? 'Attended' : item.isVerified ? 'Verified' : 'Pending'}
-                                </span>
-                              </div>
-
-                              <h4 style={{
-                                color: '#ffffff',
-                                fontSize: '1.05rem',
-                                fontWeight: '700',
-                                margin: '0 0 0.35rem 0'
-                              }}>
-                                {item.eventName}
-                              </h4>
-
-                              <div style={{ color: '#94a3b8', fontSize: '0.8rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-                                <span>{item.eventDate}</span>
-                                <span>•</span>
-                                <span>{item.venue}</span>
-                              </div>
-                            </div>
-
-                            {item.unlocked ? (
-                              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleDownloadEventCertificate(item, { previewOnly: true })}
-                                  style={{
-                                    flex: '0 0 auto',
-                                    padding: '0.55rem 0.9rem',
-                                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                                    color: '#e4e4e7',
-                                    border: '1px solid rgba(255, 255, 255, 0.14)',
-                                    borderRadius: '8px',
-                                    fontSize: '0.8rem',
-                                    fontWeight: '600',
-                                    cursor: isBusy ? 'not-allowed' : 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.4rem'
-                                  }}
-                                >
-                                  <FiEye size={14} />
-                                  <span>Preview</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleDownloadEventCertificate(item, { previewOnly: false })}
-                                  style={{
-                                    flex: 1,
-                                    padding: '0.55rem 0.95rem',
-                                    backgroundColor: '#ffffff',
-                                    color: '#000000',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    fontSize: '0.82rem',
-                                    fontWeight: '700',
-                                    cursor: isBusy ? 'not-allowed' : 'pointer',
-                                    opacity: isBusy ? 0.65 : 1,
+                                  <span style={{
+                                    width: '16px',
+                                    height: '16px',
+                                    borderRadius: '50%',
+                                    background: isVerified ? '#06b6d4' : '#f59e0b',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    gap: '0.45rem'
+                                    color: '#000',
+                                    flexShrink: 0
+                                  }}>
+                                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                      <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                  </span>
+                                  <span>{isVerified ? 'Registered' : 'Pending'}</span>
+                                </div>
+
+                                <FiChevronRight size={16} color={isCertSelected ? '#38bdf8' : '#71717a'} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Column (Same Level as Registered Competitions & Aligned Under Digital Entry Pass): Live Event Certificates */}
+                  <div style={{ flex: '1.4 1 540px', minWidth: '320px', maxWidth: '100%' }}>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '1.25rem',
+                      flexWrap: 'wrap',
+                      gap: '1rem'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', color: '#ffffff', fontSize: '1.15rem', fontWeight: '600' }}>
+                        <FiAward size={18} color="#38bdf8" />
+                        <span>Event Certificates</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <span style={{
+                          fontFamily: 'var(--font-mono, monospace)',
+                          fontSize: '0.8rem',
+                          color: '#71717a',
+                          letterSpacing: '0.08em',
+                          textTransform: 'uppercase'
+                        }}>
+                          {certificateItems.filter((c) => c.unlocked).length} / {certificateItems.length} AVAILABLE
+                        </span>
+
+                        {certificateItems.filter((c) => c.unlocked).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={handleDownloadAllCertificatesZip}
+                            disabled={downloadingAllCerts}
+                            style={{
+                              padding: '0.45rem 0.9rem',
+                              backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                              color: '#38bdf8',
+                              border: '1px solid rgba(56, 189, 248, 0.35)',
+                              borderRadius: '8px',
+                              fontSize: '0.78rem',
+                              fontWeight: '600',
+                              cursor: downloadingAllCerts ? 'not-allowed' : 'pointer',
+                              opacity: downloadingAllCerts ? 0.6 : 1,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.4rem'
+                            }}
+                          >
+                            <FiDownload size={13} />
+                            <span>{downloadingAllCerts ? 'Packaging ZIP...' : 'Download All (ZIP)'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {certificateItems.length === 0 ? (
+                      <div style={{
+                        padding: '3.5rem 2rem',
+                        backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        textAlign: 'center',
+                        color: '#71717a',
+                        fontSize: '0.92rem'
+                      }}>
+                        Register for and participate in SRISHTI 2.7 events to unlock your live certificates here.
+                      </div>
+                    ) : (() => {
+                      const activeCert =
+                        certificateItems.find((c) => c.key === selectedCertKey) ||
+                        certificateItems.find((c) => c.unlocked) ||
+                        certificateItems[0];
+                      const activePreview = activeCert ? certPreviews[activeCert.key] : null;
+                      const isActiveBusy = activeCert ? busyCertKey === activeCert.key : false;
+
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+                          {/* Live Certificate Showcase (Visible Immediately Without Clicking Preview) */}
+                          <div style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                            border: '1px solid rgba(56, 189, 248, 0.25)',
+                            borderRadius: '16px',
+                            padding: '1rem',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.9rem'
+                          }}>
+                            {activeCert?.unlocked ? (
+                              <>
+                                <div
+                                  onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
+                                  title="Click to enlarge certificate"
+                                  style={{
+                                    position: 'relative',
+                                    width: '100%',
+                                    aspectRatio: '1600 / 1130',
+                                    borderRadius: '10px',
+                                    overflow: 'hidden',
+                                    background: '#05070d',
+                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
                                   }}
                                 >
-                                  <FiDownload size={14} />
-                                  <span>{isBusy ? 'Generating...' : 'Download PNG'}</span>
-                                </button>
-                              </div>
+                                  {activePreview?.dataUrl ? (
+                                    <img
+                                      src={activePreview.dataUrl}
+                                      alt={`${activeCert.eventName} Certificate`}
+                                      style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                                    />
+                                  ) : (
+                                    <span style={{ color: '#71717a', fontSize: '0.85rem', fontFamily: 'var(--font-mono)' }}>
+                                      Rendering certificate preview...
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                  <div>
+                                    <div style={{ fontSize: '0.95rem', fontWeight: '700', color: '#ffffff' }}>
+                                      {activeCert.eventName}
+                                    </div>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#38bdf8' }}>
+                                      {activeCert.certCode}
+                                    </div>
+                                  </div>
+
+                                  <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: true })}
+                                      style={{
+                                        padding: '0.55rem 0.9rem',
+                                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                                        color: '#e4e4e7',
+                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                        borderRadius: '8px',
+                                        fontSize: '0.8rem',
+                                        fontWeight: '600',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.4rem'
+                                      }}
+                                    >
+                                      <FiEye size={14} />
+                                      <span>Expand</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isActiveBusy}
+                                      onClick={() => handleDownloadEventCertificate(activeCert, { previewOnly: false })}
+                                      style={{
+                                        padding: '0.6rem 1.2rem',
+                                        backgroundColor: '#ffffff',
+                                        color: '#000000',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        fontSize: '0.84rem',
+                                        fontWeight: '700',
+                                        cursor: isActiveBusy ? 'not-allowed' : 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.45rem',
+                                        boxShadow: '0 2px 10px rgba(255, 255, 255, 0.15)'
+                                      }}
+                                    >
+                                      <FiDownload size={15} />
+                                      <span>{isActiveBusy ? 'Exporting...' : 'Download PNG'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </>
                             ) : (
                               <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                padding: '0.55rem 0.75rem',
-                                borderRadius: '8px',
-                                background: 'rgba(245, 158, 11, 0.08)',
-                                border: '1px dashed rgba(245, 158, 11, 0.3)',
+                                padding: '2.5rem 1.5rem',
+                                textAlign: 'center',
                                 color: '#fbbf24',
-                                fontSize: '0.78rem'
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '0.5rem'
                               }}>
-                                <FiLock size={14} />
-                                <span>Unlocks once payment/registration is verified</span>
+                                <FiLock size={24} />
+                                <div style={{ fontWeight: '700', color: '#ffffff' }}>{activeCert?.eventName}</div>
+                                <div style={{ fontSize: '0.82rem' }}>Unlocks once payment/registration is verified.</div>
                               </div>
                             )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+
+                          {/* Per-Event Thumbnail Cards (Live Previews + 1-Click Individual Download) */}
+                          <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
+                            gap: '0.75rem'
+                          }}>
+                            {certificateItems.map((item) => {
+                              const thumb = certPreviews[item.key];
+                              const isSelected = activeCert?.key === item.key;
+                              const isBusy = busyCertKey === item.key;
+
+                              return (
+                                <div
+                                  key={item.key}
+                                  onClick={() => setSelectedCertKey(item.key)}
+                                  style={{
+                                    padding: '0.65rem',
+                                    backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                                    border: isSelected
+                                      ? '1px solid rgba(56, 189, 248, 0.55)'
+                                      : '1px solid rgba(255, 255, 255, 0.08)',
+                                    borderRadius: '12px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '0.55rem',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease'
+                                  }}
+                                >
+                                  <div style={{
+                                    width: '100%',
+                                    aspectRatio: '1600 / 1130',
+                                    borderRadius: '7px',
+                                    overflow: 'hidden',
+                                    background: '#05070d',
+                                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}>
+                                    {item.unlocked ? (
+                                      thumb?.dataUrl ? (
+                                        <img
+                                          src={thumb.dataUrl}
+                                          alt={item.eventName}
+                                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                        />
+                                      ) : (
+                                        <span style={{ fontSize: '0.68rem', color: '#71717a' }}>Rendering...</span>
+                                      )
+                                    ) : (
+                                      <FiLock size={16} color="#fbbf24" />
+                                    )}
+                                  </div>
+
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+                                    <div style={{ minWidth: 0 }}>
+                                      <div style={{
+                                        color: '#ffffff',
+                                        fontSize: '0.78rem',
+                                        fontWeight: '700',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                      }}>
+                                        {item.eventName}
+                                      </div>
+                                      <div style={{
+                                        fontSize: '0.66rem',
+                                        color: item.isAttended ? '#34d399' : item.isVerified ? '#38bdf8' : '#fbbf24',
+                                        fontWeight: '600'
+                                      }}>
+                                        {item.isAttended ? 'Attended' : item.isVerified ? 'Verified' : 'Pending'}
+                                      </div>
+                                    </div>
+
+                                    {item.unlocked && (
+                                      <button
+                                        type="button"
+                                        title={`Download ${item.eventName} certificate`}
+                                        disabled={isBusy}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDownloadEventCertificate(item, { previewOnly: false });
+                                        }}
+                                        style={{
+                                          width: '28px',
+                                          height: '28px',
+                                          borderRadius: '7px',
+                                          border: 'none',
+                                          backgroundColor: '#ffffff',
+                                          color: '#000000',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          cursor: isBusy ? 'not-allowed' : 'pointer',
+                                          flexShrink: 0
+                                        }}
+                                      >
+                                        <FiDownload size={13} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
               </div>
             )}
