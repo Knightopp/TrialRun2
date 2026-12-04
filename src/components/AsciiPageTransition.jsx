@@ -5,8 +5,23 @@ import SafeVisual from './SafeVisual';
 
 const TransitionContext = createContext(null);
 
+const CURTAIN_THEMES = {
+  mono: {
+    bgColor: '#050507',
+    glowColor: 'rgba(255, 255, 255, 0.045)',
+    dotColor: 'rgba(255, 255, 255, 0.065)',
+    asciiColors: ['#18181b', '#71717a', '#d4d4d8', '#ffffff']
+  },
+  blue: {
+    bgColor: '#030712',
+    glowColor: 'rgba(56, 189, 248, 0.09)',
+    dotColor: 'rgba(165, 216, 255, 0.075)',
+    asciiColors: ['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8']
+  }
+};
+
 /**
- * Shared 140vh feathered-top monochrome ASCII curtain stage.
+ * Shared 140vh feathered-top ASCII curtain stage.
  * Glides smoothly from the bottom quarter (86vh) up to -40vh above underlying content
  * while GradientASCII decodes its glyphs progressively.
  */
@@ -17,9 +32,12 @@ export function AsciiCurtainStage({
   asciiOpacity = 0.94,
   durationSec = 1.35,
   zIndex = 99999999,
+  variant = 'mono',
   onRiseComplete,
   disableOpacityTransition = false
 }) {
+  const theme = CURTAIN_THEMES[variant] || CURTAIN_THEMES.mono;
+
   return (
     <div
       onTransitionEnd={(e) => {
@@ -36,10 +54,10 @@ export function AsciiCurtainStage({
         pointerEvents: 'none',
         zIndex,
         overflow: 'hidden',
-        backgroundColor: '#050507',
+        backgroundColor: theme.bgColor,
         backgroundImage: `
-          radial-gradient(circle at 12% 35%, rgba(255, 255, 255, 0.045), transparent 46%),
-          radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px)
+          radial-gradient(circle at 12% 35%, ${theme.glowColor}, transparent 46%),
+          radial-gradient(${theme.dotColor} 1px, transparent 1px)
         `,
         backgroundSize: '100% 100%, 24px 24px',
         WebkitMaskImage:
@@ -64,7 +82,7 @@ export function AsciiCurtainStage({
         {asciiMounted && (
           <SafeVisual>
             <GradientASCII
-              colors={['#18181b', '#71717a', '#d4d4d8', '#ffffff']}
+              colors={theme.asciiColors}
               shape="horizon"
               characters=" =+xX0S8#@"
               cellSize={18}
@@ -86,12 +104,14 @@ export function AsciiCurtainStage({
 }
 
 /**
- * Provides app-wide page transition navigation using the bottom-to-top ASCII curtain.
+ * Provides ASCII curtain transitions ONLY when navigating into Profile (/profile) or Events (/register).
+ * Other route switches (Main Page, Admin, event modals) navigate immediately without the curtain.
  */
 export function AsciiTransitionProvider({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [phase, setPhase] = useState('idle'); // 'idle' | 'prewarm' | 'rising' | 'revealing'
+  const [curtainVariant, setCurtainVariant] = useState('mono');
   const phaseRef = useRef('idle');
   const pendingRef = useRef(null);
   const timersRef = useRef([]);
@@ -138,12 +158,20 @@ export function AsciiTransitionProvider({ children }) {
   const transitionNavigate = useCallback(
     (to, options = {}) => {
       const targetStr = typeof to === 'string' ? to : to?.pathname || '/';
-      const targetPath = targetStr.split('?')[0].split('#')[0] || '/';
-      const currentPath = location.pathname || '/';
+      const targetPath = targetStr.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+      const currentPath = (location.pathname || '/').replace(/\/+$/, '') || '/';
+      const isProfileTarget = targetPath === '/profile';
+      const isEventsTarget = targetPath === '/register';
 
-      // Same-route scroll/query change does not need a full-page ASCII curtain wipe
-      if (targetPath === currentPath && !options.force) {
-        navigate(to, options);
+      // Only run the ASCII curtain transition when switching into Profile (/profile) or Events (/register)
+      if (targetPath === currentPath || (!isProfileTarget && !isEventsTarget)) {
+        const navOpts = { ...options };
+        delete navOpts.onSwitched;
+        delete navOpts.preserveScroll;
+        navigate(to, navOpts);
+        if (!options?.preserveScroll && targetPath !== currentPath) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
         options.onSwitched?.();
         return;
       }
@@ -168,6 +196,7 @@ export function AsciiTransitionProvider({ children }) {
       clearTimers();
       switchedRef.current = false;
       pendingRef.current = { to, options };
+      setCurtainVariant(isEventsTarget ? 'blue' : 'mono');
       phaseRef.current = 'prewarm';
       setPhase('prewarm');
 
@@ -195,6 +224,7 @@ export function AsciiTransitionProvider({ children }) {
           asciiOpacity={0.94}
           durationSec={1.35}
           zIndex={99999999}
+          variant={curtainVariant}
           onRiseComplete={completeCoverAndSwitch}
         />
       )}

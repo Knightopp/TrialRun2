@@ -26,7 +26,7 @@ import SafeVisual from './components/SafeVisual';
 import { FiHome, FiCalendar, FiActivity, FiUserPlus, FiBookmark, FiCheckCircle, FiAlertCircle, FiLock, FiImage } from 'react-icons/fi';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { useTransitionNavigate } from './components/AsciiPageTransition';
-import ColorBends from './components/ColorBends';
+import GradientASCII from './components/GradientASCII';
 import GlareHover from './components/GlareHover';
 import ProfilePage from './components/ProfilePage';
 import AdminDashboard from './components/AdminDashboard';
@@ -1964,27 +1964,43 @@ See you at *SRISHTI 2.7*! 🚀`;
           } />
           <Route path="/register" element={
             <>
-              {/* ColorBends Background for Registration Page (Disabled on mobile to prevent lag) */}
-              <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: -1, background: '#020617' }}>
-                {!isMobile && (
+              {/* Blue GradientASCII Background matching Profile architecture */}
+              <div style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: '140vh',
+                transform: 'translate3d(0, -40vh, 0)',
+                zIndex: -1,
+                pointerEvents: 'none',
+                overflow: 'hidden',
+                backgroundColor: '#030712',
+                backgroundImage: `
+                  radial-gradient(circle at 12% 35%, rgba(56, 189, 248, 0.09), transparent 46%),
+                  radial-gradient(rgba(165, 216, 255, 0.075) 1px, transparent 1px)
+                `,
+                backgroundSize: '100% 100%, 24px 24px'
+              }}>
+                <div style={{ width: '100%', height: '100%', opacity: 0.65 }}>
                   <SafeVisual>
-                    <ColorBends
-                      colors={["#0036ff", "#38bdf8", "#0ea5e9"]}
-                      rotation={90}
-                      speed={0.2}
-                      scale={1}
-                      frequency={1}
-                      warpStrength={1}
-                      mouseInfluence={1}
-                      noise={0.15}
-                      parallax={0.5}
-                      iterations={1}
-                      intensity={1.5}
-                      bandWidth={6}
-                      transparent={true}
+                    <GradientASCII
+                      colors={['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8']}
+                      shape="horizon"
+                      characters=" =+xX0S8#@"
+                      cellSize={18}
+                      density={0.8}
+                      glyphOpacity={0.88}
+                      gradientOpacity={0.78}
+                      glow={0.22}
+                      grain={0.07}
+                      intro={!location.state?.fromPageTransition}
+                      speed={0.8}
+                      mouseInteraction={true}
+                      clickEffect="wave"
                     />
                   </SafeVisual>
-                )}
+                </div>
               </div>
               {separateRegisterPageContent}
             </>
