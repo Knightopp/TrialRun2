@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, memo, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import GradientASCII from './GradientASCII';
 import SafeVisual from './SafeVisual';
@@ -25,7 +25,7 @@ const CURTAIN_THEMES = {
  * Glides smoothly from the bottom quarter (86vh) up to -40vh above underlying content
  * while GradientASCII decodes its glyphs progressively.
  */
-export function AsciiCurtainStage({
+export const AsciiCurtainStage = memo(function AsciiCurtainStage({
   asciiMounted = true,
   curtainRising = false,
   opacity = 1,
@@ -33,6 +33,7 @@ export function AsciiCurtainStage({
   durationSec = 1.35,
   zIndex = 99999999,
   variant = 'mono',
+  paused = false,
   onRiseComplete,
   disableOpacityTransition = false
 }) {
@@ -93,6 +94,7 @@ export function AsciiCurtainStage({
               grain={0.07}
               intro={true}
               speed={0.8}
+              paused={paused}
               mouseInteraction={true}
               clickEffect="wave"
             />
@@ -101,7 +103,7 @@ export function AsciiCurtainStage({
       </div>
     </div>
   );
-}
+});
 
 /**
  * Provides ASCII curtain transitions ONLY when navigating into Profile (/profile) or Events (/register).

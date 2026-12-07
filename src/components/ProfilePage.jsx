@@ -27,8 +27,32 @@ import {
 import { supabase } from '../supabaseClient';
 import { AsciiCurtainStage, useTransitionNavigate } from './AsciiPageTransition';
 
+const formatUnlockCountdown = (targetDate, nowMs) => {
+  const diff = Math.max(0, targetDate.getTime() - nowMs);
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hrs = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${days}d : ${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
+};
+
+const VaultUnlockCountdown = React.memo(function VaultUnlockCountdown({ targetDate }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return <>{formatUnlockCountdown(targetDate, nowMs)}</>;
+});
+
 export default function ProfilePage() {
-  const { transitionNavigate } = useTransitionNavigate();
+  const { transitionNavigate, isPageTransitioning } = useTransitionNavigate();
   const location = useLocation();
   const [session, setSession] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -149,22 +173,17 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!isCertPortalLocked) return undefined;
-    const timer = setInterval(() => {
+    const msLeft = certUnlockDate.getTime() - Date.now();
+    if (msLeft <= 0) {
       setLockNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isCertPortalLocked]);
-
-  const formatUnlockCountdown = (targetDate, nowMs) => {
-    const diff = Math.max(0, targetDate.getTime() - nowMs);
-    const totalSec = Math.floor(diff / 1000);
-    const days = Math.floor(totalSec / 86400);
-    const hrs = Math.floor((totalSec % 86400) / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${days}d : ${pad(hrs)}h : ${pad(mins)}m : ${pad(secs)}s`;
-  };
+      return undefined;
+    }
+    // Single scheduled wakeup at unlock boundary instead of re-rendering the full page every second
+    const timer = setTimeout(() => {
+      setLockNowMs(Date.now());
+    }, Math.min(msLeft + 50, 2147483647));
+    return () => clearTimeout(timer);
+  }, [isCertPortalLocked, certUnlockDate]);
 
   useEffect(() => {
     let alive = true;
@@ -1368,6 +1387,7 @@ See you at *SRISHTI 2.7*! 🚀`;
         asciiOpacity={revealContent ? 0.56 : 0.94}
         durationSec={1.9}
         zIndex={20}
+        paused={isPageTransitioning}
         disableOpacityTransition={true}
         onRiseComplete={() => setShowSplashOverlay(false)}
       />
@@ -2715,7 +2735,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   fontSize: '0.92rem',
                                   fontWeight: '700'
                                 }}>
-                                  {formatUnlockCountdown(certUnlockDate, lockNowMs)}
+                                  <VaultUnlockCountdown targetDate={certUnlockDate} />
                                 </div>
 
                                 <p style={{ margin: 0, maxWidth: '410px', fontSize: '0.84rem', color: '#a1a1aa', lineHeight: 1.55 }}>
@@ -2911,9 +2931,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   onClick={() => setSelectedCertKey(item.key)}
                                   style={{
                                     padding: '0.65rem',
-                                    backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.02)',
-                                    backdropFilter: 'blur(10px)',
-                                    WebkitBackdropFilter: 'blur(10px)',
+                                    backgroundColor: isSelected ? 'rgba(24, 24, 30, 0.92)' : 'rgba(12, 13, 18, 0.86)',
                                     border: isSelected
                                       ? '1px solid rgba(255, 255, 255, 0.5)'
                                       : '1px solid rgba(255, 255, 255, 0.09)',
@@ -3029,8 +3047,8 @@ See you at *SRISHTI 2.7*! 🚀`;
             margin: '2rem auto 0',
             padding: '2.5rem',
             backgroundColor: 'rgba(12, 14, 20, 0.94)',
-            backdropFilter: 'blur(28px)',
-            WebkitBackdropFilter: 'blur(28px)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             borderRadius: '28px',
             border: '1px solid rgba(255, 255, 255, 0.1)',
             boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 255, 255, 0.05)',
@@ -3380,8 +3398,8 @@ See you at *SRISHTI 2.7*! 🚀`;
             margin: '3rem auto 0',
             padding: '2.5rem',
             backgroundColor: 'rgba(12, 14, 20, 0.9)',
-            backdropFilter: 'blur(28px)',
-            WebkitBackdropFilter: 'blur(28px)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             borderRadius: '28px',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             boxShadow: '0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 35px rgba(255, 255, 255, 0.05)',

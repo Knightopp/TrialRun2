@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import './GradientASCII.css';
 
 const MAX_COLORS = 8;
@@ -49,8 +49,10 @@ uniform float uSoftness;
 uniform float uFlow;
 uniform vec2 uSeed;
 uniform vec4 uTrail[24];
+uniform int uTrailCount;
 uniform float uRadius;
 uniform vec4 uClicks[4];
+uniform int uClickCount;
 uniform int uClickEffect;
 uniform float uIntro;
 uniform float uFrame;
@@ -170,12 +172,14 @@ void main() {
 
   float scramble = 0.0;
   for (int i = 0; i < 24; i++) {
+    if (i >= uTrailCount) break;
     vec4 point = uTrail[i];
     if (point.z <= 0.0) continue;
     vec2 d = p - point.xy;
     scramble = max(scramble, point.z * exp(-dot(d, d) / (uRadius * uRadius)));
   }
   for (int i = 0; i < 4; i++) {
+    if (i >= uClickCount) break;
     vec4 c = uClicks[i];
     if (c.w <= 0.0) continue;
     float d = length(p - c.xy);
@@ -444,6 +448,7 @@ const GradientASCII = ({
   lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
+  paused = false,
   className = '',
   style,
   ...rest
@@ -475,7 +480,8 @@ const GradientASCII = ({
     intro,
     lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
-    dpr
+    dpr,
+    paused
   };
   const settingsRef = useRef(settings);
 
@@ -643,8 +649,10 @@ const GradientASCII = ({
       gl.uniform1f(fu.uFlow, s.flow);
       gl.uniform2f(fu.uSeed, s.variation * 3.17, s.variation * 1.91);
       gl.uniform4fv(fu.uTrail, trailData);
+      gl.uniform1i(fu.uTrailCount, trail.length);
       gl.uniform1f(fu.uRadius, s.scrambleRadius);
       gl.uniform4fv(fu.uClicks, clickData);
+      gl.uniform1i(fu.uClickCount, clicks.length);
       gl.uniform1i(fu.uClickEffect, s.clickEffect);
       gl.uniform1f(fu.uIntro, introClock);
       gl.uniform1f(fu.uFrame, frameSeed);
@@ -688,11 +696,15 @@ const GradientASCII = ({
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    const isCoarseMobile =
+      (window.matchMedia?.('(pointer: coarse)')?.matches ?? false) ||
+      ((navigator.maxTouchPoints || 0) > 0 && window.innerWidth <= 860);
+
     const resize = () => {
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      view.ratio = s.dpr ? clamp(s.dpr, 0.5, 2) : isCoarseMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(
@@ -741,7 +753,11 @@ const GradientASCII = ({
 
     const frame = now => {
       raf = 0;
-      if (disposed || !visible || document.hidden) return;
+      const s = settingsRef.current;
+      if (disposed || !visible || document.hidden || s.paused) {
+        last = 0;
+        return;
+      }
       if (!ready) {
         if (!gl.isContextLost() && !linked()) {
           raf = requestAnimationFrame(frame);
@@ -753,7 +769,11 @@ const GradientASCII = ({
         }
         ready = true;
       }
-      const s = settingsRef.current;
+      const isBurstActive = introClock < 1 || clicks.length > 0 || trail.length > 0;
+      if (isCoarseMobile && !isBurstActive && last && now - last < 33) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? clamp((now - last) / 1000, 0.001, 0.05) : 1 / 60;
       last = now;
       if (!reduce) {
@@ -774,7 +794,9 @@ const GradientASCII = ({
     };
 
     function wake() {
-      if (!raf && !disposed && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && !disposed && visible && !document.hidden && !settingsRef.current.paused) {
+        raf = requestAnimationFrame(frame);
+      }
     }
 
     const locate = event => {
@@ -788,9 +810,10 @@ const GradientASCII = ({
     };
 
     const onPointerMove = event => {
-      locate(event);
       const s = settingsRef.current;
-      if (!pointer.inside || !s.mouseInteraction || reduce) return;
+      if (event.pointerType === 'touch' || !s.mouseInteraction || reduce || s.paused) return;
+      locate(event);
+      if (!pointer.inside) return;
       const head = trail[0];
       const gap = head ? Math.hypot(pointer.x - head.x, pointer.y - head.y) : Infinity;
       if (gap < TRAIL_STEP) return;
@@ -880,4 +903,4 @@ const GradientASCII = ({
   );
 };
 
-export default GradientASCII;
+export default memo(GradientASCII);

@@ -205,8 +205,10 @@ const GALLERY_ITEMS = [
 ];
 
 
+const EVENTS_ASCII_COLORS = ['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8'];
+
 export default function App() {
-  const { transitionNavigate: navigate } = useTransitionNavigate();
+  const { transitionNavigate: navigate, isPageTransitioning } = useTransitionNavigate();
   const location = useLocation();
 
   const isRegisterPage = location.pathname.startsWith('/register');
@@ -1576,7 +1578,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           borderRadius: '16px',
           padding: '1.75rem 1.6rem',
           marginBottom: '2rem',
-          backdropFilter: 'blur(20px)',
+          backdropFilter: 'blur(12px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -1776,7 +1778,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     borderColor={isAlreadyEnrolled ? '#10b981' : (selectedEventTrack === ev.label ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)')}
                   >
                     <div className="reg-event-card-inner">
-                      <img src={ev.image} alt={ev.label} className="reg-event-card-bg" />
+                      <img src={ev.image} alt={ev.label} className="reg-event-card-bg" loading="lazy" decoding="async" />
                       <div className="reg-event-card-overlay"></div>
                       {isAlreadyEnrolled ? (
                         <div style={{
@@ -1974,7 +1976,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <div style={{ width: '100%', height: '100%', opacity: 0.65 }}>
                   <SafeVisual>
                     <GradientASCII
-                      colors={['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8']}
+                      colors={EVENTS_ASCII_COLORS}
                       shape="horizon"
                       characters=" =+xX0S8#@"
                       cellSize={18}
@@ -1985,6 +1987,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       grain={0.07}
                       intro={!location.state?.fromPageTransition}
                       speed={0.8}
+                      paused={isPageTransitioning}
                       mouseInteraction={true}
                       clickEffect="wave"
                     />
@@ -2001,7 +2004,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               const eventContent = (
                 <div style={{ display: 'flex', flexDirection: isMobile ? 'column-reverse' : 'row', width: '100%', height: isMobile ? 'auto' : '100%', minHeight: '100%', padding: isMobile ? '4.5rem 1.25rem 2rem' : '4rem 6rem', gap: isMobile ? '2.5rem' : '4rem', boxSizing: 'border-box', overflowY: isMobile ? 'visible' : 'hidden', overflowX: 'hidden' }}>
                   <div style={{ flex: 1, display: 'flex', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'center' }}>
-                    <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.65)', backdropFilter: 'blur(24px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
+                    <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(12px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem', padding: '0 1rem' }}>
                           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#38bdf8' }}>REGISTRATION</div>
                           <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
