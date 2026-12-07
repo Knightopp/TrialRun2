@@ -209,7 +209,7 @@ serve(async (req: Request) => {
         console.warn("Audit log insert notice:", auditErr);
       }
 
-      // 8. Send Branded Email with Numeric OTP prominently displayed
+      // 8. Send Minimal Monochrome Email with Numeric OTP prominently displayed
       const emailHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -217,43 +217,43 @@ serve(async (req: Request) => {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SRISHTI 2.7 Verification Code</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #050508; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #ffffff;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #050508; padding: 40px 16px;">
+<body style="margin: 0; padding: 0; background-color: #030406; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #ffffff;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #030406; padding: 40px 16px;">
     <tr>
       <td align="center">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 520px; background-color: #0c0d14; border: 1px solid #1e2238; border-radius: 20px; padding: 36px 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.6);">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 500px; background-color: #080a0f; border: 1px solid #1e222d; border-radius: 18px; padding: 36px 28px; box-shadow: 0 24px 48px rgba(0,0,0,0.75);">
           <tr>
-            <td align="center" style="padding-bottom: 24px;">
-              <div style="font-size: 28px; font-weight: 900; letter-spacing: 4px; color: #ffffff; text-transform: uppercase;">
-                SRISHTI <span style="color: #00f2fe;">2.7</span>
+            <td align="center" style="padding-bottom: 22px;">
+              <div style="font-size: 24px; font-weight: 800; letter-spacing: 5px; padding-left: 5px; color: #ffffff; text-transform: uppercase;">
+                SRISHTI <span style="color: #a1a1aa; font-weight: 600;">2.7</span>
               </div>
-              <div style="font-size: 11px; letter-spacing: 2.5px; color: #64748b; text-transform: uppercase; margin-top: 6px;">
-                National Level Tech Fest • Participant Verification
+              <div style="font-size: 10px; letter-spacing: 3px; padding-left: 3px; color: #71717a; text-transform: uppercase; margin-top: 8px;">
+                Participant Verification
               </div>
             </td>
           </tr>
           <tr>
-            <td style="padding: 24px 0; border-top: 1px solid #1a1e30; border-bottom: 1px solid #1a1e30; text-align: center;">
-              <p style="margin: 0 0 12px 0; font-size: 15px; color: #94a3b8;">
+            <td style="padding: 26px 0; border-top: 1px solid #181b24; border-bottom: 1px solid #181b24; text-align: center;">
+              <p style="margin: 0 0 16px 0; font-size: 14px; color: #a1a1aa;">
                 Your one-time verification code is:
               </p>
-              <div style="background-color: #050508; border: 2px solid #00f2fe; border-radius: 14px; padding: 18px 24px; margin: 16px auto; display: inline-block;">
-                <span style="font-size: 38px; font-weight: 900; letter-spacing: 10px; color: #00f2fe; font-family: 'Courier New', Courier, monospace; display: inline-block;">
+              <div style="background-color: #0e1118; border: 1px solid #2e3444; border-radius: 12px; padding: 18px 28px; margin: 12px auto; display: inline-block;">
+                <span style="font-size: 36px; font-weight: 800; letter-spacing: 12px; padding-left: 12px; color: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace; display: inline-block;">
                   ${otpCode}
                 </span>
               </div>
-              <p style="margin: 14px 0 0 0; font-size: 13px; color: #64748b; line-height: 1.5;">
-                This code is valid for 10 minutes. Enter this numeric code on the website to access your FEST profile and digital entry pass.
+              <p style="margin: 16px 0 0 0; font-size: 13px; color: #71717a; line-height: 1.55;">
+                Valid for 10 minutes. Enter this code on the portal to access your profile and digital entry pass.
               </p>
             </td>
           </tr>
           <tr>
-            <td style="padding-top: 24px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #475569;">
-                Do not share this code with anyone. If you did not request this verification code, please ignore this email.
+            <td style="padding-top: 22px; text-align: center;">
+              <p style="margin: 0; font-size: 12px; color: #52525b; line-height: 1.5;">
+                Do not share this code with anyone. If you did not request it, please ignore this email.
               </p>
-              <p style="margin: 8px 0 0 0; font-size: 11px; color: #334155;">
-                &copy; 2026 SRISHTI 2.7 • St. Thomas College (Autonomous), Thrissur
+              <p style="margin: 10px 0 0 0; font-size: 11px; color: #3f3f46; letter-spacing: 0.4px;">
+                &copy; 2026 SRISHTI 2.7 &bull; St. Thomas College (Autonomous), Thrissur
               </p>
             </td>
           </tr>
