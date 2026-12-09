@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { supabase } from '../supabaseClient';
 import QRCode from 'qrcode';
 import { 
@@ -13,25 +13,14 @@ import { useTransitionNavigate } from './AsciiPageTransition';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
-import AdminAnalytics from './AdminAnalytics';
-import CertificateGenerator from './CertificateGenerator';
+const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
+const CertificateGenerator = lazy(() => import('./CertificateGenerator'));
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
 import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
 import './AdminDashboard.css';
 
-// Official SRISHTI 2.7 Database Events Catalog
-const DEFAULT_FEST_EVENTS = [
-  { id: 'SRI27-TREASURE', event_code: 'SRI27-TREASURE', label: 'TREASURE HUNT', name: 'Treasure Hunt', category: 'FUN', date: '2026-12-10', start_time: '10:00', end_time: '12:00', venue: 'College Campus', status: 'upcoming', capacity: 100, registration_type: 'team', max_team_size: 4 },
-  { id: 'SRI27-WALTZ', event_code: 'SRI27-WALTZ', label: 'WALTZ (DANCE)', name: 'Waltz', category: 'CULTURAL', date: '2026-12-10', start_time: '14:00', end_time: '16:00', venue: 'Main Auditorium', status: 'upcoming', capacity: 80, registration_type: 'team', max_team_size: 8 },
-  { id: 'SRI27-QUIZ', event_code: 'SRI27-QUIZ', label: 'IT QUIZ', name: 'Quiz', category: 'TECHNICAL', date: '2026-12-10', start_time: '10:00', end_time: '12:00', venue: 'Seminar Hall', status: 'upcoming', capacity: 60, registration_type: 'team', max_team_size: 2 },
-  { id: 'SRI27-CODE', event_code: 'SRI27-CODE', label: 'CODING & DEBUGGING', name: 'Coding and Debugging', category: 'TECHNICAL', date: '2026-12-11', start_time: '10:00', end_time: '12:00', venue: 'Computer Lab', status: 'upcoming', capacity: 50, registration_type: 'individual', max_team_size: 1 },
-  { id: 'SRI27-TRACEBOT', event_code: 'SRI27-TRACEBOT', label: 'TRACE BOT', name: 'Tracebot', category: 'TECHNICAL', date: '2026-12-11', start_time: '13:00', end_time: '15:00', venue: 'CS Lab', status: 'upcoming', capacity: 40, registration_type: 'team', max_team_size: 4 },
-  { id: 'SRI27-RELAY', event_code: 'SRI27-RELAY', label: 'RELAY CODING', name: 'Relay Coding', category: 'TECHNICAL', date: '2026-12-11', start_time: '10:00', end_time: '12:00', venue: 'Computer Lab', status: 'upcoming', capacity: 50, registration_type: 'team', max_team_size: 4 },
-  { id: 'TEST-EV-02', event_code: 'TEST-EV-02', label: 'HACKAI 24H HACKATHON', name: 'HackAI 24h Hackathon', category: 'TECHNICAL', date: '2026-12-10', start_time: '10:00', end_time: '10:00', venue: 'Main Auditorium', status: 'upcoming', capacity: 80, registration_type: 'team', max_team_size: 4 },
-  { id: 'TEST-EV-01', event_code: 'TEST-EV-01', label: 'CODE SPRINT (SPEED CODING)', name: 'Code Sprint (Speed Coding)', category: 'TECHNICAL', date: '2026-12-11', start_time: '10:00', end_time: '12:00', venue: 'CS Lab 3', status: 'upcoming', capacity: 60, registration_type: 'individual', max_team_size: 1 },
-  { id: 'SRI27-BOMB', event_code: 'SRI27-BOMB', label: 'BOMB SQUAD', name: 'bomb squad', category: 'TECHNICAL', date: '2026-12-10', start_time: '10:00', end_time: '12:00', venue: 'Campus Venue', status: 'upcoming', capacity: 60, registration_type: 'team', max_team_size: 4 }
-];
+// Live fest events are fetched directly from Supabase events table
 
 export default function AdminDashboard() {
   const { transitionNavigate: navigate } = useTransitionNavigate();
@@ -60,7 +49,7 @@ export default function AdminDashboard() {
   const [isTestingLocation, setIsTestingLocation] = useState(false);
 
   // Primary database tables
-  const [events, setEvents] = useState(DEFAULT_FEST_EVENTS);
+  const [events, setEvents] = useState([]);
   const [participants, setParticipants] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [volunteers, setVolunteers] = useState([]);
@@ -319,9 +308,14 @@ See you at *SRISHTI 2.7*! 🚀`;
         .select('*')
         .order('date', { ascending: true });
 
-      let loadedEvents = DEFAULT_FEST_EVENTS;
-      if (!evErr && dbEvents && dbEvents.length > 0) {
-        const visibleEvents = dbEvents.filter(ev => ev.event_code !== 'COPPER_SYS_CONFIG' && ev.category !== 'SYSTEM');
+      let loadedEvents = [];
+      if (!evErr && Array.isArray(dbEvents)) {
+        const visibleEvents = dbEvents.filter(
+          (ev) =>
+            ev.event_code !== 'COPPER_SYS_CONFIG' &&
+            ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+            ev.category !== 'SYSTEM'
+        );
         loadedEvents = visibleEvents.map(ev => ({
           ...ev,
           label: ev.name || ev.event_code,
@@ -330,8 +324,10 @@ See you at *SRISHTI 2.7*! 🚀`;
           date: ev.date || '2026-12-10',
           time: ev.start_time ? `${ev.start_time} - ${ev.end_time || ''}` : '10:00 AM'
         }));
+        setEvents(loadedEvents);
+      } else if (evErr) {
+        console.warn('Could not load events from Supabase:', evErr);
       }
-      setEvents(loadedEvents);
 
       // 2. Fetch Participants
       const { data: pData, error: pErr } = await supabase
@@ -1321,6 +1317,7 @@ See you at *SRISHTI 2.7*! 🚀`;
     try {
       const { error } = await supabase.from('events').delete().eq('id', eventId);
       if (error) throw error;
+      setEvents(prev => prev.filter(ev => ev.id !== eventId));
       showToast(`Event "${eventName}" deleted successfully!`, 'success');
       fetchAllData(adminRole, currentStaff?.id);
     } catch (err) {
@@ -2437,13 +2434,15 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
 
               {/* INTEGRATED INTERACTIVE RECHARTS ANALYTICS WITH DOWNLOADABLE DETAILS */}
-              <AdminAnalytics
-                events={events}
-                participants={participants}
-                registrations={registrations}
-                arrivalCheckins={arrivalCheckins}
-                eventAttendance={eventAttendance}
-              />
+              <Suspense fallback={<div style={{ padding: '2rem', color: '#71717a', textAlign: 'center' }}>Loading analytics...</div>}>
+                <AdminAnalytics
+                  events={events}
+                  participants={participants}
+                  registrations={registrations}
+                  arrivalCheckins={arrivalCheckins}
+                  eventAttendance={eventAttendance}
+                />
+              </Suspense>
 
               {/* Fast Action Operational Launch Banner */}
               <div style={{
@@ -3318,6 +3317,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                   </div>
                 );
               })}
+              {events.filter(ev => eventTrackFilter === 'all' || (ev.registration_type || 'individual') === eventTrackFilter).length === 0 && (
+                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '3rem 1.5rem', color: '#71717a', border: '1px dashed rgba(255,255,255,0.12)', borderRadius: '14px' }}>
+                  No events found in the database for this filter.
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -4542,17 +4546,19 @@ See you at *SRISHTI 2.7*! 🚀`;
         {/* ========================================================================= */}
         {activeTab === 'certificates' && adminRole === 'admin' && (
           <div className="admin-tab-pane">
-            <CertificateGenerator
-              events={events}
-              participants={participants}
-              registrations={registrations}
-              arrivalCheckins={arrivalCheckins}
-              eventAttendance={eventAttendance}
-              currentStaff={currentStaff}
-              isDataLoading={isDataLoading}
-              onRefreshDb={() => fetchAllData(adminRole, currentStaff?.id)}
-              showToast={showToast}
-            />
+            <Suspense fallback={<div style={{ padding: '3rem', color: '#71717a', textAlign: 'center' }}>Loading certificate studio...</div>}>
+              <CertificateGenerator
+                events={events}
+                participants={participants}
+                registrations={registrations}
+                arrivalCheckins={arrivalCheckins}
+                eventAttendance={eventAttendance}
+                currentStaff={currentStaff}
+                isDataLoading={isDataLoading}
+                onRefreshDb={() => fetchAllData(adminRole, currentStaff?.id)}
+                showToast={showToast}
+              />
+            </Suspense>
           </div>
         )}
       </main>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { supabase } from './supabaseClient';
 import QRCode from 'qrcode';
 import { QRCodeSVG } from 'qrcode.react';
@@ -28,10 +28,10 @@ import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { useTransitionNavigate } from './components/AsciiPageTransition';
 import GradientASCII from './components/GradientASCII';
 import GlareHover from './components/GlareHover';
-import ProfilePage from './components/ProfilePage';
-import AdminDashboard from './components/AdminDashboard';
-import CopperDashboard from './components/CopperDashboard';
-import CopperPrankEngine from './components/CopperPrankEngine';
+const ProfilePage = lazy(() => import('./components/ProfilePage'));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const CopperDashboard = lazy(() => import('./components/CopperDashboard'));
+const CopperPrankEngine = lazy(() => import('./components/CopperPrankEngine'));
 import { generateEntryPassEmailHtml } from './utils/entryPassEmail';
 import { generateCardImagePng } from './utils/cardImageGenerator';
 import SpotlightTour from './components/SpotlightTour';
@@ -290,7 +290,8 @@ export default function App() {
   }, [navigate, showNotice]);
 
   // Dynamic event loading directly from Supabase events table
-  const [liveEvents, setLiveEvents] = useState(FEST_EVENTS);
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [liveEventsSynced, setLiveEventsSynced] = useState(false);
 
   useEffect(() => {
     const fetchLiveEvents = async () => {
@@ -300,7 +301,9 @@ export default function App() {
           .select('*')
           .in('status', ['upcoming', 'ongoing']);
 
-        if (!error && dbEvents && dbEvents.length > 0) {
+        if (error) throw error;
+
+        if (Array.isArray(dbEvents)) {
           const visibleDbEvents = dbEvents.filter(
             (ev) =>
               ev.category !== 'SYSTEM' &&
@@ -336,6 +339,9 @@ export default function App() {
         }
       } catch (err) {
         console.warn('Could not sync dynamic events from Supabase:', err);
+        setLiveEvents(FEST_EVENTS);
+      } finally {
+        setLiveEventsSynced(true);
       }
     };
     fetchLiveEvents();
@@ -1841,34 +1847,47 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         );
       })}
+      {liveEventsSynced && liveEvents.length === 0 && (
+        <div style={{ textAlign: 'center', padding: '3rem 1.5rem', color: '#71717a', border: '1px dashed rgba(255,255,255,0.12)', borderRadius: '14px', marginBottom: '2rem' }}>
+          No active events are published at the moment.
+        </div>
+      )}
     </div>
   );
 
+  const routeFallback = <div style={{ minHeight: '100vh', background: '#0a0a0a' }} />;
+
   if (isCopperPage) {
-    return <CopperDashboard />;
+    return (
+      <Suspense fallback={routeFallback}>
+        <CopperDashboard />
+      </Suspense>
+    );
   }
 
   if (isProfilePage) {
     return (
-      <>
+      <Suspense fallback={routeFallback}>
         <CopperPrankEngine />
         <ProfilePage />
-      </>
+      </Suspense>
     );
   }
 
   if (isAdminPage) {
     return (
-      <>
+      <Suspense fallback={routeFallback}>
         <CopperPrankEngine />
         <AdminDashboard />
-      </>
+      </Suspense>
     );
   }
 
   return (
     <>
-      <CopperPrankEngine />
+      <Suspense fallback={null}>
+        <CopperPrankEngine />
+      </Suspense>
       {/* INITIAL LOAD OVERLAY */}
       <div 
         className="initial-loader" 
