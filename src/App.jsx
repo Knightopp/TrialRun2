@@ -48,6 +48,47 @@ import {
 } from './utils/appHosts';
 import './App.css';
 
+let razorpayCheckoutLoaderPromise = null;
+
+function loadRazorpayCheckout() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.Razorpay) return Promise.resolve(true);
+  if (!razorpayCheckoutLoaderPromise) {
+    razorpayCheckoutLoaderPromise = new Promise((resolve) => {
+      const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
+        existing.addEventListener('error', () => {
+          razorpayCheckoutLoaderPromise = null;
+          resolve(false);
+        }, { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve(Boolean(window.Razorpay));
+      script.onerror = () => {
+        razorpayCheckoutLoaderPromise = null;
+        resolve(false);
+      };
+      document.body.appendChild(script);
+    });
+  }
+  return razorpayCheckoutLoaderPromise;
+}
+
+async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
+  if (edgeData?.error) return edgeData.error;
+  try {
+    if (edgeError?.context && typeof edgeError.context.json === 'function') {
+      const parsed = await edgeError.context.json();
+      if (parsed?.error) return parsed.error;
+    }
+  } catch (_) {}
+  return edgeError?.message || fallbackMsg;
+}
+
 // Official SRISHTI 2.7 Database Events Catalog
 let FEST_EVENTS = [
   { 
@@ -705,11 +746,10 @@ export default function App() {
     }));
   };
 
-  const [paymentFraction, setPaymentFraction] = useState(0);
-  const expectedPaymentAmount = Number((eventRegistrationFee + paymentFraction).toFixed(2));
-
-  // Manual payment reference / UTR state
-  const [utrNumber, setUtrNumber] = useState('');
+  // Razorpay payment proof & status state
+  const [razorpayProof, setRazorpayProof] = useState(null);
+  const [isLaunchingRazorpay, setIsLaunchingRazorpay] = useState(false);
+  const [razorpayError, setRazorpayError] = useState(null);
   const [isPaymentPending, setIsPaymentPending] = useState(false);
 
   // Participant OTP verification state
@@ -739,6 +779,10 @@ export default function App() {
         const currentEmail = formEmail.trim().toLowerCase();
         if (sessionEmail && currentEmail && sessionEmail === currentEmail) {
           setOtpVerified(true);
+        } else {
+          setOtpVerified(false);
+          setOtpSent(false);
+          setOtpCode('');
         }
       } catch (_) {}
     };
@@ -746,8 +790,9 @@ export default function App() {
   }, [formEmail]);
 
   useEffect(() => {
-    setPaymentFraction(0);
-    setUtrNumber('');
+    setRazorpayProof(null);
+    setRazorpayError(null);
+    setIsLaunchingRazorpay(false);
     setIsPaymentPending(false);
     setTeamMembers({
       2: { name: '', email: '', phone: '', roll: '' },
@@ -756,6 +801,11 @@ export default function App() {
       5: { name: '', email: '', phone: '', roll: '' },
     });
   }, [activeEventData?.dbId]);
+
+  useEffect(() => {
+    setRazorpayProof(null);
+    setRazorpayError(null);
+  }, [formEmail]);
 
   useEffect(() => {
     if (activeEventData) {
@@ -774,14 +824,13 @@ export default function App() {
     }
   }, [activeEventData]);
 
-  // Generate a stable random fraction between 0.01 and 0.49 for manual payment reconciliation when arriving at payment step
+  // Clear transient payment errors when entering payment step
   useEffect(() => {
     const paymentStepIndex = formTeamSize + 3;
-    if (requiresPayment && activeStep === paymentStepIndex && paymentFraction === 0) {
-       const randomCents = Math.floor(Math.random() * 49) + 1;
-       setPaymentFraction(randomCents / 100);
+    if (requiresPayment && activeStep === paymentStepIndex) {
+      setRazorpayError(null);
     }
-  }, [activeStep, formTeamSize, paymentFraction, requiresPayment]);
+  }, [activeStep, formTeamSize, requiresPayment]);
 
   const handleSendOtp = useCallback(async () => {
     const cleanEmail = formEmail.trim().toLowerCase();
@@ -897,9 +946,13 @@ export default function App() {
       return otpVerified;
     }
 
-    // Payment step (for paid events only)
+    // Payment step (paid events require verified Razorpay order + payment + signature)
     if (requiresPayment && step === formTeamSize + 3) {
-      return utrNumber.trim().length >= 6;
+      return Boolean(
+        razorpayProof?.razorpay_payment_id &&
+        razorpayProof?.razorpay_order_id &&
+        razorpayProof?.razorpay_signature
+      );
     }
     
     return true;
@@ -968,7 +1021,7 @@ export default function App() {
     }
   };
 
-  const handleRegisterSubmit = async (e) => {
+  const handleRegisterSubmit = async (e, overridePaymentProof = null) => {
     if (e) e.preventDefault();
     if (!formName.trim() || !formEmail.trim()) return;
     setFormStatus('working');
@@ -1001,10 +1054,16 @@ export default function App() {
       return;
     }
 
-    if (requiresPayment && (!utrNumber.trim() || utrNumber.trim().length < 6)) {
+    const activeProof = overridePaymentProof || razorpayProof;
+    if (
+      requiresPayment &&
+      (!activeProof?.razorpay_order_id ||
+        !activeProof?.razorpay_payment_id ||
+        !activeProof?.razorpay_signature)
+    ) {
       showNotice({
-        title: 'Payment Verification Required',
-        message: 'Please enter a valid UTR / Transaction Reference ID before submitting.',
+        title: 'Razorpay Payment Required',
+        message: 'Please complete the Razorpay checkout payment before submitting registration.',
         type: 'warning'
       });
       setFormStatus('idle');
@@ -1040,8 +1099,10 @@ export default function App() {
           ? activeEventData.id
           : `SRI27-${activeEventData.id.toUpperCase()}`,
         team_members: members,
-        payment_method: requiresPayment ? 'upi' : 'waived',
-        payment_reference: requiresPayment ? utrNumber.trim() : null,
+        payment_method: requiresPayment ? 'razorpay' : 'waived',
+        razorpay_order_id: requiresPayment ? activeProof.razorpay_order_id : undefined,
+        razorpay_payment_id: requiresPayment ? activeProof.razorpay_payment_id : undefined,
+        razorpay_signature: requiresPayment ? activeProof.razorpay_signature : undefined,
         otp: otpCode.trim() || undefined
       };
 
@@ -1050,8 +1111,12 @@ export default function App() {
       });
 
       if (edgeError || !edgeData?.success || !edgeData?.data?.participant) {
-        const message = edgeData?.error || edgeError?.message || 'Registration could not be completed.';
-        if (edgeData?.code === 'DUPLICATE_REGISTRATION') {
+        const message = await extractEdgeErrorMessage(
+          edgeError,
+          edgeData,
+          'Registration could not be completed.'
+        );
+        if (edgeData?.code === 'DUPLICATE_REGISTRATION' || message.toLowerCase().includes('already registered')) {
           showNotice({
             title: 'Already Registered',
             message: `You are already registered for ${activeEventData.label}! Duplicate registrations are not permitted.`,
@@ -1100,7 +1165,7 @@ export default function App() {
         event_name: activeEventData.label,
         status: 'registered',
         payment_status: paymentStatus,
-        payment_reference: requiresPayment ? utrNumber.trim() : null,
+        payment_reference: requiresPayment ? activeProof.razorpay_payment_id : null,
         events: {
           name: activeEventData.label,
           event_code: activeEventData.id,
@@ -1228,6 +1293,106 @@ See you at *SRISHTI 2.7*! 🚀`;
       console.error('Error saving registration:', error);
       alert(error.message || 'There was an error saving your registration to the database. Please contact support.');
       setFormStatus('idle'); // Let them try again
+    }
+  };
+
+  const handleStartRazorpayPayment = async () => {
+    if (!activeEventData || isLaunchingRazorpay) return;
+    if (isEventAlreadyRegistered(activeEventData)) {
+      showNotice({
+        title: 'Already Registered',
+        message: `You are already registered for ${activeEventData.label}!`,
+        type: 'info',
+        actionText: 'View My Pass',
+        onAction: () => navigate('/profile'),
+        dismissText: 'Close'
+      });
+      return;
+    }
+    if (!otpVerified) {
+      setRazorpayError('Please verify your email OTP in the previous step first.');
+      return;
+    }
+
+    setIsLaunchingRazorpay(true);
+    setRazorpayError(null);
+
+    try {
+      const sdkLoaded = await loadRazorpayCheckout();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay checkout. Please check your internet connection.');
+      }
+
+      const cleanEmail = formEmail.trim().toLowerCase();
+      const resolvedCode = activeEventData.id.startsWith('SRI27-')
+        ? activeEventData.id
+        : `SRI27-${activeEventData.id.toUpperCase()}`;
+
+      const { data: orderRes, error: orderErr } = await supabase.functions.invoke('create-razorpay-order', {
+        body: {
+          event_id: activeEventData?.dbId || undefined,
+          event_code: resolvedCode,
+          email: cleanEmail,
+          team_size: formTeamSize
+        }
+      });
+
+      if (orderErr || !orderRes?.success || !orderRes?.data?.order_id) {
+        const msg = await extractEdgeErrorMessage(
+          orderErr,
+          orderRes,
+          'Unable to start Razorpay checkout. Please try again.'
+        );
+        throw new Error(msg);
+      }
+
+      const orderData = orderRes.data;
+      const rzp = new window.Razorpay({
+        key: orderData.key_id,
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: 'SRISHTI 2.7',
+        description: `${activeEventData.label} Registration`,
+        order_id: orderData.order_id,
+        prefill: {
+          name: formName.trim(),
+          email: cleanEmail,
+          contact: formPhone.trim()
+        },
+        notes: {
+          event_code: resolvedCode,
+          participant_email: cleanEmail
+        },
+        theme: { color: '#38bdf8' },
+        modal: {
+          backdropclose: false,
+          escape: true,
+          ondismiss: () => {
+            setIsLaunchingRazorpay(false);
+            setRazorpayError('Payment was cancelled before completion. No registration was created.');
+          }
+        },
+        handler: async (response) => {
+          setIsLaunchingRazorpay(false);
+          const proof = {
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature
+          };
+          setRazorpayProof(proof);
+          await handleRegisterSubmit(null, proof);
+        }
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        setIsLaunchingRazorpay(false);
+        setRazorpayError(resp?.error?.description || 'Payment failed. Please try again.');
+      });
+
+      rzp.open();
+    } catch (err) {
+      setIsLaunchingRazorpay(false);
+      setRazorpayError(err?.message || 'Unable to launch Razorpay checkout.');
     }
   };
 
@@ -2583,17 +2748,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                               </div>
                             </Step>
 
-                            {/* Step: Payment Required (Paid events only) */}
+                            {/* Step: Razorpay Checkout Required (Paid events only) */}
                             {requiresPayment && (
                             <Step>
                               <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-                                <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.4rem', marginBottom: '0.5rem' }}>
-                                  Payment Required
+                                <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.35rem', marginBottom: '0.5rem' }}>
+                                  Razorpay Checkout
                                 </h4>
                                 <p style={{ color: '#94a3b8', fontSize: '0.88rem', marginBottom: '1.25rem' }}>
-                                  Pay ₹{expectedPaymentAmount.toFixed(2)} to the FEST payment account using the QR code or UPI link below:
+                                  Complete payment securely via Razorpay. Registration is verified on our server only after capture completes.
                                 </p>
-                                
+
                                 <div style={{
                                   display: 'inline-flex',
                                   flexDirection: 'column',
@@ -2601,92 +2766,85 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   background: 'rgba(16, 185, 129, 0.08)',
                                   border: '1px solid rgba(16, 185, 129, 0.3)',
                                   borderRadius: '12px',
-                                  padding: '0.75rem 1.75rem',
-                                  marginBottom: '1.25rem'
+                                  padding: '0.85rem 2rem',
+                                  marginBottom: '1.35rem'
                                 }}>
-                                  <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
-                                    REGISTRATION FEE: ₹{eventRegistrationFee} • EXACT PAYABLE AMOUNT:
+                                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+                                    OFFICIAL REGISTRATION FEE
                                   </div>
                                   <div style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#10b981', fontFamily: 'var(--font-mono)' }}>
-                                    ₹{expectedPaymentAmount.toFixed(2)}
+                                    ₹{eventRegistrationFee.toFixed(2)}
                                   </div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                                    (Exact fractional amount ensures quick reconciliation by coordinators)
-                                  </div>
-                                </div>
-                                
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', alignItems: 'center' }}>
-                                  <div style={{ background: '#fff', padding: '1rem', borderRadius: '12px', display: 'inline-block' }}>
-                                    {(() => {
-                                      const amount = expectedPaymentAmount.toFixed(2);
-                                      const upiId = import.meta.env.VITE_UPI_ID || '9188811692@fam';
-                                      
-                                      const safeEventName = activeEventData?.label?.substring(0, 20) || 'Event';
-                                      const safeLeadName = formName?.substring(0, 15) || 'Team';
-                                      const transactionNote = encodeURIComponent(`Knightopp: ${safeEventName} - ${safeLeadName}`);
-                                      
-                                      const upiString = `upi://pay?pa=${upiId}&pn=SRISHTI FEST&tn=${transactionNote}&am=${amount}&cu=INR`;
-                                      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
-                                      return (
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                                          <img src={qrUrl} alt="Payment QR" style={{ width: '200px', height: '200px', display: 'block' }} />
-                                          
-                                          {/* Mobile deep link button */}
-                                          <a 
-                                            href={upiString}
-                                            style={{ 
-                                              display: 'inline-block',
-                                              background: '#10b981', 
-                                              color: '#fff', 
-                                              textDecoration: 'none',
-                                              padding: '0.75rem 1.5rem', 
-                                              borderRadius: '8px', 
-                                              fontWeight: 'bold', 
-                                              fontFamily: 'var(--font-mono)',
-                                              width: '100%',
-                                              textAlign: 'center'
-                                            }}
-                                          >
-                                            PAY ON THIS DEVICE
-                                          </a>
-                                        </div>
-                                      );
-                                    })()}
-                                  </div>
-
-                                  <div style={{ width: '100%', maxWidth: '440px', textAlign: 'left' }}>
-                                    <div className="form-group-item">
-                                      <label className="field-caption" style={{ color: '#cbd5e1' }}>
-                                        UTR / Transaction Reference ID <span style={{ color: '#ef4444' }}>*</span>
-                                      </label>
-                                      <input
-                                        type="text"
-                                        required
-                                        className="app-input"
-                                        placeholder="e.g. 12-digit UTR (e.g. 428719284729)"
-                                        value={utrNumber}
-                                        onChange={(e) => setUtrNumber(e.target.value)}
-                                        style={{ fontFamily: 'var(--font-mono)', fontSize: '1rem' }}
-                                      />
-                                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.4rem' }}>
-                                        Enter the 12-digit UTR or Transaction ID from your payment app (Google Pay, PhonePe, Paytm, etc.).
-                                      </div>
-                                    </div>
-
-                                    <div style={{
-                                      marginTop: '1rem',
-                                      padding: '0.85rem',
-                                      borderRadius: '8px',
-                                      background: 'rgba(245, 158, 11, 0.08)',
-                                      border: '1px solid rgba(245, 158, 11, 0.25)',
-                                      color: '#fbbf24',
-                                      fontSize: '0.8rem',
-                                      lineHeight: 1.45
-                                    }}>
-                                      <strong>Note:</strong> Your registration will remain pending until the payment is verified by the FEST coordinator. Once approved, your entry pass will be issued.
-                                    </div>
+                                  <div style={{ fontSize: '0.74rem', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
+                                    {activeEventData?.label} • {formEmail.trim().toLowerCase()}
                                   </div>
                                 </div>
+
+                                {razorpayProof?.razorpay_payment_id ? (
+                                  <div style={{
+                                    maxWidth: '420px',
+                                    margin: '0 auto',
+                                    padding: '1rem',
+                                    borderRadius: '12px',
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                                    color: '#34d399',
+                                    fontSize: '0.86rem',
+                                    lineHeight: 1.5
+                                  }}>
+                                    <div style={{ fontWeight: '700', marginBottom: '0.25rem' }}>
+                                      Payment Captured ({razorpayProof.razorpay_payment_id})
+                                    </div>
+                                    <div style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>
+                                      Click <strong>Complete</strong> below to finalize your verified Delegate Pass.
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', alignItems: 'center' }}>
+                                    <button
+                                      type="button"
+                                      onClick={handleStartRazorpayPayment}
+                                      disabled={isLaunchingRazorpay}
+                                      style={{
+                                        background: '#38bdf8',
+                                        color: '#030712',
+                                        border: 'none',
+                                        padding: '0.9rem 2rem',
+                                        borderRadius: '10px',
+                                        fontWeight: '800',
+                                        fontSize: '0.92rem',
+                                        letterSpacing: '0.04em',
+                                        fontFamily: 'var(--font-mono)',
+                                        cursor: isLaunchingRazorpay ? 'not-allowed' : 'pointer',
+                                        opacity: isLaunchingRazorpay ? 0.7 : 1,
+                                        boxShadow: '0 8px 24px rgba(56, 189, 248, 0.3)'
+                                      }}
+                                    >
+                                      {isLaunchingRazorpay
+                                        ? 'OPENING RAZORPAY...'
+                                        : `PAY ₹${eventRegistrationFee.toFixed(2)} WITH RAZORPAY`}
+                                    </button>
+
+                                    <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: '380px', lineHeight: 1.45 }}>
+                                      Supports UPI, Cards, NetBanking &amp; Wallets. Each payment ID is bound to your email and can only be used once.
+                                    </div>
+                                  </div>
+                                )}
+
+                                {razorpayError && (
+                                  <div style={{
+                                    maxWidth: '420px',
+                                    margin: '1rem auto 0',
+                                    padding: '0.75rem 1rem',
+                                    borderRadius: '8px',
+                                    background: 'rgba(239, 68, 68, 0.14)',
+                                    border: '1px solid rgba(239, 68, 68, 0.35)',
+                                    color: '#f87171',
+                                    fontSize: '0.82rem'
+                                  }}>
+                                    {razorpayError}
+                                  </div>
+                                )}
                               </div>
                             </Step>
                             )}
@@ -2769,11 +2927,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   </div>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                                     <span style={{ color: '#64748b' }}>Amount:</span>
-                                    <span style={{ color: '#10b981', fontWeight: 'bold' }}>₹{expectedPaymentAmount.toFixed(2)}</span>
+                                    <span style={{ color: '#10b981', fontWeight: 'bold' }}>₹{eventRegistrationFee.toFixed(2)}</span>
                                   </div>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                    <span style={{ color: '#64748b' }}>UTR / Reference:</span>
-                                    <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{utrNumber}</span>
+                                    <span style={{ color: '#64748b' }}>Payment Reference:</span>
+                                    <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{razorpayProof?.razorpay_payment_id || 'Pending'}</span>
                                   </div>
                                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <span style={{ color: '#64748b' }}>Status:</span>

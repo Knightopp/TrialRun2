@@ -26,7 +26,37 @@ interface WebRegisterPayload {
   team_members?: TeamMember[];
   payment_method?: string;
   payment_reference?: string;
+  razorpay_order_id?: string;
+  razorpay_payment_id?: string;
+  razorpay_signature?: string;
   otp?: string;
+}
+
+async function verifyRazorpaySignature(
+  secret: string,
+  orderId: string,
+  paymentId: string,
+  providedSignature: string
+): Promise<boolean> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBytes = await crypto.subtle.sign("HMAC", key, enc.encode(`${orderId}|${paymentId}`));
+  const expectedHex = Array.from(new Uint8Array(sigBytes))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const actualHex = providedSignature.trim().toLowerCase();
+  if (expectedHex.length !== actualHex.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expectedHex.length; i++) {
+    diff |= expectedHex.charCodeAt(i) ^ actualHex.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 function getServiceKey(): string | null {
@@ -126,8 +156,9 @@ serve(async (req: Request) => {
       event_id,
       event_code,
       team_members = [],
-      payment_method = "upi",
-      payment_reference,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
       otp
     } = body;
 
@@ -184,7 +215,9 @@ serve(async (req: Request) => {
     const cleanCollege = college ? String(college).trim().slice(0, 150) : "N/A";
     const cleanDept = department ? String(department).trim().slice(0, 100) : "N/A";
     const cleanYear = year ? String(year).trim().slice(0, 50) : "N/A";
-    const cleanPaymentRef = payment_reference ? String(payment_reference).trim().slice(0, 64) : "";
+    const cleanRzpOrderId = typeof razorpay_order_id === "string" ? razorpay_order_id.trim() : "";
+    const cleanRzpPaymentId = typeof razorpay_payment_id === "string" ? razorpay_payment_id.trim() : "";
+    const cleanRzpSignature = typeof razorpay_signature === "string" ? razorpay_signature.trim() : "";
 
     if (!event_id && !event_code) {
       return new Response(
@@ -210,9 +243,9 @@ serve(async (req: Request) => {
       );
     }
 
-    // Event status validation: must be 'upcoming' or 'ongoing' (or 'scheduled'/'active')
-    const openStatuses = ["upcoming", "ongoing", "scheduled", "active"];
-    if (event.status && !openStatuses.includes(event.status.toLowerCase())) {
+    // Event status validation
+    const openStatuses = ["upcoming", "ongoing", "scheduled", "active", "open"];
+    if (event.status && !openStatuses.includes(String(event.status).toLowerCase())) {
       return new Response(
         JSON.stringify({ success: false, error: `Registration is closed. Event is currently marked as ${event.status}.` }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -371,33 +404,150 @@ serve(async (req: Request) => {
       }
     }
 
-    // 9. Payment Status Determination & UTR Validation (Enforced strictly server-side)
-    // Security Rule:
-    // The database event.registration_fee is the single source of truth.
-    // Client-provided fee, payment_status, verified, paid, or amount are strictly ignored.
+    // 9. Strict Razorpay Payment Verification & Anti-Cloning Enforcement
+    // Security Rules:
+    // - DB event.registration_fee is the single source of truth.
+    // - Paid events NEVER insert or approve before Razorpay HMAC + Capture API verification pass.
+    // - One razorpay_payment_id can NEVER be cloned/reused across users or events.
     const expectedFee = Math.max(0, Number(event.registration_fee || 0));
+    let verifiedPaymentRef: string | null = null;
 
-    // For paid events (registration_fee > 0):
-    // 1. Payment reference (UTR) is MANDATORY and cannot be empty or whitespace.
-    // 2. payment_status MUST remain 'pending' until authorized coordinator/admin verification.
-    // For free events (registration_fee == 0):
-    // payment_status is 'verified'.
     if (expectedFee > 0) {
-      if (!cleanPaymentRef || cleanPaymentRef.trim().length === 0) {
+      if (!cleanRzpOrderId || !cleanRzpPaymentId || !cleanRzpSignature) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: "Payment reference / UTR is required for paid event registrations."
+            error: "Verified Razorpay payment is required before registration can be approved."
           }),
           { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+
+      const razorpayKeyId = Deno.env.get("RAZORPAY_KEY_ID")?.trim();
+      const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET")?.trim();
+      if (!razorpayKeyId || !razorpayKeySecret) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Payment verification is not configured on the server." }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // 9a. Cryptographic HMAC-SHA256 signature verification
+      const sigValid = await verifyRazorpaySignature(
+        razorpayKeySecret,
+        cleanRzpOrderId,
+        cleanRzpPaymentId,
+        cleanRzpSignature
+      );
+      if (!sigValid) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Invalid payment signature. Registration rejected." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // 9b. Anti-cloning / anti-replay check in DB
+      const { data: reusedReg } = await supabase
+        .from("registrations")
+        .select("id")
+        .eq("payment_reference", cleanRzpPaymentId)
+        .maybeSingle();
+
+      if (reusedReg) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: "PAYMENT_ALREADY_USED",
+            error: "This Razorpay payment has already been used for another registration."
+          }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // 9c. Direct server-to-server Razorpay Payment & Order lookup
+      const basicAuth = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
+      const [payRes, orderRes] = await Promise.all([
+        fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanRzpPaymentId)}`, {
+          headers: { "Authorization": `Basic ${basicAuth}` }
+        }),
+        fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(cleanRzpOrderId)}`, {
+          headers: { "Authorization": `Basic ${basicAuth}` }
+        })
+      ]);
+
+      const payData = await payRes.json().catch(() => null);
+      const orderData = await orderRes.json().catch(() => null);
+
+      if (!payRes.ok || !orderRes.ok || !payData?.id || !orderData?.id) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Could not verify payment with Razorpay." }),
+          { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const expectedAmountPaise = Math.round(expectedFee * 100);
+      if (
+        payData.order_id !== cleanRzpOrderId ||
+        Number(payData.amount) !== expectedAmountPaise ||
+        Number(orderData.amount) !== expectedAmountPaise ||
+        String(payData.currency || "").toUpperCase() !== "INR"
+      ) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Payment amount or order mismatch detected." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Bind order strictly to this event & participant email
+      const orderEventId = String(orderData.notes?.event_id || "");
+      const orderEmail = String(orderData.notes?.participant_email || "").trim().toLowerCase();
+      if (orderEventId !== String(event.id) || orderEmail !== cleanEmail) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Payment order does not match this event or participant account."
+          }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Capture payment if authorized, and require final 'captured' state
+      let finalPayStatus = String(payData.status || "").toLowerCase();
+      if (finalPayStatus === "authorized") {
+        const capRes = await fetch(
+          `https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanRzpPaymentId)}/capture`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Basic ${basicAuth}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ amount: expectedAmountPaise, currency: "INR" })
+          }
+        );
+        const capData = await capRes.json().catch(() => null);
+        if (capRes.ok && capData?.status) {
+          finalPayStatus = String(capData.status).toLowerCase();
+        }
+      }
+
+      if (finalPayStatus !== "captured") {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Payment is not captured (status: ${finalPayStatus || "unknown"}). No registration approved.`
+          }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      verifiedPaymentRef = cleanRzpPaymentId;
     }
 
-    const finalPaymentStatus = expectedFee === 0 ? "verified" : "pending";
-    const finalPaymentMethod = expectedFee === 0 ? "waived" : (payment_method || "upi");
+    const finalPaymentStatus = "verified";
+    const finalPaymentMethod = expectedFee === 0 ? "waived" : "razorpay";
 
-    // 10. Insert Registration
+    // 10. Insert Registration (strictly after payment verification)
     const registrationPayload = {
       participant_id: participantId,
       event_id: event.id,
@@ -407,7 +557,7 @@ serve(async (req: Request) => {
       payment_status: finalPaymentStatus,
       payment_method: finalPaymentMethod,
       payment_amount: expectedFee, // Strictly enforced from server database
-      payment_reference: expectedFee > 0 ? cleanPaymentRef.trim() : null,
+      payment_reference: expectedFee > 0 ? verifiedPaymentRef : null,
       team_members: teamArray
     };
 
@@ -420,8 +570,15 @@ serve(async (req: Request) => {
     if (regInsertErr || !createdReg) {
       console.error("Failed to insert registration:", regInsertErr);
       if (regInsertErr?.code === "23505") {
+        const isPayReplay = String(regInsertErr?.message || "").includes("payment_reference");
         return new Response(
-          JSON.stringify({ success: false, code: "DUPLICATE_REGISTRATION", error: `Participant is already registered for ${event.name}.` }),
+          JSON.stringify({
+            success: false,
+            code: isPayReplay ? "PAYMENT_ALREADY_USED" : "DUPLICATE_REGISTRATION",
+            error: isPayReplay
+              ? "This Razorpay payment has already been used for another registration."
+              : `Participant is already registered for ${event.name}.`
+          }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -444,7 +601,7 @@ serve(async (req: Request) => {
             participantCode: participantCode,
             eventName: event.name || event.event_code,
             college: existingParticipant?.college || cleanCollege || "",
-            passUrl: "https://srishti2-7.vercel.app/profile"
+            passUrl: Deno.env.get("PUBLIC_PROFILE_URL") || "https://srishti27.in/profile"
           })
         }).catch(err => console.warn("WhatsApp background dispatch notice:", err));
       } catch (_) {}
