@@ -1394,7 +1394,7 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* Layer 30: Profile Page Sections (cascade top-to-bottom after splash dissolves) */}
       {revealContent && (
-      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '2.5rem', paddingBottom: '5rem' }}>
+      <div style={{ position: 'relative', zIndex: 30, maxWidth: '1180px', margin: '0 auto', paddingTop: '2.5rem', paddingBottom: '7.5rem' }}>
 
         <button
           className="srishti-cascade-layer srishti-layer-1"

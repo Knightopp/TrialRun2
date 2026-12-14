@@ -40,8 +40,11 @@ export const AsciiCurtainStage = memo(function AsciiCurtainStage({
 }) {
   const theme = CURTAIN_THEMES[variant] || CURTAIN_THEMES.mono;
 
+  const stageRef = useRef(null);
+
   return (
     <div
+      ref={stageRef}
       onTransitionEnd={(e) => {
         if (e.target === e.currentTarget && e.propertyName === 'transform' && curtainRising) {
           onRiseComplete?.();
@@ -68,9 +71,12 @@ export const AsciiCurtainStage = memo(function AsciiCurtainStage({
           'linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.22) 10%, rgba(0, 0, 0, 0.75) 20%, #000000 28.5%, #000000 100%)',
         opacity,
         transform: curtainRising ? 'translate3d(0, -40vh, 0)' : 'translate3d(0, 86vh, 0)',
+        willChange: 'transform, opacity',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
         transition: disableOpacityTransition
           ? `transform ${durationSec}s cubic-bezier(0.32, 0.08, 0.24, 1)`
-          : `transform ${durationSec}s cubic-bezier(0.32, 0.08, 0.24, 1), opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1)`
+          : `transform ${durationSec}s cubic-bezier(0.32, 0.08, 0.24, 1), opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1)`
       }}
     >
       <div
@@ -118,14 +124,44 @@ export function AsciiTransitionProvider({ children }) {
   const phaseRef = useRef('idle');
   const pendingRef = useRef(null);
   const timersRef = useRef([]);
+  const rafsRef = useRef([]);
   const switchedRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
     timersRef.current = [];
+    rafsRef.current.forEach((id) => cancelAnimationFrame(id));
+    rafsRef.current = [];
   }, []);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
+
+  // Reset cleanly if browser back/forward switches route outside transitionNavigate
+  useEffect(() => {
+    if (phaseRef.current === 'rising' || phaseRef.current === 'prewarm') {
+      clearTimers();
+      phaseRef.current = 'idle';
+      pendingRef.current = null;
+      switchedRef.current = false;
+      setPhase('idle');
+    }
+  }, [location.pathname, clearTimers]);
+
+  const scheduleRise = useCallback((completeFn) => {
+    const r1 = requestAnimationFrame(() => {
+      const r2 = requestAnimationFrame(() => {
+        if (phaseRef.current !== 'prewarm') return;
+        phaseRef.current = 'rising';
+        setPhase('rising');
+        const safetyId = setTimeout(() => {
+          completeFn();
+        }, 1450);
+        timersRef.current.push(safetyId);
+      });
+      rafsRef.current.push(r2);
+    });
+    rafsRef.current.push(r1);
+  }, []);
 
   const completeCoverAndSwitch = useCallback(() => {
     if (switchedRef.current || phaseRef.current !== 'rising') return;
@@ -153,7 +189,7 @@ export function AsciiTransitionProvider({ children }) {
         setTimeout(() => options.onSwitched(), 60);
       }
     }
-    // Hold 100% opaque curtain briefly so destination route & its WebGL background fully paint before fading out
+    // Hold briefly so destination route paints cleanly before curtain fades out
     phaseRef.current = 'holding';
     setPhase('holding');
     const revealId = setTimeout(() => {
@@ -164,9 +200,9 @@ export function AsciiTransitionProvider({ children }) {
         pendingRef.current = null;
         switchedRef.current = false;
         setPhase('idle');
-      }, 600);
+      }, 540);
       timersRef.current.push(doneId);
-    }, 240);
+    }, 260);
     timersRef.current.push(revealId);
   }, [navigate]);
 
@@ -178,15 +214,18 @@ export function AsciiTransitionProvider({ children }) {
           : `${to?.pathname || '/'}${to?.search || ''}${to?.hash || ''}`;
       const targetPath = targetStr.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
       const currentPath = (location.pathname || '/').replace(/\/+$/, '') || '/';
+      const isOnRegisterBranch = currentPath === '/register' || currentPath.startsWith('/register/');
       const isProfileTarget = targetPath === '/profile';
-      const isEventsTarget = targetPath === '/register' || targetPath.startsWith('/register/') || targetPath === '/events';
+      const isEventsRootTarget = targetPath === '/register' || targetPath === '/events';
+      const shouldCurtainEvents = isEventsRootTarget && !isOnRegisterBranch;
+      const shouldCurtainProfile = isProfileTarget && currentPath !== '/profile';
       const externalUrl = getExternalHostUrl(targetStr);
 
       if (externalUrl) {
         const reduceMotion =
           typeof window !== 'undefined' &&
           window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-        if (reduceMotion || (!isProfileTarget && !isEventsTarget)) {
+        if (reduceMotion || (!shouldCurtainProfile && !shouldCurtainEvents)) {
           window.location.assign(externalUrl);
           return;
         }
@@ -194,24 +233,15 @@ export function AsciiTransitionProvider({ children }) {
         clearTimers();
         switchedRef.current = false;
         pendingRef.current = { to: targetStr, externalUrl, options };
-        setCurtainVariant(isEventsTarget ? 'blue' : 'mono');
+        setCurtainVariant(shouldCurtainEvents ? 'blue' : 'mono');
         phaseRef.current = 'prewarm';
         setPhase('prewarm');
-
-        const riseId = setTimeout(() => {
-          phaseRef.current = 'rising';
-          setPhase('rising');
-          const safetyId = setTimeout(() => {
-            completeCoverAndSwitch();
-          }, 2300);
-          timersRef.current.push(safetyId);
-        }, 120);
-        timersRef.current.push(riseId);
+        scheduleRise(completeCoverAndSwitch);
         return;
       }
 
-      // Only run the ASCII curtain transition when switching into Profile (/profile) or Events (/register)
-      if (targetPath === currentPath || (!isProfileTarget && !isEventsTarget)) {
+      // Only run the ASCII curtain when entering /profile or /register from outside that section
+      if (targetPath === currentPath || (!shouldCurtainProfile && !shouldCurtainEvents)) {
         const navOpts = { ...options };
         delete navOpts.onSwitched;
         delete navOpts.preserveScroll;
@@ -240,25 +270,20 @@ export function AsciiTransitionProvider({ children }) {
 
       if (phaseRef.current !== 'idle') return;
 
+      // Preload lazy destination chunk while curtain rises so it renders immediately
+      if (shouldCurtainProfile) {
+        import('./ProfilePage').catch(() => {});
+      }
+
       clearTimers();
       switchedRef.current = false;
       pendingRef.current = { to, options };
-      setCurtainVariant(isEventsTarget ? 'blue' : 'mono');
+      setCurtainVariant(shouldCurtainEvents ? 'blue' : 'mono');
       phaseRef.current = 'prewarm';
       setPhase('prewarm');
-
-      const riseId = setTimeout(() => {
-        phaseRef.current = 'rising';
-        setPhase('rising');
-        // Generous fallback well beyond 1.25s glide so onTransitionEnd drives the switch cleanly
-        const safetyId = setTimeout(() => {
-          completeCoverAndSwitch();
-        }, 2300);
-        timersRef.current.push(safetyId);
-      }, 120);
-      timersRef.current.push(riseId);
+      scheduleRise(completeCoverAndSwitch);
     },
-    [clearTimers, completeCoverAndSwitch, location.pathname, navigate]
+    [clearTimers, completeCoverAndSwitch, location.pathname, navigate, scheduleRise]
   );
 
   return (
@@ -273,6 +298,7 @@ export function AsciiTransitionProvider({ children }) {
           durationSec={1.25}
           zIndex={99999999}
           variant={curtainVariant}
+          paused={phase === 'holding' || phase === 'revealing'}
           onRiseComplete={completeCoverAndSwitch}
         />
       )}

@@ -1208,6 +1208,9 @@ See you at *SRISHTI 2.7*! 🚀`;
         throw new Error('Event name is required');
       }
 
+      const regType = eventFormData.registration_type || 'individual';
+      const isTeamOrBoth = regType === 'team' || regType === 'both';
+
       const payload = {
         event_code: eventCode,
         name: eventFormData.name.trim(),
@@ -1219,8 +1222,8 @@ See you at *SRISHTI 2.7*! 🚀`;
         capacity: eventFormData.capacity ? Number(eventFormData.capacity) : null,
         status: eventFormData.status || 'upcoming',
         registration_fee: eventFormData.registration_fee !== undefined ? Number(eventFormData.registration_fee) : 0.00,
-        registration_type: eventFormData.registration_type || 'individual',
-        max_team_size: eventFormData.registration_type === 'team' ? (Number(eventFormData.max_team_size) || 4) : 1,
+        registration_type: regType,
+        max_team_size: isTeamOrBoth ? (Math.max(2, Number(eventFormData.max_team_size) || 4)) : 1,
         is_spot_registration_enabled: eventFormData.is_spot_registration_enabled !== undefined ? Boolean(eventFormData.is_spot_registration_enabled) : true,
       };
 
@@ -1264,7 +1267,12 @@ See you at *SRISHTI 2.7*! 🚀`;
       setModalType(null);
       fetchAllData(adminRole, currentStaff?.id);
     } catch (err) {
-      showToast(err.message || 'Failed to save event', 'error');
+      const msg = String(err?.message || '');
+      if (err?.code === '23514' && msg.includes('registration_type')) {
+        showToast("Supabase rejected 'both' due to a CHECK constraint. Run: ALTER TABLE public.events DROP CONSTRAINT IF EXISTS events_registration_type_check;", 'error');
+      } else {
+        showToast(msg || 'Failed to save event', 'error');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -3081,11 +3089,12 @@ See you at *SRISHTI 2.7*! 🚀`;
             <div className="admin-section-header" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
                 <h2>Fest Competitions &amp; Events ({events.length})</h2>
-                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                   {[
                     { key: 'all', label: `All (${events.length})` },
                     { key: 'individual', label: `Solo (${events.filter(e => e.registration_type === 'individual').length})` },
-                    { key: 'team', label: `Team (${events.filter(e => e.registration_type === 'team').length})` }
+                    { key: 'team', label: `Team (${events.filter(e => e.registration_type === 'team').length})` },
+                    { key: 'both', label: `Solo & Team (${events.filter(e => e.registration_type === 'both').length})` }
                   ].map(tab => (
                     <button
                       key={tab.key}
@@ -3145,6 +3154,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 .map(ev => {
                 const regCount = registrations.filter(r => r.event_id === ev.id || r.events?.event_code === ev.event_code).length;
                 const attCount = eventAttendance.filter(a => a.event_id === ev.id).length;
+                const isBothEvent = ev.registration_type === 'both';
                 const isTeamEvent = ev.registration_type === 'team';
                 const eventCoordinatorsList = getEventCoordinators(ev);
 
@@ -3159,12 +3169,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                           fontWeight: '700',
                           padding: '0.15rem 0.45rem',
                           borderRadius: '4px',
-                          backgroundColor: isTeamEvent ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.05)',
-                          color: isTeamEvent ? '#ffffff' : '#a1a1aa',
+                          backgroundColor: (isTeamEvent || isBothEvent) ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.05)',
+                          color: (isTeamEvent || isBothEvent) ? '#ffffff' : '#a1a1aa',
                           border: '1px solid rgba(255, 255, 255, 0.18)',
                           textTransform: 'uppercase'
                         }}>
-                          {isTeamEvent ? `Team (Max ${ev.max_team_size || 4})` : 'Solo'}
+                          {isBothEvent
+                            ? `Solo & Team (Max ${ev.max_team_size || 4})`
+                            : isTeamEvent
+                              ? `Team (Max ${ev.max_team_size || 4})`
+                              : 'Solo'}
                         </span>
                       </div>
                       <span style={{ 
@@ -4920,20 +4934,22 @@ See you at *SRISHTI 2.7*! 🚀`;
                     value={eventFormData.registration_type || 'individual'}
                     onChange={e => {
                       const newType = e.target.value;
+                      const needsMaxSize = newType === 'team' || newType === 'both';
                       setEventFormData({
                         ...eventFormData,
                         registration_type: newType,
-                        max_team_size: newType === 'team' ? (eventFormData.max_team_size > 1 ? eventFormData.max_team_size : 4) : 1
+                        max_team_size: needsMaxSize ? (eventFormData.max_team_size > 1 ? eventFormData.max_team_size : 4) : 1
                       });
                     }}
                     className="admin-select"
                   >
                     <option value="individual">Solo (Individual)</option>
                     <option value="team">Team Event</option>
+                    <option value="both">Solo or Team (Both)</option>
                   </select>
                 </div>
 
-                {eventFormData.registration_type === 'team' && (
+                {(eventFormData.registration_type === 'team' || eventFormData.registration_type === 'both') && (
                   <div className="admin-form-group">
                     <label>Max Team Size (e.g. 2, 4, 8)</label>
                     <input

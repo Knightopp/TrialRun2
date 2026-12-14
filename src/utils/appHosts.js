@@ -10,9 +10,12 @@ export const REGISTER_BASE_URL = (import.meta.env.VITE_REGISTER_URL || '')
   .trim()
   .replace(/\/+$/, '');
 
-export const MAIN_BASE_URL = (import.meta.env.VITE_MAIN_URL || '')
+const rawMainUrl = (import.meta.env.VITE_MAIN_URL || '')
   .trim()
   .replace(/\/+$/, '');
+
+export const MAIN_BASE_URL =
+  rawMainUrl || (IS_REGISTER_HOST_ONLY ? 'https://srishti27.in' : '');
 
 export function isRegistrationOrProfilePath(to) {
   const raw = typeof to === 'string' ? to : to?.pathname || '/';

@@ -322,7 +322,7 @@ export default function App() {
         const { data: dbEvents, error } = await supabase
           .from('events')
           .select('*')
-          .in('status', ['upcoming', 'ongoing']);
+          .order('date', { ascending: true });
 
         if (error) throw error;
 
@@ -331,7 +331,8 @@ export default function App() {
             (ev) =>
               ev.category !== 'SYSTEM' &&
               ev.event_code !== 'COPPER_SYS_CONFIG' &&
-              ev.event_code !== 'CERT_TEMPLATE_CONFIG'
+              ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+              String(ev.status || '').toLowerCase() !== 'cancelled'
           );
           const merged = visibleDbEvents.map(ev => {
             const fallback = FEST_EVENTS.find(d => 
@@ -340,21 +341,35 @@ export default function App() {
               d.id === ev.id ||
               d.event_code?.toLowerCase() === ev.event_code?.toLowerCase()
             );
-            const isTeam = ev.registration_type === 'team' || (ev.max_team_size && Number(ev.max_team_size) > 1) || fallback?.type === 'team' || fallback?.group === 'Team Events';
+            const rawType = String(ev.registration_type || '').trim().toLowerCase();
+            const isBoth = rawType === 'both';
+            const isTeam = !isBoth && (
+              rawType === 'team' ||
+              (!rawType && (
+                (ev.max_team_size && Number(ev.max_team_size) > 1) ||
+                fallback?.type === 'team' ||
+                fallback?.group === 'Team Events'
+              ))
+            );
+            const resolvedType = isBoth ? 'both' : isTeam ? 'team' : 'individual';
+            const resolvedGroup = isBoth ? 'Solo & Team Events' : isTeam ? 'Team Events' : 'Solo Events';
+            const resolvedMaxSize = (isBoth || isTeam)
+              ? Math.max(2, Number(ev.max_team_size) || fallback?.maxTeamSize || 4)
+              : 1;
             return {
               id: ev.event_code || ev.id,
               dbId: ev.id,
               event_code: ev.event_code,
               label: ev.name,
               category: ev.category || fallback?.category || 'TECHNICAL',
-              group: isTeam ? 'Team Events' : 'Solo Events',
+              group: resolvedGroup,
               image: fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
               details: ev.venue ? `Venue: ${ev.venue}. Fee: ₹${ev.registration_fee || 0}` : (fallback?.details || 'Fest event'),
               date: ev.date || fallback?.date || 'Dec 10, 2026',
               time: ev.start_time ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5)) : (fallback?.time || '10:00 AM'),
               fee: ev.registration_fee || 0,
-              type: isTeam ? 'team' : 'individual',
-              maxTeamSize: ev.max_team_size || (isTeam ? (fallback?.maxTeamSize || 4) : 1),
+              type: resolvedType,
+              maxTeamSize: resolvedMaxSize,
               coordinators: ev.coordinators || fallback?.coordinators || null
             };
           });
@@ -744,7 +759,12 @@ export default function App() {
 
   useEffect(() => {
     if (activeEventData) {
-      if (activeEventData.type === 'individual' || activeEventData.group === 'Solo Events' || activeEventData.maxTeamSize === 1) {
+      if (
+        activeEventData.type === 'both' ||
+        activeEventData.type === 'individual' ||
+        activeEventData.group === 'Solo Events' ||
+        activeEventData.maxTeamSize === 1
+      ) {
         setFormTeamSize(1);
       } else if (activeEventData.id?.toLowerCase().includes('hackathon')) {
         setFormTeamSize(3);
@@ -922,7 +942,7 @@ export default function App() {
         }
         return;
       }
-      if (isRegisterPage) {
+      if (isRegisterPage || isProfilePage) {
         navigate('/', {
           onSwitched: () => {
             if (targetSection) {
@@ -1238,6 +1258,14 @@ See you at *SRISHTI 2.7*! 🚀`;
       setTimeout(() => {
         import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => {
           ScrollTrigger.refresh();
+          const hashTarget = window.location.hash?.replace(/^#/, '');
+          if (hashTarget) {
+            const el = document.getElementById(hashTarget);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' });
+              return;
+            }
+          }
           window.scrollTo(0, 0);
         });
       }, 950);
@@ -1763,9 +1791,15 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {['Solo Events', 'Team Events'].map(groupName => {
+      {['Solo Events', 'Team Events', 'Solo & Team Events'].map(groupName => {
         const filteredGroupEvents = liveEvents.filter(ev => ev.group === groupName);
         if (filteredGroupEvents.length === 0) return null;
+        const badgeStyle =
+          groupName === 'Solo Events'
+            ? { background: 'rgba(168, 85, 247, 0.2)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.4)' }
+            : groupName === 'Solo & Team Events'
+              ? { background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.4)' }
+              : { background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)' };
         return (
           <div key={groupName} style={{ marginBottom: '2.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
@@ -1777,9 +1811,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 fontSize: '0.72rem', 
                 padding: '0.15rem 0.5rem', 
                 borderRadius: '12px', 
-                background: groupName === 'Solo Events' ? 'rgba(168, 85, 247, 0.2)' : 'rgba(56, 189, 248, 0.2)',
-                color: groupName === 'Solo Events' ? '#c084fc' : '#38bdf8',
-                border: groupName === 'Solo Events' ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)'
+                ...badgeStyle
               }}>
                 {filteredGroupEvents.length} {filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS'}
               </span>
@@ -1821,7 +1853,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     setSelectedEventTrack(ev.label);
                     navigate(`/register/${ev.id}`);
                   }}
-                  style={{ flexShrink: 0, scrollSnapAlign: 'start', position: 'relative' }}
+                  style={{ flexShrink: 0, position: 'relative' }}
                 >
                   <GlareHover
                     width="240px"
@@ -1883,7 +1915,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                       ) : null}
                       <div className="reg-event-card-content">
                         <div className="reg-event-card-title">{ev.label}</div>
-                        <div className="reg-event-card-category">{ev.category}</div>
+                        <div className="reg-event-card-category">
+                          {ev.type === 'both' ? `${ev.category} • SOLO / TEAM` : ev.category}
+                        </div>
                         <div className="reg-event-card-active-line"></div>
                       </div>
                     </div>
@@ -1891,8 +1925,6 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </div>
               );
             })}
-              {/* Cross-browser bulletproof DOM spacer to force scroll space */}
-              <div style={{ flexShrink: 0, width: '1.5rem', height: '1px', pointerEvents: 'none' }} aria-hidden="true" />
             </div>
           </div>
         );
@@ -1921,10 +1953,37 @@ See you at *SRISHTI 2.7*! 🚀`;
 
   if (isProfilePage) {
     return (
-      <Suspense fallback={routeFallback}>
-        <CopperPrankEngine />
-        <ProfilePage />
-      </Suspense>
+      <>
+        <Suspense fallback={routeFallback}>
+          <CopperPrankEngine />
+          <ProfilePage />
+        </Suspense>
+        <div
+          className="dock-wrapper-fixed"
+          style={{
+            position: 'fixed',
+            bottom: '1rem',
+            left: '0',
+            right: '0',
+            zIndex: 40,
+            pointerEvents: 'none'
+          }}
+        >
+          <div style={{ pointerEvents: 'auto', display: 'flex', justifyContent: 'center', width: '100%' }}>
+            <Dock
+              items={[
+                { icon: <FiHome size={20} />, label: 'Home', onClick: () => navigateTo('main', 'home') },
+                { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => navigateTo('main', 'gallery') },
+                { icon: <FiCalendar size={20} />, label: 'Register', onClick: () => navigate('/register') },
+                { icon: <FiUserPlus size={20} />, label: 'Profile', onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) },
+              ]}
+              panelHeight={68}
+              baseItemSize={50}
+              magnification={95}
+            />
+          </div>
+        </div>
+      </>
     );
   }
 
@@ -2272,7 +2331,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                               <div className="form-group-item">
                                 <label className="field-caption" style={{ color: '#cbd5e1' }}>Participation Type</label>
                                 <select className="app-select" value={formTeamSize} onChange={(e) => setFormTeamSize(Number(e.target.value))}>
-                                  {activeEventData?.type === 'individual' || activeEventData?.group === 'Solo Events' || activeEventData?.maxTeamSize === 1 ? (
+                                  {activeEventData?.type === 'both' ? (
+                                    <>
+                                      <option value={1}>Solo Delegate (1 Person)</option>
+                                      {Array.from(
+                                        { length: Math.max(1, (activeEventData?.maxTeamSize || 4) - 1) },
+                                        (_, i) => i + 2
+                                      ).map(size => (
+                                        <option key={size} value={size}>Team of {size}</option>
+                                      ))}
+                                    </>
+                                  ) : activeEventData?.type === 'individual' || activeEventData?.group === 'Solo Events' || activeEventData?.maxTeamSize === 1 ? (
                                     <option value={1}>Solo Delegate (1 Person)</option>
                                   ) : (
                                     <>
@@ -2308,7 +2377,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   </div>
                                 )}
                                 <div className="form-group-item">
-                                  <label className="field-caption" style={{ color: '#cbd5e1' }}>Primary Contact (Team Lead)</label>
+                                  <label className="field-caption" style={{ color: '#cbd5e1' }}>
+                                    {formTeamSize > 1 ? 'Primary Contact (Team Lead)' : 'Participant Full Name'}
+                                  </label>
                                   <input type="text" required className="app-input" placeholder="e.g. Alex Morgan" value={formName} onChange={(e) => handleNameChange(e.target.value)} />
                                 </div>
                                 <div className="form-group-item" style={{ marginTop: '1.25rem' }}>
@@ -3177,12 +3248,8 @@ See you at *SRISHTI 2.7*! 🚀`;
         <div style={{ pointerEvents: 'auto', display: 'flex', justifyContent: 'center', width: '100%' }}>
           <Dock 
             items={[
-              ...(!IS_REGISTER_HOST_ONLY || Boolean(MAIN_BASE_URL)
-                ? [
-                    { icon: <FiHome size={20} />, label: 'Home', onClick: () => { setActiveTourStep(null); navigateTo('main', 'home'); } },
-                    { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => { setActiveTourStep(null); navigateTo('main', 'gallery'); } },
-                  ]
-                : []),
+              { icon: <FiHome size={20} />, label: 'Home', onClick: () => { setActiveTourStep(null); navigateTo('main', 'home'); } },
+              { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => { setActiveTourStep(null); navigateTo('main', 'gallery'); } },
               { icon: <FiCalendar size={20} />, label: 'Register', onClick: () => { setActiveTourStep(null); navigate('/register'); } },
               { icon: <FiUserPlus size={20} />, label: 'Profile', onClick: () => { setActiveTourStep(null); navigate('/profile'); } },
             ]}

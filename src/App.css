@@ -910,18 +910,9 @@
 
 .reg-events-carousel {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.5rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
   padding-bottom: 2rem;
-  scrollbar-width: none;
-  /* Firefox */
-  -ms-overflow-style: none;
-  /* IE and Edge */
-}
-
-.reg-events-carousel::-webkit-scrollbar {
-  display: none;
 }
 
 @media (max-width: 768px) {
@@ -1114,22 +1105,21 @@
   }
 }
 
-/* Event Cards Carousel */
+/* Event Cards Grid / Wrap (shows every published event visibly without right-edge clipping) */
 .reg-events-carousel {
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
   gap: 1.5rem;
-  overflow-x: auto;
-  padding: 2.5rem 0.5rem 2.5rem 2rem;
-  /* reduced right padding, left handled normally */
+  padding: 1.5rem 0 2.5rem 0;
   width: 100%;
   max-width: 1400px;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
 }
 
-.reg-events-carousel::-webkit-scrollbar {
-  display: none;
+@media (max-width: 600px) {
+  .reg-events-carousel {
+    justify-content: center;
+  }
 }
 
 .reg-event-card {
