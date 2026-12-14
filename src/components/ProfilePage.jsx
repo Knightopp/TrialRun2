@@ -26,6 +26,7 @@ import {
 } from '../utils/certificateTemplateStore';
 import { supabase } from '../supabaseClient';
 import { AsciiCurtainStage, useTransitionNavigate } from './AsciiPageTransition';
+import { IS_REGISTER_HOST_ONLY, MAIN_BASE_URL, getPublicProfileUrl } from '../utils/appHosts';
 
 const formatUnlockCountdown = (targetDate, nowMs) => {
   const diff = Math.max(0, targetDate.getTime() - nowMs);
@@ -1124,7 +1125,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           participantCode: data.passCode,
           eventName: eventNames,
           college: data.college || '',
-          passUrl: 'https://srishti2-7.vercel.app/profile',
+          passUrl: getPublicProfileUrl(),
           imageBase64: cardPng,
           customMessage: customTemplate
         })
@@ -1164,8 +1165,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       return;
     }
     const data = getPassData();
-    const liveProductionUrl = 'https://srishti2-7.vercel.app';
-    const profileLink = `${liveProductionUrl}/profile`;
+    const profileLink = getPublicProfileUrl();
     const eventNames = data.events.length > 0 ? data.events.join(', ') : 'All Registered Competitions';
 
     const text = 
@@ -1398,7 +1398,9 @@ See you at *SRISHTI 2.7*! 🚀`;
 
         <button
           className="srishti-cascade-layer srishti-layer-1"
-          onClick={() => transitionNavigate('/')}
+          onClick={() =>
+            transitionNavigate(IS_REGISTER_HOST_ONLY && !MAIN_BASE_URL ? '/register' : '/')
+          }
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -1425,7 +1427,7 @@ See you at *SRISHTI 2.7*! 🚀`;
         >
           <FiArrowLeft size={15} />
           <FiHome size={14} />
-          <span>Main Page</span>
+          <span>{IS_REGISTER_HOST_ONLY && !MAIN_BASE_URL ? 'Events' : 'Main Page'}</span>
         </button>
 
         {step === 'dashboard' ? (

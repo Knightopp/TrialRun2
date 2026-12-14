@@ -4,24 +4,21 @@ import QRCode from 'qrcode';
 import { QRCodeSVG } from 'qrcode.react';
 import { createPortal } from 'react-dom';
 import TechText from './TechText';
-import InfiniteSpiral from './components/InfiniteSpiral';
-import FlowingMenu from './components/FlowingMenu';
+const FlowingMenu = lazy(() => import('./components/FlowingMenu'));
 import TearTicket from './components/TearTicket';
 import LatticeLoader from './components/LatticeLoader';
-import PixelSwap from './components/PixelSwap';
-import CursorGrid from './components/CursorGrid';
+const CursorGrid = lazy(() => import('./components/CursorGrid'));
 import Dock from './components/Dock';
-import StaggeredMenu from './components/StaggeredMenu';
-import ClickExpand from './components/ClickExpand';
-import MorphSlider from './components/MorphSlider';
+const StaggeredMenu = lazy(() => import('./components/StaggeredMenu'));
+const MorphSlider = lazy(() => import('./components/MorphSlider'));
 import Stepper, { Step } from './components/Stepper';
-import DodgeField from './components/DodgeField';
-import Masonry from './components/Masonry';
-import BorderGlow from './components/BorderGlow';
+const DodgeField = lazy(() => import('./components/DodgeField'));
+const Masonry = lazy(() => import('./components/Masonry'));
+const BorderGlow = lazy(() => import('./components/BorderGlow'));
 import GradientText from './components/GradientText';
-import SplitText from './components/SplitText';
-import Silk from './components/Silk';
-import PatternWaves from './components/PatternWaves';
+const SplitText = lazy(() => import('./components/SplitText'));
+const Silk = lazy(() => import('./components/Silk'));
+const PatternWaves = lazy(() => import('./components/PatternWaves'));
 import SafeVisual from './components/SafeVisual';
 import { FiHome, FiCalendar, FiActivity, FiUserPlus, FiBookmark, FiCheckCircle, FiAlertCircle, FiLock, FiImage } from 'react-icons/fi';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
@@ -34,13 +31,21 @@ const CopperDashboard = lazy(() => import('./components/CopperDashboard'));
 const CopperPrankEngine = lazy(() => import('./components/CopperPrankEngine'));
 import { generateEntryPassEmailHtml } from './utils/entryPassEmail';
 import { generateCardImagePng } from './utils/cardImageGenerator';
-import SpotlightTour from './components/SpotlightTour';
+const SpotlightTour = lazy(() => import('./components/SpotlightTour'));
 import { getEventCoordinators } from './utils/eventCoordinators';
-import SponsorMarquee from './components/SponsorMarquee';
-import FAQSection from './components/FAQSection';
-import SrishtiFooter from './components/SrishtiFooter';
-import LegalModal from './components/LegalModal';
+const SponsorMarquee = lazy(() => import('./components/SponsorMarquee'));
+const FAQSection = lazy(() => import('./components/FAQSection'));
+const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
+const LegalModal = lazy(() => import('./components/LegalModal'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
+import {
+  IS_MAIN_HOST_ONLY,
+  IS_REGISTER_HOST_ONLY,
+  MAIN_BASE_URL,
+  REGISTER_BASE_URL,
+  buildExternalUrl,
+  getPublicProfileUrl
+} from './utils/appHosts';
 import './App.css';
 
 // Official SRISHTI 2.7 Database Events Catalog
@@ -211,10 +216,28 @@ export default function App() {
   const { transitionNavigate: navigate, isPageTransitioning } = useTransitionNavigate();
   const location = useLocation();
 
-  const isRegisterPage = location.pathname.startsWith('/register');
+  const isRegisterPage =
+    location.pathname.startsWith('/register') ||
+    (IS_REGISTER_HOST_ONLY && location.pathname === '/');
   const isProfilePage = location.pathname.startsWith('/profile');
   const isAdminPage = location.pathname.startsWith('/admin');
   const isCopperPage = location.pathname.startsWith('/copper');
+
+  const crossHostRedirectUrl = React.useMemo(() => {
+    if (IS_MAIN_HOST_ONLY && REGISTER_BASE_URL && (isRegisterPage || isProfilePage)) {
+      return buildExternalUrl(REGISTER_BASE_URL, `${location.pathname}${location.search}${location.hash}`);
+    }
+    if (IS_REGISTER_HOST_ONLY && MAIN_BASE_URL && (isAdminPage || isCopperPage)) {
+      return buildExternalUrl(MAIN_BASE_URL, `${location.pathname}${location.search}${location.hash}`);
+    }
+    return null;
+  }, [isRegisterPage, isProfilePage, isAdminPage, isCopperPage, location.pathname, location.search, location.hash]);
+
+  useEffect(() => {
+    if (crossHostRedirectUrl) {
+      window.location.replace(crossHostRedirectUrl);
+    }
+  }, [crossHostRedirectUrl]);
 
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalType, setLegalModalType] = useState('privacy'); // 'privacy' | 'terms' | 'conduct'
@@ -397,9 +420,10 @@ export default function App() {
   const [selectedEventTrack, setSelectedEventTrack] = useState('');
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
 
-  // Initial loader states (dedicated sub-routes skip home splash slide)
+  // Initial loader states (dedicated sub-routes and separate register host skip home splash slide)
   const [isAppLoading, setIsAppLoading] = useState(
     () =>
+      !IS_REGISTER_HOST_ONLY &&
       !(
         location.pathname.startsWith('/register') ||
         location.pathname.startsWith('/profile') ||
@@ -890,6 +914,14 @@ export default function App() {
         navigate('/register');
       }
     } else {
+      if (IS_REGISTER_HOST_ONLY) {
+        if (MAIN_BASE_URL) {
+          window.location.assign(buildExternalUrl(MAIN_BASE_URL, targetSection ? `/#${targetSection}` : '/'));
+        } else {
+          window.scrollTo(scrollOpt);
+        }
+        return;
+      }
       if (isRegisterPage) {
         navigate('/', {
           onSwitched: () => {
@@ -1153,7 +1185,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 participantCode: participantPassCode,
                 eventName: activeEventData.label,
                 college: formCollege.trim(),
-                passUrl: 'https://srishti2-7.vercel.app/profile',
+                passUrl: getPublicProfileUrl(),
                 imageBase64: cardPng,
                 customMessage: customMsg
               })
@@ -1185,27 +1217,27 @@ See you at *SRISHTI 2.7*! 🚀`;
       window.history.scrollRestoration = 'manual';
     }
     window.scrollTo(0, 0);
-    if (!isProfilePage && !isAdminPage && !isCopperPage && !isRegisterPage) {
-      document.body.style.overflow = 'hidden';
-    }
-
-    // Use hardcoded FEST_EVENTS for the carousel since the DB lacks image and group columns
     setEventsLoaded(true);
 
-    // Initial artificial loading sequence
+    if (IS_REGISTER_HOST_ONLY || isProfilePage || isAdminPage || isCopperPage || isRegisterPage) {
+      document.body.style.overflow = 'auto';
+      return undefined;
+    }
+
+    document.body.style.overflow = 'hidden';
+
+    // Initial artificial loading sequence (Home showcase only)
     const loaderTimer = setTimeout(() => {
       setIsAppLoading(false);
       document.body.style.overflow = 'auto';
-      
+
       // Force scroll to top again just in case browser tried to snap to a hash
       window.scrollTo(0, 0);
-      
+
       // Refresh ScrollTrigger after the slide-up animation finishes (0.9s)
       setTimeout(() => {
         import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => {
           ScrollTrigger.refresh();
-          // GSAP sometimes tries to restore scroll position after refresh.
-          // Force scroll to top immediately after to override it.
           window.scrollTo(0, 0);
         });
       }, 950);
@@ -1405,24 +1437,26 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* 2. EVENTS SECTION — FlowingMenu */}
       <section id="events" className="events-flowing-section">
-        <FlowingMenu
-          items={liveEvents.map(ev => ({
-            link: '#',
-            text: ev.label,
-            image: ev.image,
-            tabId: ev.id
-          }))}
-          speed={12}
-          textColor="#ffffff"
-          bgColor="transparent"
-          marqueeBgColor="#ffffff"
-          marqueeTextColor="#0a0a0a"
-          borderColor="rgba(255, 255, 255, 0.08)"
-          onSelect={(tabId) => {
-            const ev = liveEvents.find(e => e.id === tabId);
-            if (ev) setSelectedEventDetails(ev);
-          }}
-        />
+        <Suspense fallback={null}>
+          <FlowingMenu
+            items={liveEvents.map(ev => ({
+              link: '#',
+              text: ev.label,
+              image: ev.image,
+              tabId: ev.id
+            }))}
+            speed={12}
+            textColor="#ffffff"
+            bgColor="transparent"
+            marqueeBgColor="#ffffff"
+            marqueeTextColor="#0a0a0a"
+            borderColor="rgba(255, 255, 255, 0.08)"
+            onSelect={(tabId) => {
+              const ev = liveEvents.find(e => e.id === tabId);
+              if (ev) setSelectedEventDetails(ev);
+            }}
+          />
+        </Suspense>
       </section>
 
       {/* Fun DodgeField Section - Hidden on mobile per user request */}
@@ -1431,42 +1465,46 @@ See you at *SRISHTI 2.7*! 🚀`;
           <h3 style={{ color: '#555', marginBottom: '1.5rem', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '2px', fontFamily: '"Inter", sans-serif' }}>
             Bonus Challenge
           </h3>
-          <BorderGlow
-            className="dodge-glow-wrapper"
-            edgeSensitivity={30}
-            glowColor="40 80 80"
-            backgroundColor="#120F17"
-            borderRadius={28}
-            glowRadius={40}
-            glowIntensity={1.0}
-            coneSpread={25}
-            animated={true}
-            colors={['#c084fc', '#f472b6', '#38bdf8']}
-          >
-            <div style={{ padding: '2em', width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <DodgeField
-                inkColor="#f5f5f5"
-                contrastColor="#18181b"
-                fieldHeight={240}
-                reach={120}
-                radius={200}
-                falloff={2}
-                fleeDuration={300}
-                returnDuration={620}
-                returnBounce={0.1}
-                axis="both"
-                wall="clamp"
-                patience={9999}
-                taunts={['Catch me']}
-                onCatch={() => alert('Caught it!')}
-              />
-            </div>
-          </BorderGlow>
+          <Suspense fallback={null}>
+            <BorderGlow
+              className="dodge-glow-wrapper"
+              edgeSensitivity={30}
+              glowColor="40 80 80"
+              backgroundColor="#120F17"
+              borderRadius={28}
+              glowRadius={40}
+              glowIntensity={1.0}
+              coneSpread={25}
+              animated={true}
+              colors={['#c084fc', '#f472b6', '#38bdf8']}
+            >
+              <div style={{ padding: '2em', width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                <DodgeField
+                  inkColor="#f5f5f5"
+                  contrastColor="#18181b"
+                  fieldHeight={240}
+                  reach={120}
+                  radius={200}
+                  falloff={2}
+                  fleeDuration={300}
+                  returnDuration={620}
+                  returnBounce={0.1}
+                  axis="both"
+                  wall="clamp"
+                  patience={9999}
+                  taunts={['Catch me']}
+                  onCatch={() => alert('Caught it!')}
+                />
+              </div>
+            </BorderGlow>
+          </Suspense>
         </section>
       )}
 
       {/* SPONSORS MOVING MARQUEE — On top of Gallery */}
-      <SponsorMarquee />
+      <Suspense fallback={null}>
+        <SponsorMarquee />
+      </Suspense>
 
       {/* 3. GALLERY SECTION — Moments of Srishti with PatternWaves Background */}
       <section 
@@ -1498,17 +1536,19 @@ See you at *SRISHTI 2.7*! 🚀`;
           }}
         >
           <SafeVisual>
-            <PatternWaves
-              preset="silk"
-              color="#38bdf8"
-              backgroundColor="#0a0a0a"
-              fade="edges"
-              fadeSize={0.4}
-              interactive={!isMobile}
-              cursorSize={50}
-              cursorStrength={0.5}
-              opacity={0.85}
-            />
+            <Suspense fallback={null}>
+              <PatternWaves
+                preset="silk"
+                color="#38bdf8"
+                backgroundColor="#0a0a0a"
+                fade="edges"
+                fadeSize={0.4}
+                interactive={!isMobile}
+                cursorSize={50}
+                cursorStrength={0.5}
+                opacity={0.85}
+              />
+            </Suspense>
           </SafeVisual>
         </div>
 
@@ -1534,28 +1574,36 @@ See you at *SRISHTI 2.7*! 🚀`;
             minHeight: '600px'
           }}
         >
-          <Masonry
-            items={GALLERY_ITEMS}
-            ease="power3.out"
-            duration={0.6}
-            stagger={0.05}
-            animateFrom="bottom"
-            scaleOnHover={true}
-            hoverScale={0.95}
-            blurToFocus={true}
-            colorShiftOnHover={true}
-          />
+          <Suspense fallback={null}>
+            <Masonry
+              items={GALLERY_ITEMS}
+              ease="power3.out"
+              duration={0.6}
+              stagger={0.05}
+              animateFrom="bottom"
+              scaleOnHover={true}
+              hoverScale={0.95}
+              blurToFocus={true}
+              colorShiftOnHover={true}
+            />
+          </Suspense>
         </div>
       </section>
 
       {/* FAQ SECTION — Below Gallery */}
-      <FAQSection onRegisterClick={() => navigateTo('register', 'register')} />
+      <Suspense fallback={null}>
+        <FAQSection onRegisterClick={() => navigateTo('register', 'register')} />
+      </Suspense>
 
       {/* Redesigned Srishti Footer */}
-      <SrishtiFooter 
-        onNavigate={navigateTo}
-        onOpenLegal={handleOpenLegal}
-      />
+      <Suspense fallback={null}>
+        <SrishtiFooter 
+          onNavigateHome={() => navigateTo('main', 'home')}
+          onNavigateGallery={() => navigateTo('main', 'gallery')}
+          onNavigateEvents={() => navigateTo('register', 'register')}
+          onOpenLegal={handleOpenLegal}
+        />
+      </Suspense>
 
     </div>
   );
@@ -1568,13 +1616,15 @@ See you at *SRISHTI 2.7*! 🚀`;
           <div className="section-eyebrow">OFFICIAL PORTAL // EDITION 2.7</div>
           <h2 className="section-heading">DELEGATE REGISTRATION</h2>
         </div>
-        <button
-          type="button"
-          className="register-nav-btn"
-          onClick={() => navigateTo('main', 'home')}
-        >
-          ← BACK TO HOME
-        </button>
+        {(!IS_REGISTER_HOST_ONLY || Boolean(MAIN_BASE_URL)) && (
+          <button
+            type="button"
+            className="register-nav-btn"
+            onClick={() => navigateTo('main', 'home')}
+          >
+            ← BACK TO HOME
+          </button>
+        )}
       </div>
 
       {!isAuthLoading && (!currentUserSession || !hasParticipantProfile) && (
@@ -1857,6 +1907,10 @@ See you at *SRISHTI 2.7*! 🚀`;
 
   const routeFallback = <div style={{ minHeight: '100vh', background: '#0a0a0a' }} />;
 
+  if (crossHostRedirectUrl) {
+    return routeFallback;
+  }
+
   if (isCopperPage) {
     return (
       <Suspense fallback={routeFallback}>
@@ -1888,50 +1942,54 @@ See you at *SRISHTI 2.7*! 🚀`;
       <Suspense fallback={null}>
         <CopperPrankEngine />
       </Suspense>
-      {/* INITIAL LOAD OVERLAY */}
-      <div 
-        className="initial-loader" 
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: '#0a0a0a',
-          zIndex: 99999,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          pointerEvents: isAppLoading ? 'auto' : 'none',
-          transition: 'transform 0.9s cubic-bezier(0.77, 0, 0.175, 1)',
-          transform: isAppLoading ? 'translateY(0)' : 'translateY(-100%)',
-          willChange: 'transform',
-          backfaceVisibility: 'hidden',
-          WebkitBackfaceVisibility: 'hidden',
-        }}
-      >
-        <div className="loader-logo-wrap" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
-          <img 
-            src="/assets/logo.png" 
-            alt="Srishti Logo" 
-            style={{ 
-              width: '80px', 
-              height: '80px', 
-              objectFit: 'contain',
-              background: 'transparent'
-            }} 
-          />
+      {/* INITIAL LOAD OVERLAY (Main showcase only) */}
+      {!IS_REGISTER_HOST_ONLY && (
+        <div 
+          className="initial-loader" 
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: '#0a0a0a',
+            zIndex: 99999,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: isAppLoading ? 'auto' : 'none',
+            transition: 'transform 0.9s cubic-bezier(0.77, 0, 0.175, 1)',
+            transform: isAppLoading ? 'translateY(0)' : 'translateY(-100%)',
+            willChange: 'transform',
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+          }}
+        >
+          <div className="loader-logo-wrap" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
+            <img 
+              src="/assets/logo.png" 
+              alt="Srishti Logo" 
+              style={{ 
+                width: '80px', 
+                height: '80px', 
+                objectFit: 'contain',
+                background: 'transparent'
+              }} 
+            />
+          </div>
+          <Suspense fallback={null}>
+            <SplitText
+              text="SRISHTI"
+              className="srishti-loader-title"
+              delay={70}
+              duration={0.65}
+              ease="power3.out"
+              splitType="chars"
+              from={{ opacity: 0, y: 25 }}
+              to={{ opacity: 1, y: 0 }}
+              useScrollTrigger={false}
+            />
+          </Suspense>
         </div>
-        <SplitText
-          text="SRISHTI"
-          className="srishti-loader-title"
-          delay={70}
-          duration={0.65}
-          ease="power3.out"
-          splitType="chars"
-          from={{ opacity: 0, y: 25 }}
-          to={{ opacity: 1, y: 0 }}
-          useScrollTrigger={false}
-        />
-      </div>
+      )}
 
       {/* Main App Content that slides up */}
       <div
@@ -1945,36 +2003,42 @@ See you at *SRISHTI 2.7*! 🚀`;
         {/* Main Single Page and Separate Registration Page routing */}
         <Routes>
           <Route path="/" element={
-            <>
-              {/* Fixed full-screen CursorGrid background for Home Page */}
-              <div
-                style={{
-                  position: 'fixed',
-                  inset: 0,
-                  zIndex: 0,
-                  pointerEvents: 'none',
-                }}
-              >
-                <div style={{ width: '100%', height: '100%', pointerEvents: 'auto' }}>
-                  <CursorGrid
-                    cellSize={70}
-                    color="#38bdf8"
-                    radius={160}
-                    falloff="smooth"
-                    holdTime={350}
-                    fadeDuration={900}
-                    lineWidth={1}
-                    maxOpacity={0.7}
-                    fillOpacity={0.04}
-                    gridOpacity={0.04}
-                    cellRadius={0}
-                    clickPulse
-                    pulseSpeed={650}
-                  />
+            IS_REGISTER_HOST_ONLY ? (
+              <Navigate to="/register" replace />
+            ) : (
+              <>
+                {/* Fixed full-screen CursorGrid background for Home Page */}
+                <div
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: 0,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div style={{ width: '100%', height: '100%', pointerEvents: 'auto' }}>
+                    <Suspense fallback={null}>
+                      <CursorGrid
+                        cellSize={70}
+                        color="#38bdf8"
+                        radius={160}
+                        falloff="smooth"
+                        holdTime={350}
+                        fadeDuration={900}
+                        lineWidth={1}
+                        maxOpacity={0.7}
+                        fillOpacity={0.04}
+                        gridOpacity={0.04}
+                        cellRadius={0}
+                        clickPulse
+                        pulseSpeed={650}
+                      />
+                    </Suspense>
+                  </div>
                 </div>
-              </div>
-              {mainSinglePageContent}
-            </>
+                {mainSinglePageContent}
+              </>
+            )
           } />
           <Route path="/register" element={
             <>
@@ -2827,14 +2891,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '280px' : 'auto' }}>
                       <div style={{ width: '100%', maxWidth: '750px', height: isMobile ? '100%' : '85vh', maxHeight: '850px', position: 'relative' }}>
                         <SafeVisual>
-                          <MorphSlider
-                            items={sliderItems}
-                            transition="melt"
-                            intensity={0.55}
-                            aberration={0.35}
-                            drift={0.4}
-                            autoplay={false}
-                          />
+                          <Suspense fallback={null}>
+                            <MorphSlider
+                              items={sliderItems}
+                              transition="melt"
+                              intensity={0.55}
+                              aberration={0.35}
+                              drift={0.4}
+                              autoplay={false}
+                            />
+                          </Suspense>
                         </SafeVisual>
                       </div>
                     </div>
@@ -2845,13 +2911,15 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <div style={{ position: 'fixed', inset: 0, zIndex: 100000, background: '#0a0a0a', overflowY: isMobile ? 'auto' : 'hidden' }}>
                   <div style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}>
                     <SafeVisual>
-                      <Silk 
-                        dpr={isMobile ? [1, 1] : [1, 2]} 
-                        speed={isMobile ? 3 : 5} 
-                        scale={1.2}
-                        noiseIntensity={1.0}
-                        color="#0a192f"
-                      />
+                      <Suspense fallback={null}>
+                        <Silk 
+                          dpr={isMobile ? [1, 1] : [1, 2]} 
+                          speed={isMobile ? 3 : 5} 
+                          scale={1.2}
+                          noiseIntensity={1.0}
+                          color="#0a192f"
+                        />
+                      </Suspense>
                     </SafeVisual>
                   </div>
                   <button 
@@ -2952,17 +3020,18 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
             )
           } />
-          <Route path="/copper" element={<CopperDashboard />} />
+          <Route path="/copper" element={<Suspense fallback={routeFallback}><CopperDashboard /></Suspense>} />
           <Route path="/events" element={<Navigate to="/register" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to={IS_REGISTER_HOST_ONLY ? '/register' : '/'} replace />} />
         </Routes>
       </div>
 
       {/* Selected Event Details Modal - StaggeredMenu Side Panel */}
-      <StaggeredMenu
-        position="right"
-        hideToggleButton={true}
-        isOpen={!!selectedEventDetails}
+      <Suspense fallback={null}>
+        <StaggeredMenu
+          position="right"
+          hideToggleButton={true}
+          isOpen={!!selectedEventDetails}
         onClose={() => setSelectedEventDetails(null)}
         refreshTrigger={selectedEventDetails?.id}
         items={selectedEventDetails ? [
@@ -3088,6 +3157,7 @@ See you at *SRISHTI 2.7*! 🚀`;
         logoUrl="/assets/logo.png"
         isFixed={true}
       />
+      </Suspense>
 
       {/* Supreme Global Floating Nav (Dock) */}
       <div 
@@ -3107,8 +3177,12 @@ See you at *SRISHTI 2.7*! 🚀`;
         <div style={{ pointerEvents: 'auto', display: 'flex', justifyContent: 'center', width: '100%' }}>
           <Dock 
             items={[
-              { icon: <FiHome size={20} />, label: 'Home', onClick: () => { setActiveTourStep(null); navigateTo('main', 'home'); } },
-              { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => { setActiveTourStep(null); navigateTo('main', 'gallery'); } },
+              ...(!IS_REGISTER_HOST_ONLY || Boolean(MAIN_BASE_URL)
+                ? [
+                    { icon: <FiHome size={20} />, label: 'Home', onClick: () => { setActiveTourStep(null); navigateTo('main', 'home'); } },
+                    { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => { setActiveTourStep(null); navigateTo('main', 'gallery'); } },
+                  ]
+                : []),
               { icon: <FiCalendar size={20} />, label: 'Register', onClick: () => { setActiveTourStep(null); navigate('/register'); } },
               { icon: <FiUserPlus size={20} />, label: 'Profile', onClick: () => { setActiveTourStep(null); navigate('/profile'); } },
             ]}
@@ -3119,21 +3193,27 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       </div>
 
-      {/* Guided First-Time User Spotlight Tour */}
-      <SpotlightTour 
-        onStepChange={setActiveTourStep}
-        onNavigateToHome={() => { setActiveTourStep(null); navigateTo('main', 'home'); }}
-        onNavigateToExperience={() => { setActiveTourStep(null); navigateTo('main', 'gallery'); }}
-        onNavigateToEvents={() => { setActiveTourStep(null); navigate('/register'); }}
-        onNavigateToProfile={() => { setActiveTourStep(null); navigate('/profile'); }}
-      />
+      {/* Guided First-Time User Spotlight Tour (Main showcase only) */}
+      {!IS_REGISTER_HOST_ONLY && (
+        <Suspense fallback={null}>
+          <SpotlightTour 
+            onStepChange={setActiveTourStep}
+            onNavigateToHome={() => { setActiveTourStep(null); navigateTo('main', 'home'); }}
+            onNavigateToExperience={() => { setActiveTourStep(null); navigateTo('main', 'gallery'); }}
+            onNavigateToEvents={() => { setActiveTourStep(null); navigate('/register'); }}
+            onNavigateToProfile={() => { setActiveTourStep(null); navigate('/profile'); }}
+          />
+        </Suspense>
+      )}
 
       {/* Legal & Policy Modal */}
-      <LegalModal 
-        isOpen={legalModalOpen} 
-        onClose={() => setLegalModalOpen(false)} 
-        type={legalModalType} 
-      />
+      <Suspense fallback={null}>
+        <LegalModal 
+          isOpen={legalModalOpen} 
+          onClose={() => setLegalModalOpen(false)} 
+          type={legalModalType} 
+        />
+      </Suspense>
 
       {/* Modern In-App Srishti Notice & Alert Dialog */}
       <SrishtiNoticeModal

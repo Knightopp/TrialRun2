@@ -2,6 +2,7 @@ import React, { createContext, memo, useCallback, useContext, useEffect, useRef,
 import { useLocation, useNavigate } from 'react-router-dom';
 import GradientASCII from './GradientASCII';
 import SafeVisual from './SafeVisual';
+import { getExternalHostUrl } from '../utils/appHosts';
 
 const TransitionContext = createContext(null);
 
@@ -130,6 +131,12 @@ export function AsciiTransitionProvider({ children }) {
     if (switchedRef.current || phaseRef.current !== 'rising') return;
     switchedRef.current = true;
     const req = pendingRef.current;
+    if (req?.externalUrl) {
+      phaseRef.current = 'holding';
+      setPhase('holding');
+      window.location.assign(req.externalUrl);
+      return;
+    }
     if (req) {
       const { to, options } = req;
       const navOpts = {
@@ -165,11 +172,43 @@ export function AsciiTransitionProvider({ children }) {
 
   const transitionNavigate = useCallback(
     (to, options = {}) => {
-      const targetStr = typeof to === 'string' ? to : to?.pathname || '/';
+      const targetStr =
+        typeof to === 'string'
+          ? to
+          : `${to?.pathname || '/'}${to?.search || ''}${to?.hash || ''}`;
       const targetPath = targetStr.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
       const currentPath = (location.pathname || '/').replace(/\/+$/, '') || '/';
       const isProfileTarget = targetPath === '/profile';
-      const isEventsTarget = targetPath === '/register';
+      const isEventsTarget = targetPath === '/register' || targetPath.startsWith('/register/') || targetPath === '/events';
+      const externalUrl = getExternalHostUrl(targetStr);
+
+      if (externalUrl) {
+        const reduceMotion =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        if (reduceMotion || (!isProfileTarget && !isEventsTarget)) {
+          window.location.assign(externalUrl);
+          return;
+        }
+        if (phaseRef.current !== 'idle') return;
+        clearTimers();
+        switchedRef.current = false;
+        pendingRef.current = { to: targetStr, externalUrl, options };
+        setCurtainVariant(isEventsTarget ? 'blue' : 'mono');
+        phaseRef.current = 'prewarm';
+        setPhase('prewarm');
+
+        const riseId = setTimeout(() => {
+          phaseRef.current = 'rising';
+          setPhase('rising');
+          const safetyId = setTimeout(() => {
+            completeCoverAndSwitch();
+          }, 2300);
+          timersRef.current.push(safetyId);
+        }, 120);
+        timersRef.current.push(riseId);
+        return;
+      }
 
       // Only run the ASCII curtain transition when switching into Profile (/profile) or Events (/register)
       if (targetPath === currentPath || (!isProfileTarget && !isEventsTarget)) {

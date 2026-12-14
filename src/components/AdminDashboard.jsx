@@ -18,6 +18,7 @@ const CertificateGenerator = lazy(() => import('./CertificateGenerator'));
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
 import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
+import { getPublicProfileUrl } from '../utils/appHosts';
 import './AdminDashboard.css';
 
 // Live fest events are fetched directly from Supabase events table
@@ -937,9 +938,8 @@ See you at *SRISHTI 2.7*! 🚀`;
       return;
     }
 
-    // Always link to the live production website!
-    const liveProductionUrl = 'https://srishti2-7.vercel.app';
-    const profileLink = `${liveProductionUrl}/profile`;
+    // Always link to the configured Registration/Profile host URL!
+    const profileLink = getPublicProfileUrl();
 
     // Clean Indian phone number: strip non-digits, ensure 91 prefix
     let cleanPhone = String(phone).replace(/\D/g, '');

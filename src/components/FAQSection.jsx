@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FiChevronDown, FiArrowRight } from 'react-icons/fi';
+import { getRegisterHref } from '../utils/appHosts';
 import './FAQSection.css';
 
 const FAQS_DATA = [
@@ -139,7 +140,7 @@ export default function FAQSection({ onRegisterClick }) {
                 <FiArrowRight size={15} />
               </button>
             ) : (
-              <a href="/register/" className="faq-btn-primary">
+              <a href={getRegisterHref('/register')} className="faq-btn-primary">
                 <span>Register for Events</span>
                 <FiArrowRight size={15} />
               </a>
