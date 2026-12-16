@@ -14,11 +14,11 @@ const FAQS_DATA = [
   },
   {
     q: 'Can I register for multiple competitions?',
-    a: 'Yes! You can register for multiple events as long as their scheduled timings and venues do not overlap. The fest schedule is optimized across both days to allow multidisciplinary participation.'
+    a: 'Yes! You can register for multiple events as long as their scheduled timings and venues do not overlap. The fest schedule is optimized to allow multidisciplinary participation.'
   },
   {
     q: 'What are the dates, timing, and venue for Srishti 2.7?',
-    a: 'Srishti 2.7 will take place on December 6 & 7, 2026 at the historic St. Thomas College (Autonomous) Campus in Thrissur, Kerala. Gates open at 8:30 AM on both days.'
+    a: 'Srishti 2.7 is a single-day fest taking place on January 8, 2027 at St. Thomas College (Autonomous) Campus in Thrissur, Kerala. Gates open at 8:30 AM.'
   },
   {
     q: 'What awards and certificates will be presented?',

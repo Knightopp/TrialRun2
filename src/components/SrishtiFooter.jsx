@@ -241,7 +241,7 @@ export default function SrishtiFooter({
       {/* Bottom Bar: Copyright on Left, Built by Abhiram C S & Ansel R Williams on Right */}
       <div className="footer-bottom-bar">
         <div className="footer-copyright-left">
-          <span>EDITION 2.7 • DEC 6 &amp; 7</span>
+          <span>EDITION 2.7 • JAN 8</span>
           <span className="footer-bottom-divider">|</span>
           <span>© 2026 SRISHTI. ALL RIGHTS RESERVED.</span>
         </div>

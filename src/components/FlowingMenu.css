@@ -94,6 +94,35 @@
   padding: 0 1vw;
 }
 
+.menu__prize-pill {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: clamp(0.62rem, 0.9vw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.marquee .marquee__prize-pill {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: clamp(0.66rem, 0.95vw, 0.82rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.78rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.28);
+  background: rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  line-height: 1;
+}
+
 .marquee__img {
   width: 180px;
   height: 60px;

@@ -5,10 +5,10 @@ import './AccordionGallery.css';
 
 const DEFAULT_ITEMS = [
   { image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop', label: 'TRACE BOT', link: '#' },
-  { image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop', label: 'TREASURE HUNT', link: '#' },
-  { image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', label: 'CODING & DEBUGGING', link: '#' },
-  { image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop', label: 'AI WEBSITE MAKING', link: '#' },
-  { image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', label: 'HACKATHON', link: '#' }
+  { image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop', label: 'HIEST & SEEK', link: '#' },
+  { image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', label: 'CODEX', link: '#' },
+  { image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop', label: 'INQUIZITIVE', link: '#' },
+  { image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', label: 'RELAY CODING', link: '#' }
 ];
 
 const AccordionGallery = ({

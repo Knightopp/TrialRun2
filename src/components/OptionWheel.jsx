@@ -3,16 +3,11 @@ import './OptionWheel.css';
 
 const DEFAULT_ITEMS = [
   'TRACE BOT',
-  'TREASURE HUNT',
-  'CODING & DEBUGGING',
-  'AI WEBSITE MAKING',
-  'BLIND CODING',
-  'IDEATHON',
+  'HIEST & SEEK',
+  'CODEX',
+  'RELAY CODING',
   'WALTZ',
-  'MINDGAME',
-  'IT QUIZ',
-  'FACE PAINTING',
-  'HACKATHON'
+  'INQUIZITIVE'
 ];
 
 const OptionWheel = ({

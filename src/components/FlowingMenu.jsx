@@ -33,7 +33,7 @@ function FlowingMenu({
   );
 }
 
-function MenuItem({ link, text, image, speed, textColor, marqueeBgColor, marqueeTextColor, borderColor, onSelect, tabId }) {
+function MenuItem({ link, text, image, prizePool, speed, textColor, marqueeBgColor, marqueeTextColor, borderColor, onSelect, tabId }) {
   const itemRef = useRef(null);
   const marqueeRef = useRef(null);
   const marqueeInnerRef = useRef(null);
@@ -150,6 +150,9 @@ function MenuItem({ link, text, image, speed, textColor, marqueeBgColor, marquee
         style={{ color: textColor, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem' }}
       >
         {text}
+        {prizePool && (
+          <span className="menu__prize-pill">{prizePool}</span>
+        )}
         <FiArrowUpRight style={{ opacity: 0.5, fontSize: '0.8em' }} />
       </a>
       <div className="marquee" ref={marqueeRef} style={{ backgroundColor: marqueeBgColor }}>
@@ -158,6 +161,9 @@ function MenuItem({ link, text, image, speed, textColor, marqueeBgColor, marquee
             {[...Array(repetitions)].map((_, idx) => (
               <div className="marquee__part" key={idx} style={{ color: marqueeTextColor, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <span>{text}</span>
+                {prizePool && (
+                  <span className="marquee__prize-pill">{prizePool}</span>
+                )}
                 <FiArrowUpRight style={{ opacity: 0.5, fontSize: '0.8em' }} />
                 <div className="marquee__img" style={{ backgroundImage: `url(${image})` }} />
               </div>

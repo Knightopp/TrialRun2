@@ -7,7 +7,7 @@ import {
   FiTrash2, FiDownload, FiEye, FiRefreshCw, FiShield, 
   FiCheck, FiX, FiActivity, FiPhone, FiMail, FiBookOpen, 
   FiAlertCircle, FiLayers, FiUserCheck, FiAward, FiMapPin, FiLock,
-  FiStar, FiUploadCloud, FiExternalLink, FiFileText
+  FiStar, FiUploadCloud, FiExternalLink, FiFileText, FiImage
 } from 'react-icons/fi';
 import { useTransitionNavigate } from './AsciiPageTransition';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
@@ -15,9 +15,11 @@ import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
 const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
 const CertificateGenerator = lazy(() => import('./CertificateGenerator'));
+import AdminImageDropzone from './AdminImageDropzone';
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
 import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
+import { fetchGalleryItems, createGalleryItem, updateGalleryItem, deleteGalleryItem } from '../utils/mediaStore';
 import { getPublicProfileUrl } from '../utils/appHosts';
 import './AdminDashboard.css';
 
@@ -68,6 +70,11 @@ export default function AdminDashboard() {
   const [sponsorWebsite, setSponsorWebsite] = useState('');
   const [sponsorUploadError, setSponsorUploadError] = useState('');
   const [isSponsorSubmitting, setIsSponsorSubmitting] = useState(false);
+
+  // Gallery Management State (Admin-only, synced with Supabase public.gallery_items + fest-media storage)
+  const [galleryItems, setGalleryItems] = useState([]);
+  const [newGalleryTitle, setNewGalleryTitle] = useState('');
+  const [newGalleryHeight, setNewGalleryHeight] = useState(380);
 
   // Search & filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -322,8 +329,9 @@ See you at *SRISHTI 2.7*! 🚀`;
           label: ev.name || ev.event_code,
           category: ev.category || 'TECHNICAL',
           venue: ev.venue || 'Campus Venue',
-          date: ev.date || '2026-12-10',
-          time: ev.start_time ? `${ev.start_time} - ${ev.end_time || ''}` : '10:00 AM'
+          date: ev.date || '2027-01-08',
+          time: ev.start_time ? `${String(ev.start_time).substring(0, 5)}${ev.end_time ? ` - ${String(ev.end_time).substring(0, 5)}` : ''}` : '10:00 AM',
+          prize_pool: ev.prize_pool || 'Prize Pool Updating'
         }));
         setEvents(loadedEvents);
       } else if (evErr) {
@@ -422,10 +430,15 @@ See you at *SRISHTI 2.7*! 🚀`;
         if (logs) setAuditLogs(logs);
       } catch (_) {}
 
-      // 9. Fetch Sponsors
+      // 9. Fetch Sponsors & Gallery Items
       try {
         const spData = await fetchSponsors();
         if (spData) setSponsorsList(spData);
+      } catch (_) {}
+
+      try {
+        const gData = await fetchGalleryItems();
+        if (Array.isArray(gData)) setGalleryItems(gData);
       } catch (_) {}
 
     } catch (err) {
@@ -1216,7 +1229,7 @@ See you at *SRISHTI 2.7*! 🚀`;
         name: eventFormData.name.trim(),
         category: eventFormData.category?.trim() || 'TECHNICAL',
         venue: eventFormData.venue?.trim() || 'Campus Venue',
-        date: eventFormData.date || new Date().toISOString().split('T')[0],
+        date: eventFormData.date || '2027-01-08',
         start_time: eventFormData.start_time ? `${eventFormData.start_time}:00`.substring(0, 8) : '10:00:00',
         end_time: eventFormData.end_time ? `${eventFormData.end_time}:00`.substring(0, 8) : '12:00:00',
         capacity: eventFormData.capacity ? Number(eventFormData.capacity) : null,
@@ -1225,6 +1238,10 @@ See you at *SRISHTI 2.7*! 🚀`;
         registration_type: regType,
         max_team_size: isTeamOrBoth ? (Math.max(2, Number(eventFormData.max_team_size) || 4)) : 1,
         is_spot_registration_enabled: eventFormData.is_spot_registration_enabled !== undefined ? Boolean(eventFormData.is_spot_registration_enabled) : true,
+        prize_pool: (eventFormData.prize_pool || '').trim() || 'Prize Pool Updating',
+        banner_url: (eventFormData.banner_url || '').trim() || null,
+        rules_image_url: (eventFormData.rules_image_url || '').trim() || null,
+        rules_text: (eventFormData.rules_text || '').trim() || null,
       };
 
       // Save coordinators locally and broadcast live update
@@ -1968,6 +1985,18 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <FiMapPin />
                 <span>Audit & Location Logs</span>
                 <span className="admin-tab-counter">{auditLogs.length}</span>
+              </button>
+            )}
+
+            {/* Gallery Manager (Admin only) */}
+            {adminRole === 'admin' && (
+              <button
+                onClick={() => { setActiveTab('gallery'); setSearchQuery(''); }}
+                className={`admin-tab-item ${activeTab === 'gallery' ? 'active' : ''}`}
+              >
+                <FiImage />
+                <span>Gallery</span>
+                <span className="admin-tab-counter">{galleryItems.length}</span>
               </button>
             )}
 
@@ -3128,7 +3157,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       name: '',
                       category: 'TECHNICAL',
                       venue: '',
-                      date: '2026-12-10',
+                      date: '2027-01-08',
                       start_time: '10:00',
                       end_time: '12:00',
                       capacity: 60,
@@ -3137,6 +3166,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                       registration_type: 'individual',
                       max_team_size: 1,
                       is_spot_registration_enabled: true,
+                      prize_pool: 'Prize Pool Updating',
+                      banner_url: '',
+                      rules_image_url: '',
+                      rules_text: '',
                       coordinators: [{ name: '', phone: '' }, { name: '', phone: '' }]
                     });
                     setModalType('addEvent');
@@ -3210,7 +3243,26 @@ See you at *SRISHTI 2.7*! 🚀`;
                         <FiMapPin />
                         <span>{ev.venue || 'Campus Venue'}</span>
                       </div>
+                      <div className="admin-event-meta-item">
+                        <FiAward />
+                        <span style={{ color: '#fbbf24', fontWeight: 600 }}>{ev.prize_pool || 'Prize Pool Updating'}</span>
+                      </div>
                     </div>
+
+                    {(ev.banner_url || ev.rules_image_url) && (
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem' }}>
+                        {ev.banner_url && (
+                          <div style={{ flex: 1, fontSize: '0.7rem', color: '#38bdf8', background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.2)', borderRadius: '6px', padding: '0.3rem 0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <FiImage size={12} /> Banner Uploaded
+                          </div>
+                        )}
+                        {ev.rules_image_url && (
+                          <div style={{ flex: 1, fontSize: '0.7rem', color: '#34d399', background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: '6px', padding: '0.3rem 0.5rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <FiFileText size={12} /> Rules Uploaded
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Event Coordinators Preview */}
                     <div style={{
@@ -3298,7 +3350,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 name: ev.name || ev.label || '',
                                 category: ev.category || 'TECHNICAL',
                                 venue: ev.venue || '',
-                                date: ev.date || '2026-12-10',
+                                date: ev.date || '2027-01-08',
                                 start_time: ev.start_time ? String(ev.start_time).substring(0, 5) : '10:00',
                                 end_time: ev.end_time ? String(ev.end_time).substring(0, 5) : '12:00',
                                 capacity: ev.capacity ?? 60,
@@ -3307,6 +3359,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 registration_type: ev.registration_type || 'individual',
                                 max_team_size: ev.max_team_size || 1,
                                 is_spot_registration_enabled: ev.is_spot_registration_enabled !== false,
+                                prize_pool: ev.prize_pool || 'Prize Pool Updating',
+                                banner_url: ev.banner_url || '',
+                                rules_image_url: ev.rules_image_url || '',
+                                rules_text: ev.rules_text || '',
                                 coordinators: coords && coords.length > 0 ? coords : [{ name: '', phone: '' }, { name: '', phone: '' }]
                               });
                               setModalType('editEvent');
@@ -4556,6 +4612,222 @@ See you at *SRISHTI 2.7*! 🚀`;
         )}
 
         {/* ========================================================================= */}
+        {/* TAB: GALLERY MANAGER (ADMIN ONLY — DRAG & DROP CLOUD UPLOAD) */}
+        {/* ========================================================================= */}
+        {activeTab === 'gallery' && adminRole === 'admin' && (
+          <div className="admin-tab-pane">
+            <div className="admin-action-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+              <div>
+                <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <FiImage style={{ color: '#38bdf8' }} /> Moments of Srishti Gallery ({galleryItems.length})
+                </h2>
+                <p style={{ margin: '0.35rem 0 0', color: '#94a3b8', fontSize: '0.9rem' }}>
+                  Drag &amp; drop photos from any PC. Changes sync live to Supabase Storage and appear for all visitors.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const refreshed = await fetchGalleryItems();
+                    setGalleryItems(refreshed);
+                    showToast('Gallery synced from cloud', 'info');
+                  } catch (err) {
+                    showToast(err.message || 'Could not reload gallery', 'error');
+                  }
+                }}
+                className="admin-btn admin-btn-secondary"
+              >
+                <FiRefreshCw /> Refresh Gallery
+              </button>
+            </div>
+
+            <div style={{
+              background: '#0d0e13',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              marginBottom: '1.75rem'
+            }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: '0.85rem', marginBottom: '0.9rem' }}>
+                <div className="admin-form-group" style={{ marginBottom: 0 }}>
+                  <label>Default Caption (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Opening Keynote / Coding Arena"
+                    value={newGalleryTitle}
+                    onChange={(e) => setNewGalleryTitle(e.target.value)}
+                    className="admin-form-control"
+                  />
+                </div>
+                <div className="admin-form-group" style={{ marginBottom: 0 }}>
+                  <label>Tile Height (px)</label>
+                  <select
+                    value={newGalleryHeight}
+                    onChange={(e) => setNewGalleryHeight(Number(e.target.value))}
+                    className="admin-select"
+                  >
+                    <option value={260}>Short (260px)</option>
+                    <option value={380}>Medium (380px)</option>
+                    <option value={480}>Tall (480px)</option>
+                    <option value={580}>Extra Tall (580px)</option>
+                  </select>
+                </div>
+              </div>
+
+              <AdminImageDropzone
+                folder="gallery"
+                multiple={true}
+                allowUrlInput={false}
+                hint="Drop one or multiple photos from your PC — uploaded straight to Supabase 'fest-media' (Admin only)"
+                onUploadedFiles={async (uploadedList) => {
+                  try {
+                    let nextOrder = galleryItems.reduce((mx, item) => Math.max(mx, Number(item.display_order || 0)), 0) + 1;
+                    for (const fileObj of uploadedList) {
+                      const cleanName = newGalleryTitle.trim() || fileObj.fileName.replace(/\.[^.]+$/, '');
+                      await createGalleryItem({
+                        img: fileObj.url,
+                        title: cleanName,
+                        height: newGalleryHeight,
+                        display_order: nextOrder++
+                      });
+                    }
+                    const refreshed = await fetchGalleryItems();
+                    setGalleryItems(refreshed);
+                    setNewGalleryTitle('');
+                    showToast(`Added ${uploadedList.length} photo(s) to Gallery!`, 'success');
+                  } catch (err) {
+                    showToast(err?.message || 'Failed to save uploaded photos to gallery table', 'error');
+                  }
+                }}
+              />
+            </div>
+
+            {galleryItems.length === 0 ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '3.5rem 1.5rem',
+                background: '#121217',
+                borderRadius: '16px',
+                border: '1px dashed rgba(255, 255, 255, 0.15)',
+                color: '#94a3b8'
+              }}>
+                No gallery photos yet. Drag &amp; drop photos above to publish them to the homepage.
+              </div>
+            ) : (
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                gap: '1.1rem'
+              }}>
+                {galleryItems.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      background: '#0d0e13',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      borderRadius: '14px',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      flexDirection: 'column'
+                    }}
+                  >
+                    <div style={{ height: '160px', width: '100%', background: '#050507', position: 'relative' }}>
+                      <img
+                        src={item.img}
+                        alt={item.title || `Gallery ${idx + 1}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                      <span style={{
+                        position: 'absolute',
+                        top: '8px',
+                        left: '8px',
+                        background: 'rgba(0,0,0,0.75)',
+                        color: '#e4e4e7',
+                        fontSize: '0.68rem',
+                        fontFamily: 'var(--font-mono)',
+                        padding: '0.15rem 0.45rem',
+                        borderRadius: '4px'
+                      }}>
+                        #{idx + 1} • {item.height || 360}px
+                      </span>
+                    </div>
+
+                    <div style={{ padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      <input
+                        type="text"
+                        defaultValue={item.title || ''}
+                        placeholder="Photo title..."
+                        className="admin-form-control"
+                        style={{ fontSize: '0.8rem', padding: '0.45rem 0.6rem' }}
+                        onBlur={async (e) => {
+                          const nextTitle = e.target.value.trim();
+                          if (nextTitle !== (item.title || '')) {
+                            try {
+                              await updateGalleryItem(item.id, { title: nextTitle });
+                              setGalleryItems(prev => prev.map(g => (g.id === item.id ? { ...g, title: nextTitle } : g)));
+                              showToast('Gallery caption updated', 'success');
+                            } catch (err) {
+                              showToast(err.message || 'Update failed', 'error');
+                            }
+                          }
+                        }}
+                      />
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                        <select
+                          value={item.height || 360}
+                          onChange={async (e) => {
+                            const nextH = Number(e.target.value);
+                            try {
+                              await updateGalleryItem(item.id, { height: nextH });
+                              setGalleryItems(prev => prev.map(g => (g.id === item.id ? { ...g, height: nextH } : g)));
+                              showToast('Tile height updated', 'success');
+                            } catch (err) {
+                              showToast(err.message || 'Height update failed', 'error');
+                            }
+                          }}
+                          className="admin-select"
+                          style={{ fontSize: '0.75rem', padding: '0.35rem 0.5rem', flex: 1 }}
+                        >
+                          <option value={250}>250px</option>
+                          <option value={300}>300px</option>
+                          <option value={350}>350px</option>
+                          <option value={400}>400px</option>
+                          <option value={450}>450px</option>
+                          <option value={500}>500px</option>
+                          <option value={550}>550px</option>
+                          <option value={600}>600px</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm('Delete this photo from the live Gallery?')) return;
+                            try {
+                              await deleteGalleryItem(item.id);
+                              setGalleryItems(prev => prev.filter(g => g.id !== item.id));
+                              showToast('Photo removed from Gallery', 'info');
+                            } catch (err) {
+                              showToast(err.message || 'Delete failed', 'error');
+                            }
+                          }}
+                          className="admin-btn admin-btn-danger admin-btn-sm"
+                          style={{ padding: '0.35rem 0.55rem' }}
+                          title="Delete Photo"
+                        >
+                          <FiTrash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ========================================================================= */}
         {/* TAB: BULK CERTIFICATE GENERATOR */}
         {/* ========================================================================= */}
         {activeTab === 'certificates' && adminRole === 'admin' && (
@@ -4859,7 +5131,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                   <input
                     type="date"
                     required
-                    value={eventFormData.date || '2026-12-10'}
+                    value={eventFormData.date || '2027-01-08'}
                     onChange={e => setEventFormData({ ...eventFormData, date: e.target.value })}
                     className="admin-form-control"
                   />
@@ -4962,6 +5234,57 @@ See you at *SRISHTI 2.7*! 🚀`;
                     />
                   </div>
                 )}
+              </div>
+
+              {/* Prize Pool & Media (Banner + Rules Page) */}
+              <div className="admin-form-group" style={{ marginTop: '1rem' }}>
+                <label>Prize Pool Label (Visible on Event List Banner &amp; Details)</label>
+                <input
+                  type="text"
+                  value={eventFormData.prize_pool || ''}
+                  onChange={e => setEventFormData({ ...eventFormData, prize_pool: e.target.value })}
+                  className="admin-form-control"
+                  placeholder="e.g. ₹15,000 or Prize Pool Updating"
+                />
+              </div>
+
+              <div style={{
+                marginTop: '1rem',
+                padding: '1rem',
+                background: 'rgba(255, 255, 255, 0.025)',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '1rem'
+              }}>
+                <AdminImageDropzone
+                  label="Event Banner / Poster Image (Drag & Drop from PC)"
+                  folder="banners"
+                  value={eventFormData.banner_url || ''}
+                  onChange={(url) => setEventFormData(prev => ({ ...prev, banner_url: url }))}
+                  hint="Shown on main event list marquee, registration cards, drawer & poster slide"
+                />
+
+                <AdminImageDropzone
+                  label="Rules Page Image / Poster (Drag & Drop from PC)"
+                  folder="rules"
+                  value={eventFormData.rules_image_url || ''}
+                  onChange={(url) => setEventFormData(prev => ({ ...prev, rules_image_url: url }))}
+                  hint="Shown on the 'Rules' slide in registration and in 'View Poster & Rules'"
+                />
+
+                <div className="admin-form-group" style={{ marginBottom: 0 }}>
+                  <label>Event Rules &amp; Guidelines Text (Optional)</label>
+                  <textarea
+                    rows={3}
+                    value={eventFormData.rules_text || ''}
+                    onChange={e => setEventFormData({ ...eventFormData, rules_text: e.target.value })}
+                    className="admin-form-control"
+                    placeholder="Enter competition rules, round details, or judging criteria (visible in View Poster & Rules)..."
+                    style={{ resize: 'vertical' }}
+                  />
+                </div>
               </div>
 
               {/* Event Coordinators Section */}

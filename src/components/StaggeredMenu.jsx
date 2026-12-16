@@ -529,9 +529,20 @@ export const StaggeredMenu = ({
               <ul className="sm-socials-list" role="list">
                 {cachedSocialItems.map((s, i) => (
                   <li key={i} className="sm-socials-item">
-                    <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
-                      {s.label}
-                    </a>
+                    {s.onClick ? (
+                      <button
+                        type="button"
+                        onClick={s.onClick}
+                        className="sm-socials-link"
+                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                      >
+                        {s.label}
+                      </button>
+                    ) : (
+                      <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
+                        {s.label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

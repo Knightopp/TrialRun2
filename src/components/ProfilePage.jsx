@@ -271,13 +271,13 @@ export default function ProfilePage() {
     if (/cultural|waltz|dance|music|art/.test(hay)) {
       return { label: 'CULTURAL', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiMusic size={15} /> };
     }
-    if (/treasure|hunt|mind|quiz|puzzle|fun/.test(hay)) {
+    if (/treasure|hunt|hiest|seek|mind|quiz|inquizitive|puzzle|fun/.test(hay)) {
       return { label: 'ARENA', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiCompass size={15} /> };
     }
     if (/hack|ai|ideathon/.test(hay)) {
       return { label: 'HACKATHON', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiZap size={15} /> };
     }
-    if (/code|coding|debug|sprint|relay/.test(hay)) {
+    if (/code|codex|coding|debug|sprint|relay/.test(hay)) {
       return { label: 'TECH', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiCode size={15} /> };
     }
     return { label: (category || 'TECH').toUpperCase(), color: '#ffffff', glow: 'rgba(255, 255, 255, 0.14)', icon: <FiTerminal size={15} /> };
@@ -1984,7 +1984,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           textTransform: 'uppercase',
                                           whiteSpace: 'nowrap'
                                         }}>
-                                          CODING AND DEBUGGING
+                                          CODEX
                                         </span>
                                       )}
                                       {eventsList.length > 3 && (
@@ -2442,15 +2442,15 @@ See you at *SRISHTI 2.7*! 🚀`;
                         }} />
 
                         {sortedRegistrations.map((reg, idx) => {
-                          const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Coding and Debugging';
+                          const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Codex';
                           const venueName = reg.events?.venue || 'Campus Venue';
                           const regKey = String(reg.event_id || reg.events?.id || `reg-${idx}`);
                           const isCertSelected = selectedCertKey === regKey;
 
                           const track = getEventTrackMeta(eventName, reg.events?.category);
 
-                          // Format date (e.g. 12 DEC 2026)
-                          let eventDate = reg.events?.date || '12 Dec 2026';
+                          // Format date (e.g. 8 Jan 2027)
+                          let eventDate = reg.events?.date || '8 Jan 2027';
                           if (/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
                             try {
                               const d = new Date(eventDate + 'T00:00:00');

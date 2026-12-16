@@ -38,6 +38,7 @@ const FAQSection = lazy(() => import('./components/FAQSection'));
 const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
+import { DEFAULT_GALLERY_ITEMS, fetchGalleryItems } from './utils/mediaStore';
 import {
   IS_MAIN_HOST_ONLY,
   IS_REGISTER_HOST_ONLY,
@@ -89,12 +90,14 @@ async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
   return edgeError?.message || fallbackMsg;
 }
 
-// Official SRISHTI 2.7 Database Events Catalog
+const DEFAULT_RULES_IMAGE = 'https://images.unsplash.com/photo-1516222338250-863216ce01ea?q=80&w=1600&auto=format&fit=crop';
+
+// Official SRISHTI 2.7 Database Events Catalog (Single-day fest: January 8, 2027)
 let FEST_EVENTS = [
   { 
-    id: 'SRI27-TREASURE', 
-    event_code: 'SRI27-TREASURE',
-    label: 'TREASURE HUNT', 
+    id: 'SRI27-HUNT', 
+    event_code: 'SRI27-HUNT',
+    label: 'HIEST & SEEK', 
     category: 'FUN', 
     group: 'Team Events', 
     type: 'team',
@@ -102,129 +105,90 @@ let FEST_EVENTS = [
     image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop', 
     details: 'Unravel cryptic campus riddles and hidden technical challenges in squads of 4.', 
     venue: 'College Campus',
-    date: 'Dec 10, 2026', 
+    date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
-    fee: 0
+    fee: 350,
+    prizePool: 'Prize Pool Updating'
   },
   { 
     id: 'SRI27-WALTZ', 
     event_code: 'SRI27-WALTZ',
-    label: 'WALTZ (DANCE)', 
-    category: 'CULTURAL', 
+    label: 'WALTZ', 
+    category: 'Web & App', 
     group: 'Team Events', 
     type: 'team',
-    maxTeamSize: 8,
+    maxTeamSize: 2,
     image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop', 
-    details: 'Electrifying inter-college choreography and dance group competition.', 
+    details: 'Creative web & app development showcase competition.', 
     venue: 'Main Auditorium',
-    date: 'Dec 10, 2026', 
-    time: '02:00 PM - 04:00 PM',
-    fee: 0
+    date: 'Jan 8, 2027', 
+    time: '10:00 AM - 12:00 PM',
+    fee: 0,
+    prizePool: 'Prize Pool Updating'
   },
   { 
     id: 'SRI27-QUIZ', 
     event_code: 'SRI27-QUIZ',
-    label: 'IT QUIZ', 
-    category: 'TECHNICAL', 
-    group: 'Team Events', 
-    type: 'team',
-    maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop', 
-    details: 'Premier IT & General Tech Quiz battle of sharpest minds (Duo / Squad of 2).', 
-    venue: 'Seminar Hall',
-    date: 'Dec 10, 2026', 
-    time: '10:00 AM - 12:00 PM',
-    fee: 150
-  },
-  { 
-    id: 'SRI27-CODE', 
-    event_code: 'SRI27-CODE',
-    label: 'CODING & DEBUGGING', 
+    label: 'INQUIZITIVE', 
     category: 'TECHNICAL', 
     group: 'Solo Events', 
     type: 'individual',
     maxTeamSize: 1,
-    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', 
-    details: 'Solo algorithmic logic and error debugging challenge against the clock.', 
-    venue: 'Computer Lab',
-    date: 'Dec 11, 2026', 
+    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop', 
+    details: 'Premier IT & General Tech Quiz battle of sharpest minds.', 
+    venue: 'Seminar Hall',
+    date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
-    fee: 0
+    fee: 0,
+    prizePool: 'Prize Pool Updating'
   },
   { 
-    id: 'SRI27-TRACEBOT', 
-    event_code: 'SRI27-TRACEBOT',
-    label: 'TRACE BOT', 
-    category: 'TECHNICAL', 
+    id: 'SRI27-CODE', 
+    event_code: 'SRI27-CODE',
+    label: 'CODEX', 
+    category: 'Coding', 
+    group: 'Team Events', 
+    type: 'team',
+    maxTeamSize: 2,
+    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', 
+    details: 'Algorithmic logic and error debugging challenge against the clock.', 
+    venue: 'Computer Lab',
+    date: 'Jan 8, 2027', 
+    time: '10:00 AM - 12:00 PM',
+    fee: 0,
+    prizePool: 'Prize Pool Updating'
+  },
+  { 
+    id: 'SRI17-TRACE', 
+    event_code: 'SRI17-TRACE',
+    label: 'TRACEBOT', 
+    category: 'Robotics', 
     group: 'Team Events', 
     type: 'team',
     maxTeamSize: 4,
     image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop', 
     details: 'Autonomous line-following robotics race on intricate tracks (Teams up to 4).', 
     venue: 'CS Lab',
-    date: 'Dec 11, 2026', 
-    time: '01:00 PM - 03:00 PM',
-    fee: 0
+    date: 'Jan 8, 2027', 
+    time: '10:00 AM - 12:00 PM',
+    fee: 300,
+    prizePool: 'Prize Pool Updating'
   },
   { 
     id: 'SRI27-RELAY', 
     event_code: 'SRI27-RELAY',
     label: 'RELAY CODING', 
-    category: 'TECHNICAL', 
+    category: 'Coding', 
     group: 'Team Events', 
     type: 'team',
-    maxTeamSize: 4,
+    maxTeamSize: 2,
     image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', 
     details: 'Fast-paced team tag-team programming relay challenge.', 
     venue: 'Computer Lab',
-    date: 'Dec 11, 2026', 
+    date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
-    fee: 0
-  },
-  { 
-    id: 'TEST-EV-02', 
-    event_code: 'TEST-EV-02',
-    label: 'HACKAI 24H HACKATHON', 
-    category: 'TECHNICAL', 
-    group: 'Team Events', 
-    type: 'team',
-    maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop', 
-    details: '24-hour flagship team hackathon building real-world AI solutions.', 
-    venue: 'Main Auditorium',
-    date: 'Dec 10, 2026', 
-    time: '10:00 AM - 10:00 AM',
-    fee: 150
-  },
-  { 
-    id: 'TEST-EV-01', 
-    event_code: 'TEST-EV-01',
-    label: 'CODE SPRINT (SPEED CODING)', 
-    category: 'TECHNICAL', 
-    group: 'Solo Events', 
-    type: 'individual',
-    maxTeamSize: 1,
-    image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=900&auto=format&fit=crop', 
-    details: 'Individual speed competitive programming showdown on algorithmic tracks.', 
-    venue: 'CS Lab 3',
-    date: 'Dec 11, 2026', 
-    time: '10:00 AM - 12:00 PM',
-    fee: 0
-  },
-  { 
-    id: 'SRI27-BOMB', 
-    event_code: 'SRI27-BOMB',
-    label: 'BOMB SQUAD', 
-    category: 'TECHNICAL', 
-    group: 'Team Events', 
-    type: 'team',
-    maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop', 
-    details: 'Multi-chamber logic locks, code defusal and collaborative escape challenge.', 
-    venue: 'Campus Venue',
-    date: 'Dec 10, 2026', 
-    time: '10:00 AM - 12:00 PM',
-    fee: 0
+    fee: 0,
+    prizePool: 'Prize Pool Updating'
   }
 ];
 
@@ -404,9 +368,12 @@ export default function App() {
               label: ev.name,
               category: ev.category || fallback?.category || 'TECHNICAL',
               group: resolvedGroup,
-              image: fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
+              image: ev.banner_url || fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
+              rulesImage: ev.rules_image_url || DEFAULT_RULES_IMAGE,
+              rulesText: ev.rules_text || '',
+              prizePool: ev.prize_pool || fallback?.prizePool || 'Prize Pool Updating',
               details: ev.venue ? `Venue: ${ev.venue}. Fee: ₹${ev.registration_fee || 0}` : (fallback?.details || 'Fest event'),
-              date: ev.date || fallback?.date || 'Dec 10, 2026',
+              date: ev.date || fallback?.date || '2027-01-08',
               time: ev.start_time ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5)) : (fallback?.time || '10:00 AM'),
               fee: ev.registration_fee || 0,
               type: resolvedType,
@@ -468,13 +435,27 @@ export default function App() {
     if (!activeEventData) return [];
     return [
       { image: activeEventData.image, caption: 'Poster' },
-      { image: 'https://images.unsplash.com/photo-1516222338250-863216ce01ea?q=80&w=1600&auto=format&fit=crop', caption: 'Rules' }
+      { image: activeEventData.rulesImage || DEFAULT_RULES_IMAGE, caption: 'Rules' }
     ];
   }, [activeEventData]);
+
+  const [liveGalleryItems, setLiveGalleryItems] = useState(DEFAULT_GALLERY_ITEMS);
+
+  useEffect(() => {
+    if (IS_REGISTER_HOST_ONLY) return;
+    fetchGalleryItems()
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setLiveGalleryItems(rows.map((r) => ({ id: r.id, img: r.img, height: r.height || 380, title: r.title || '' })));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [activeSection, setActiveSection] = useState('home');
   const [selectedEventTrack, setSelectedEventTrack] = useState('');
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
+  const [posterRulesModalEvent, setPosterRulesModalEvent] = useState(null);
 
   // Initial loader states (dedicated sub-routes and separate register host skip home splash slide)
   const [isAppLoading, setIsAppLoading] = useState(
@@ -1170,7 +1151,7 @@ export default function App() {
           name: activeEventData.label,
           event_code: activeEventData.id,
           venue: activeEventData.venue || 'Campus Venue',
-          date: activeEventData.date || 'Dec 10, 2026',
+          date: activeEventData.date || '2027-01-08',
           start_time: activeEventData.time || '10:00 AM'
         }
       };
@@ -1533,11 +1514,11 @@ See you at *SRISHTI 2.7*! 🚀`;
             <span className="hero-tagline-edition">2.7</span>
           </div>
 
-          {/* Date & Venue matching reference: DEC 6 & 7 | ST THOMAS COLLEGE THRISSUR */}
+          {/* Date & Venue: JAN 8 | ST THOMAS COLLEGE THRISSUR */}
           <div className="hero-date-venue">
             <div className="date-box">
-              <span className="date-month" style={{ fontSize: '1.2rem', color: '#38bdf8' }}>DEC</span>
-              <span className="date-year" style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>6 & 7</span>
+              <span className="date-month" style={{ fontSize: '1.2rem', color: '#38bdf8' }}>JAN</span>
+              <span className="date-year" style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>8</span>
             </div>
             <div className="date-venue-divider"></div>
             <div className="venue-box">
@@ -1555,7 +1536,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             <div className="hud-corner bl"></div>
             <div className="hud-corner br"></div>
 
-            {/* Stat 1: 48 HRS */}
+            {/* Stat 1: 1 DAY */}
             <div className="stat-item">
               <div className="stat-icon-box">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1565,12 +1546,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">48 HRS</span>
-                <span className="stat-desc">CONTINUOUS INNOVATION &amp; HACK</span>
+                <span className="stat-value">1 DAY</span>
+                <span className="stat-desc">SINGLE-DAY TECH &amp; CULTURE</span>
               </div>
             </div>
 
-            {/* Stat 2: ₹80K+ */}
+            {/* Stat 2: PRIZE POOL */}
             <div className="stat-item">
               <div className="stat-icon-box">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1582,12 +1563,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">₹80K+</span>
-                <span className="stat-desc">TOTAL PRIZE POOL</span>
+                <span className="stat-value">UPDATING</span>
+                <span className="stat-desc">PRIZE POOL ADDING SOON</span>
               </div>
             </div>
 
-            {/* Stat 3: 32+ */}
+            {/* Stat 3: Events count */}
             <div className="stat-item">
               <div className="stat-icon-box">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1598,12 +1579,12 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">32+</span>
-                <span className="stat-desc">TECHNICAL &amp; CULTURAL ARENAS</span>
+                <span className="stat-value">{liveEvents.length || 6}</span>
+                <span className="stat-desc">FLAGSHIP COMPETITIONS</span>
               </div>
             </div>
 
-            {/* Stat 4: 500+ */}
+            {/* Stat 4: 200+ */}
             <div className="stat-item">
               <div className="stat-icon-box">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1611,7 +1592,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">500+</span>
+                <span className="stat-value">200+</span>
                 <span className="stat-desc">PARTICIPANTS &amp; DELEGATES</span>
               </div>
             </div>
@@ -1636,6 +1617,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               link: '#',
               text: ev.label,
               image: ev.image,
+              prizePool: ev.prizePool || 'Prize Pool Updating',
               tabId: ev.id
             }))}
             speed={12}
@@ -1769,7 +1751,7 @@ See you at *SRISHTI 2.7*! 🚀`;
         >
           <Suspense fallback={null}>
             <Masonry
-              items={GALLERY_ITEMS}
+              items={liveGalleryItems}
               ease="power3.out"
               duration={0.6}
               stagger={0.05}
@@ -2313,7 +2295,21 @@ See you at *SRISHTI 2.7*! 🚀`;
                   <div style={{ flex: 1, display: 'flex', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'center' }}>
                     <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(12px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem', padding: '0 1rem' }}>
-                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#38bdf8' }}>REGISTRATION</div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#38bdf8' }}>REGISTRATION</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#fbbf24', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)', padding: '0.2rem 0.55rem', borderRadius: '9999px' }}>
+                                {activeEventData.prizePool || 'Prize Pool Updating'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setPosterRulesModalEvent(activeEventData)}
+                                style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#e2e8f0', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.2)', padding: '0.2rem 0.6rem', borderRadius: '9999px', cursor: 'pointer' }}
+                              >
+                                Rules
+                              </button>
+                            </div>
+                          </div>
                           <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
                             {activeEventData.label}
                           </h3>
@@ -3294,14 +3290,19 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </GradientText>
                 
                 {selectedEventDetails.date && selectedEventDetails.time && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(56,189,248,0.1)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.2)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(56,189,248,0.1)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.2)' }}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.9rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.date}</span>
+                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.88rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.date}</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16,185,129,0.1)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16,185,129,0.1)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.9rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.time}</span>
+                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.88rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.time}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', background: 'rgba(245,158,11,0.12)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(245,158,11,0.35)' }}>
+                      <span style={{ color: '#92400e', fontWeight: 'bold', fontSize: '0.84rem', fontFamily: 'var(--font-mono)' }}>
+                        {selectedEventDetails.prizePool || 'Prize Pool Updating'}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -3370,9 +3371,14 @@ See you at *SRISHTI 2.7*! 🚀`;
                 marginTop: '0.5rem',
                 boxShadow: '0 4px 14px rgba(56, 189, 248, 0.4)'
               }}>
-                View Poster & Rules
+                View Poster &amp; Rules
               </div>
-            ), link: '#' },
+            ),
+            onClick: (e) => {
+              e.preventDefault();
+              setPosterRulesModalEvent(selectedEventDetails);
+            }
+          },
           { label: <span style={{ display: 'block', marginTop: '1.5rem', color: '#888', fontSize: '0.9rem', textTransform: 'uppercase' }}>Coordinators</span>, link: '#' },
           ...(getEventCoordinators(selectedEventDetails) || []).map(c => ({
             label: `${c.name}: ${c.phone}`,
@@ -3451,6 +3457,118 @@ See you at *SRISHTI 2.7*! 🚀`;
         onAction={appNotice?.onAction}
         dismissText={appNotice?.dismissText}
       />
+
+      {/* Event Poster & Rules Viewer Modal */}
+      {posterRulesModalEvent && (
+        <div
+          onClick={() => setPosterRulesModalEvent(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000020,
+            background: 'rgba(3, 5, 10, 0.88)',
+            backdropFilter: 'blur(12px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1.25rem'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '820px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              background: '#0a0b10',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              borderRadius: '20px',
+              padding: '1.5rem',
+              color: '#ffffff',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', gap: '1rem' }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.14em', color: '#38bdf8', textTransform: 'uppercase' }}>
+                  EVENT POSTER &amp; RULES
+                </div>
+                <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.3rem', margin: '0.25rem 0 0 0' }}>
+                  {posterRulesModalEvent.label}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPosterRulesModalEvent(null)}
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  color: '#fff',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  borderRadius: '10px',
+                  width: '38px',
+                  height: '38px',
+                  fontSize: '1.1rem',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1.25rem', fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.3)', color: '#7dd3fc' }}>
+                {posterRulesModalEvent.date || '2027-01-08'}
+              </span>
+              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', color: '#6ee7b7' }}>
+                {posterRulesModalEvent.time || '10:00 AM'}
+              </span>
+              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)', color: '#fcd34d' }}>
+                {posterRulesModalEvent.prizePool || 'Prize Pool Updating'}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '0.45rem', letterSpacing: '0.08em' }}>
+                  OFFICIAL BANNER
+                </div>
+                <img
+                  src={posterRulesModalEvent.image}
+                  alt={`${posterRulesModalEvent.label} Banner`}
+                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.12)', objectFit: 'cover', maxHeight: '360px' }}
+                />
+              </div>
+              <div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '0.45rem', letterSpacing: '0.08em' }}>
+                  RULES &amp; GUIDELINES SHEET
+                </div>
+                <img
+                  src={posterRulesModalEvent.rulesImage || DEFAULT_RULES_IMAGE}
+                  alt={`${posterRulesModalEvent.label} Rules`}
+                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.12)', objectFit: 'cover', maxHeight: '360px' }}
+                />
+              </div>
+            </div>
+
+            {posterRulesModalEvent.rulesText && (
+              <div style={{
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: '12px',
+                padding: '1rem 1.15rem',
+                color: '#e4e4e7',
+                fontSize: '0.9rem',
+                lineHeight: 1.6,
+                whiteSpace: 'pre-wrap'
+              }}>
+                {posterRulesModalEvent.rulesText}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
