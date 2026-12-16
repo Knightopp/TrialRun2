@@ -92,8 +92,24 @@ async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
 
 const DEFAULT_RULES_IMAGE = 'https://images.unsplash.com/photo-1516222338250-863216ce01ea?q=80&w=1600&auto=format&fit=crop';
 
-// Official SRISHTI 2.7 Database Events Catalog (Single-day fest: January 8, 2027)
+// Official SRISHTI 2.7 Database Events Catalog (Single-day fest: January 8, 2027, sorted by name)
 let FEST_EVENTS = [
+  { 
+    id: 'SRI27-CODE', 
+    event_code: 'SRI27-CODE',
+    label: 'CODEX', 
+    category: 'Coding', 
+    group: 'Team Events', 
+    type: 'team',
+    maxTeamSize: 2,
+    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', 
+    details: 'Algorithmic logic and error debugging challenge against the clock.', 
+    venue: 'Computer Lab',
+    date: 'Jan 8, 2027', 
+    time: '10:00 AM - 12:00 PM',
+    fee: 0,
+    prizePool: 'Prize Pool Updating'
+  },
   { 
     id: 'SRI27-HUNT', 
     event_code: 'SRI27-HUNT',
@@ -108,22 +124,6 @@ let FEST_EVENTS = [
     date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
     fee: 350,
-    prizePool: 'Prize Pool Updating'
-  },
-  { 
-    id: 'SRI27-WALTZ', 
-    event_code: 'SRI27-WALTZ',
-    label: 'WALTZ', 
-    category: 'Web & App', 
-    group: 'Team Events', 
-    type: 'team',
-    maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop', 
-    details: 'Creative web & app development showcase competition.', 
-    venue: 'Main Auditorium',
-    date: 'Jan 8, 2027', 
-    time: '10:00 AM - 12:00 PM',
-    fee: 0,
     prizePool: 'Prize Pool Updating'
   },
   { 
@@ -143,15 +143,15 @@ let FEST_EVENTS = [
     prizePool: 'Prize Pool Updating'
   },
   { 
-    id: 'SRI27-CODE', 
-    event_code: 'SRI27-CODE',
-    label: 'CODEX', 
+    id: 'SRI27-RELAY', 
+    event_code: 'SRI27-RELAY',
+    label: 'RELAY CODING', 
     category: 'Coding', 
     group: 'Team Events', 
     type: 'team',
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', 
-    details: 'Algorithmic logic and error debugging challenge against the clock.', 
+    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', 
+    details: 'Fast-paced team tag-team programming relay challenge.', 
     venue: 'Computer Lab',
     date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
@@ -175,16 +175,16 @@ let FEST_EVENTS = [
     prizePool: 'Prize Pool Updating'
   },
   { 
-    id: 'SRI27-RELAY', 
-    event_code: 'SRI27-RELAY',
-    label: 'RELAY CODING', 
-    category: 'Coding', 
+    id: 'SRI27-WALTZ', 
+    event_code: 'SRI27-WALTZ',
+    label: 'WALTZ', 
+    category: 'Web & App', 
     group: 'Team Events', 
     type: 'team',
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', 
-    details: 'Fast-paced team tag-team programming relay challenge.', 
-    venue: 'Computer Lab',
+    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop', 
+    details: 'Creative web & app development showcase competition.', 
+    venue: 'Main Auditorium',
     date: 'Jan 8, 2027', 
     time: '10:00 AM - 12:00 PM',
     fee: 0,
@@ -327,7 +327,7 @@ export default function App() {
         const { data: dbEvents, error } = await supabase
           .from('events')
           .select('*')
-          .order('date', { ascending: true });
+          .order('name', { ascending: true });
 
         if (error) throw error;
 
@@ -380,7 +380,7 @@ export default function App() {
               maxTeamSize: resolvedMaxSize,
               coordinators: ev.coordinators || fallback?.coordinators || null
             };
-          });
+          }).sort((a, b) => (a.label || '').localeCompare(b.label || '', undefined, { sensitivity: 'base' }));
           setLiveEvents(merged);
         }
       } catch (err) {

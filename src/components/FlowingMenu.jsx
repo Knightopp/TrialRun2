@@ -33,6 +33,16 @@ function FlowingMenu({
   );
 }
 
+const formatPrizeMeta = (rawPrize) => {
+  const cleaned = String(rawPrize || '').trim();
+  if (!cleaned) return null;
+  const stripped = cleaned.replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '').trim();
+  return {
+    label: 'PRIZE POOL',
+    value: stripped || 'UPDATING'
+  };
+};
+
 function MenuItem({ link, text, image, prizePool, speed, textColor, marqueeBgColor, marqueeTextColor, borderColor, onSelect, tabId }) {
   const itemRef = useRef(null);
   const marqueeRef = useRef(null);
@@ -41,6 +51,7 @@ function MenuItem({ link, text, image, prizePool, speed, textColor, marqueeBgCol
   const [repetitions, setRepetitions] = useState(4);
 
   const animationDefaults = { duration: 0.6, ease: 'expo' };
+  const prizeMeta = formatPrizeMeta(prizePool);
 
   const findClosestEdge = (mouseX, mouseY, width, height) => {
     const topEdgeDist = distMetric(mouseX, mouseY, width / 2, 0);
@@ -147,22 +158,32 @@ function MenuItem({ link, text, image, prizePool, speed, textColor, marqueeBgCol
         onClick={handleClick}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        style={{ color: textColor, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem' }}
+        style={{ color: textColor }}
       >
-        {text}
-        {prizePool && (
-          <span className="menu__prize-pill">{prizePool}</span>
+        <span className="menu__title-row">
+          <span>{text}</span>
+          <FiArrowUpRight className="menu__arrow" />
+        </span>
+        {prizeMeta && (
+          <span className="menu__prize-meta">
+            <span className="menu__prize-label">{prizeMeta.label}</span>
+            <span className="menu__prize-divider" aria-hidden="true">/</span>
+            <span className="menu__prize-value">{prizeMeta.value}</span>
+          </span>
         )}
-        <FiArrowUpRight style={{ opacity: 0.5, fontSize: '0.8em' }} />
       </a>
       <div className="marquee" ref={marqueeRef} style={{ backgroundColor: marqueeBgColor }}>
         <div className="marquee__inner-wrap">
           <div className="marquee__inner" ref={marqueeInnerRef} aria-hidden="true">
             {[...Array(repetitions)].map((_, idx) => (
-              <div className="marquee__part" key={idx} style={{ color: marqueeTextColor, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span>{text}</span>
-                {prizePool && (
-                  <span className="marquee__prize-pill">{prizePool}</span>
+              <div className="marquee__part" key={idx} style={{ color: marqueeTextColor, display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <span className="marquee__title">{text}</span>
+                {prizeMeta && (
+                  <span className="marquee__prize-meta">
+                    <span>{prizeMeta.label}</span>
+                    <span aria-hidden="true">/</span>
+                    <span>{prizeMeta.value}</span>
+                  </span>
                 )}
                 <FiArrowUpRight style={{ opacity: 0.5, fontSize: '0.8em' }} />
                 <div className="marquee__img" style={{ backgroundImage: `url(${image})` }} />

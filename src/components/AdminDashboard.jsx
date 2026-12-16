@@ -314,7 +314,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       const { data: dbEvents, error: evErr } = await supabase
         .from('events')
         .select('*')
-        .order('date', { ascending: true });
+        .order('name', { ascending: true });
 
       let loadedEvents = [];
       if (!evErr && Array.isArray(dbEvents)) {
@@ -324,15 +324,17 @@ See you at *SRISHTI 2.7*! 🚀`;
             ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
             ev.category !== 'SYSTEM'
         );
-        loadedEvents = visibleEvents.map(ev => ({
-          ...ev,
-          label: ev.name || ev.event_code,
-          category: ev.category || 'TECHNICAL',
-          venue: ev.venue || 'Campus Venue',
-          date: ev.date || '2027-01-08',
-          time: ev.start_time ? `${String(ev.start_time).substring(0, 5)}${ev.end_time ? ` - ${String(ev.end_time).substring(0, 5)}` : ''}` : '10:00 AM',
-          prize_pool: ev.prize_pool || 'Prize Pool Updating'
-        }));
+        loadedEvents = visibleEvents
+          .map(ev => ({
+            ...ev,
+            label: ev.name || ev.event_code,
+            category: ev.category || 'TECHNICAL',
+            venue: ev.venue || 'Campus Venue',
+            date: ev.date || '2027-01-08',
+            time: ev.start_time ? `${String(ev.start_time).substring(0, 5)}${ev.end_time ? ` - ${String(ev.end_time).substring(0, 5)}` : ''}` : '10:00 AM',
+            prize_pool: ev.prize_pool || 'Prize Pool Updating'
+          }))
+          .sort((a, b) => (a.label || '').localeCompare(b.label || '', undefined, { sensitivity: 'base' }));
         setEvents(loadedEvents);
       } else if (evErr) {
         console.warn('Could not load events from Supabase:', evErr);
