@@ -5,42 +5,42 @@ export const DEFAULT_SPONSORS = [
     id: 'sp-1',
     name: 'Google for Developers',
     tier: 'TITLE SPONSOR',
-    logo: 'https://images.unsplash.com/photo-1572021335469-31706a17aaef?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://developers.google.com'
   },
   {
     id: 'sp-2',
     name: 'Kerala Startup Mission',
     tier: 'INNOVATION PARTNER',
-    logo: 'https://images.unsplash.com/photo-1551434678-e076c223a692?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://startupmission.kerala.gov.in'
   },
   {
     id: 'sp-3',
     name: 'Red Bull',
     tier: 'ENERGY PARTNER',
-    logo: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://www.redbull.com'
   },
   {
     id: 'sp-4',
     name: 'GitHub Education',
     tier: 'TECH PARTNER',
-    logo: 'https://images.unsplash.com/photo-1618401471353-b98aedd04e11?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://education.github.com'
   },
   {
     id: 'sp-5',
     name: 'Intel OneAPI',
     tier: 'PLATINUM PARTNER',
-    logo: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://intel.com'
   },
   {
     id: 'sp-6',
     name: 'IEDC Thrissur',
     tier: 'ECOSYSTEM PARTNER',
-    logo: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=400&auto=format&fit=crop&q=80',
+    logo: '',
     website: 'https://stthomas.ac.in'
   }
 ];

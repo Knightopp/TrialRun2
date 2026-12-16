@@ -4523,18 +4523,30 @@ See you at *SRISHTI 2.7*! 🚀`;
                         marginBottom: '1rem',
                         overflow: 'hidden'
                       }}>
-                        <img
-                          src={sponsor.logo}
-                          alt={sponsor.name}
-                          style={{
-                            maxWidth: '100%',
-                            maxHeight: '100%',
-                            objectFit: 'contain'
-                          }}
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
+                        {sponsor.logo ? (
+                          <img
+                            src={sponsor.logo}
+                            alt={sponsor.name}
+                            style={{
+                              maxWidth: '100%',
+                              maxHeight: '100%',
+                              objectFit: 'contain'
+                            }}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <span style={{
+                            fontFamily: 'var(--font-mono, monospace)',
+                            fontSize: '1.1rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.12em',
+                            color: '#a1a1aa'
+                          }}>
+                            {String(sponsor.name || 'S').slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                       </div>
 
                       {/* Tier Badge */}

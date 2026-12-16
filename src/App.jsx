@@ -92,6 +92,34 @@ async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
 
 const DEFAULT_RULES_IMAGE = 'https://images.unsplash.com/photo-1516222338250-863216ce01ea?q=80&w=1600&auto=format&fit=crop';
 
+function parsePrizeAmount(rawPrize) {
+  const str = String(rawPrize || '').trim();
+  if (!str || /updating|soon|tba|tbd/i.test(str)) return 0;
+  const cleaned = str.replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '').trim();
+  const kMatch = cleaned.match(/([\d,]+(?:\.\d+)?)\s*k\b/i);
+  if (kMatch) {
+    const val = parseFloat(kMatch[1].replace(/,/g, ''));
+    return Number.isFinite(val) ? Math.round(val * 1000) : 0;
+  }
+  const numMatch = cleaned.match(/[\d,]+(?:\.\d+)?/);
+  if (!numMatch) return 0;
+  const val = parseFloat(numMatch[0].replace(/,/g, ''));
+  return Number.isFinite(val) ? Math.round(val) : 0;
+}
+
+function formatPrizeLabel(rawPrize) {
+  const str = String(rawPrize || '').trim();
+  if (!str) return 'Prize Pool Updating';
+  const stripped = str.replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '').trim();
+  if (/^\d[\d,]*$/.test(stripped)) {
+    const amount = parseInt(stripped.replace(/,/g, ''), 10);
+    if (Number.isFinite(amount) && amount > 0) {
+      return `₹${amount.toLocaleString('en-IN')}`;
+    }
+  }
+  return str;
+}
+
 // Official SRISHTI 2.7 Database Events Catalog (Single-day fest: January 8, 2027, sorted by name)
 let FEST_EVENTS = [
   { 
@@ -371,7 +399,7 @@ export default function App() {
               image: ev.banner_url || fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
               rulesImage: ev.rules_image_url || DEFAULT_RULES_IMAGE,
               rulesText: ev.rules_text || '',
-              prizePool: ev.prize_pool || fallback?.prizePool || 'Prize Pool Updating',
+              prizePool: formatPrizeLabel(ev.prize_pool || fallback?.prizePool || 'Prize Pool Updating'),
               details: ev.venue ? `Venue: ${ev.venue}. Fee: ₹${ev.registration_fee || 0}` : (fallback?.details || 'Fest event'),
               date: ev.date || fallback?.date || '2027-01-08',
               time: ev.start_time ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5)) : (fallback?.time || '10:00 AM'),
@@ -438,6 +466,11 @@ export default function App() {
       { image: activeEventData.rulesImage || DEFAULT_RULES_IMAGE, caption: 'Rules' }
     ];
   }, [activeEventData]);
+
+  const totalPrizePool = React.useMemo(
+    () => liveEvents.reduce((sum, ev) => sum + parsePrizeAmount(ev.prizePool), 0),
+    [liveEvents]
+  );
 
   const [liveGalleryItems, setLiveGalleryItems] = useState(DEFAULT_GALLERY_ITEMS);
 
@@ -1563,8 +1596,19 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">UPDATING</span>
-                <span className="stat-desc">PRIZE POOL ADDING SOON</span>
+                <span className="stat-value">
+                  {totalPrizePool > 0 ? (
+                    <>
+                      <span style={{ fontFamily: 'var(--font-display, sans-serif)', fontWeight: 700, marginRight: '0.1em' }}>₹</span>
+                      {totalPrizePool.toLocaleString('en-IN')}
+                    </>
+                  ) : (
+                    'UPDATING'
+                  )}
+                </span>
+                <span className="stat-desc">
+                  {totalPrizePool > 0 ? 'TOTAL PRIZE POOL' : 'PRIZE POOL ADDING SOON'}
+                </span>
               </div>
             </div>
 

@@ -37,9 +37,16 @@ const formatPrizeMeta = (rawPrize) => {
   const cleaned = String(rawPrize || '').trim();
   if (!cleaned) return null;
   const stripped = cleaned.replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '').trim();
+  let formatted = stripped || 'UPDATING';
+  if (/^\d[\d,]*$/.test(formatted)) {
+    const amount = parseInt(formatted.replace(/,/g, ''), 10);
+    if (Number.isFinite(amount) && amount > 0) {
+      formatted = `₹${amount.toLocaleString('en-IN')}`;
+    }
+  }
   return {
     label: 'PRIZE POOL',
-    value: stripped || 'UPDATING'
+    value: formatted
   };
 };
 
