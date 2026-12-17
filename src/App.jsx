@@ -2103,24 +2103,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                       <img src={ev.image} alt={ev.label} className="reg-event-card-bg" loading="lazy" decoding="async" />
                       <div className="reg-event-card-overlay"></div>
 
-                      {/* Price Tag Badge (Top Left) */}
-                      <div style={{
-                        position: 'absolute',
-                        top: '12px',
-                        left: '12px',
-                        zIndex: 10,
-                        background: feeAmount > 0 ? 'rgba(9, 9, 11, 0.88)' : 'rgba(15, 23, 42, 0.72)',
-                        color: feeAmount > 0 ? '#ffffff' : '#e4e4e7',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.72rem',
-                        fontWeight: '800',
-                        letterSpacing: '0.06em',
-                        padding: '0.26rem 0.6rem',
-                        borderRadius: '6px',
-                        border: feeAmount > 0 ? '1px solid rgba(255, 255, 255, 0.28)' : '1px solid rgba(255, 255, 255, 0.16)',
-                        backdropFilter: 'blur(8px)',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
-                      }}>
+                      {/* Small diagonal corner cut price ribbon */}
+                      <div className={`reg-price-corner ${feeAmount > 0 ? 'reg-price-corner--paid' : 'reg-price-corner--free'}`}>
                         {priceTagText}
                       </div>
 

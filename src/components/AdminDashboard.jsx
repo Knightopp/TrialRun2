@@ -1236,7 +1236,9 @@ See you at *SRISHTI 2.7*! 🚀`;
         end_time: eventFormData.end_time ? `${eventFormData.end_time}:00`.substring(0, 8) : '12:00:00',
         capacity: eventFormData.capacity ? Number(eventFormData.capacity) : null,
         status: eventFormData.status || 'upcoming',
-        registration_fee: eventFormData.registration_fee !== undefined ? Number(eventFormData.registration_fee) : 0.00,
+        registration_fee: (eventFormData.registration_fee !== undefined && eventFormData.registration_fee !== '')
+          ? Math.max(0, Number(eventFormData.registration_fee) || 0)
+          : 0.00,
         registration_type: regType,
         max_team_size: isTeamOrBoth ? (Math.max(2, Number(eventFormData.max_team_size) || 4)) : 1,
         is_spot_registration_enabled: eventFormData.is_spot_registration_enabled !== undefined ? Boolean(eventFormData.is_spot_registration_enabled) : true,
@@ -3249,6 +3251,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                         <FiAward />
                         <span style={{ color: '#fbbf24', fontWeight: 600 }}>{ev.prize_pool || 'Prize Pool Updating'}</span>
                       </div>
+                      <div className="admin-event-meta-item">
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: Number(ev.registration_fee) > 0 ? '#34d399' : '#a1a1aa' }}>
+                          Entry Fee: {Number(ev.registration_fee) > 0 ? `₹${Number(ev.registration_fee).toLocaleString('en-IN')}` : 'Free'}
+                        </span>
+                      </div>
                     </div>
 
                     {(ev.banner_url || ev.rules_image_url) && (
@@ -5124,6 +5131,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                     <option value="CULTURAL">CULTURAL</option>
                     <option value="Gaming">Gaming</option>
                     <option value="Workshops">Workshops</option>
+                    <option value="MERCH">Official Merch</option>
                   </select>
                 </div>
 
@@ -5186,11 +5194,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </div>
 
                 <div className="admin-form-group">
-                  <label>Registration Fee (₹)</label>
+                  <label>Entry / Registration Fee (₹)</label>
                   <input
                     type="number"
                     min="0"
-                    step="10"
+                    step="1"
                     value={eventFormData.registration_fee ?? 0}
                     onChange={e => setEventFormData({ ...eventFormData, registration_fee: e.target.value })}
                     className="admin-form-control"
