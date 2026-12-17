@@ -547,6 +547,8 @@ export default function ProfilePage() {
     }
 
     if (isNotRegistered) {
+      localStorage.removeItem(`srishti_user_registrations_${clean}`);
+      setRegistrations([]);
       const cached = localStorage.getItem(`srishti_profile_${clean}`);
       if (cached) {
         try {

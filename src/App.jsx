@@ -626,10 +626,48 @@ export default function App() {
 
   const fetchUserRegistrations = async (emailToFetch) => {
     const cleanEmail = (emailToFetch || formEmail || localStorage.getItem('srishti_session') || '').replace(/['"]+/g, '').trim().toLowerCase();
-    if (!cleanEmail) return [];
+    if (!cleanEmail) {
+      setUserRegistrations([]);
+      return [];
+    }
+
+    // 1. If authenticated with Supabase, always reconcile against authoritative server registrations
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token && session.user?.email?.trim().toLowerCase() === cleanEmail) {
+        const { data, error } = await supabase.functions.invoke('participant-profile', {
+          body: { action: 'get' }
+        });
+        if (!error && data) {
+          if (data.not_registered) {
+            localStorage.removeItem(`srishti_user_registrations_${cleanEmail}`);
+            setUserRegistrations([]);
+            return [];
+          }
+          if (data.success && Array.isArray(data.registrations)) {
+            const activeRegs = data.registrations.filter((r) => {
+              const st = String(r?.status || '').toLowerCase();
+              const ps = String(r?.payment_status || '').toLowerCase();
+              return st !== 'cancelled' && ps !== 'rejected' && ps !== 'failed';
+            });
+            localStorage.setItem(`srishti_user_registrations_${cleanEmail}`, JSON.stringify(activeRegs));
+            setUserRegistrations(activeRegs);
+            return activeRegs;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Fallback to clean device cache only for non-cancelled/non-rejected records
     try {
       const cached = JSON.parse(localStorage.getItem(`srishti_user_registrations_${cleanEmail}`) || '[]');
-      const regs = Array.isArray(cached) ? cached : [];
+      const regs = Array.isArray(cached)
+        ? cached.filter((r) => {
+            const st = String(r?.status || '').toLowerCase();
+            const ps = String(r?.payment_status || '').toLowerCase();
+            return st !== 'cancelled' && ps !== 'rejected' && ps !== 'failed';
+          })
+        : [];
       setUserRegistrations(regs);
       return regs;
     } catch (_) {
@@ -638,19 +676,26 @@ export default function App() {
     }
   };
   const isEventAlreadyRegistered = (ev) => {
-    if (!ev || !userRegistrations || userRegistrations.length === 0) return false;
-    const evId = String(ev.id || '').toLowerCase();
-    const evCode = String(ev.event_code || ev.code || '').toLowerCase();
-    const evName = String(ev.name || ev.label || '').toLowerCase().trim();
+    if (!ev || !currentUserSession || !userRegistrations || userRegistrations.length === 0) return false;
+    const evDbId = String(ev.dbId || '').trim().toLowerCase();
+    const evId = String(ev.id || '').trim().toLowerCase();
+    const evCode = String(ev.event_code || ev.code || '').trim().toLowerCase();
+    const evName = String(ev.name || ev.label || '').trim().toLowerCase();
 
     return userRegistrations.some(r => {
-      const rId = String(r.event_id || r.events?.id || '').toLowerCase();
-      const rCode = String(r.event_code || r.events?.event_code || '').toLowerCase();
-      const rName = String(r.event_name || r.events?.name || '').toLowerCase().trim();
+      if (!r) return false;
+      const st = String(r.status || '').toLowerCase();
+      const ps = String(r.payment_status || '').toLowerCase();
+      if (st === 'cancelled' || ps === 'rejected' || ps === 'failed') return false;
 
+      const rId = String(r.event_id || r.events?.id || '').trim().toLowerCase();
+      const rCode = String(r.event_code || r.events?.event_code || '').trim().toLowerCase();
+      const rName = String(r.event_name || r.events?.name || '').trim().toLowerCase();
+
+      if (evDbId && rId && evDbId === rId) return true;
       if (evId && (evId === rId || evId === rCode)) return true;
       if (evCode && (evCode === rCode || evCode === rId)) return true;
-      if (evName && rName && (evName === rName || evName.includes(rName) || rName.includes(evName))) return true;
+      if (evName && rName && evName === rName) return true;
       return false;
     });
   };
@@ -746,7 +791,7 @@ export default function App() {
     };
 
     fetchSessionData();
-  }, [location.pathname, activeEventData, isRegistered]);
+  }, [location.pathname, activeEventData, isRegistered, currentUserSession]);
 
   const [activeStep, setActiveStep] = useState(1);
 
