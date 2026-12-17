@@ -101,9 +101,9 @@ export const StaggeredMenu = ({
     }
     itemEntranceTweenRef.current?.kill();
 
-    // Separate regular menu-item labels from non-interactive rich-content labels
-    const regularItemEls = Array.from(panel.querySelectorAll('.sm-panel-item:not(.non-interactive) .sm-panel-itemLabel'));
-    const richItemEls = Array.from(panel.querySelectorAll('.sm-panel-item.non-interactive .sm-panel-itemLabel'));
+    // Separate regular menu-item labels from rich/button items
+    const regularItemEls = Array.from(panel.querySelectorAll('.sm-panel-item:not(.non-interactive):not(.sm-panel-btn-item) .sm-panel-itemLabel'));
+    const richItemEls = Array.from(panel.querySelectorAll('.sm-panel-item.non-interactive .sm-panel-itemLabel, .sm-panel-item.sm-panel-btn-item .sm-panel-itemLabel'));
     const numberEls = Array.from(panel.querySelectorAll('.sm-panel-list[data-numbering] .sm-panel-item'));
     const socialTitle = panel.querySelector('.sm-socials-title');
     const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link'));
@@ -244,8 +244,8 @@ export const StaggeredMenu = ({
       ease: 'power3.in',
       overwrite: 'auto',
       onComplete: () => {
-        const regularItemEls = Array.from(panel.querySelectorAll('.sm-panel-item:not(.non-interactive) .sm-panel-itemLabel'));
-        const richItemEls = Array.from(panel.querySelectorAll('.sm-panel-item.non-interactive .sm-panel-itemLabel'));
+        const regularItemEls = Array.from(panel.querySelectorAll('.sm-panel-item:not(.non-interactive):not(.sm-panel-btn-item) .sm-panel-itemLabel'));
+        const richItemEls = Array.from(panel.querySelectorAll('.sm-panel-item.non-interactive .sm-panel-itemLabel, .sm-panel-item.sm-panel-btn-item .sm-panel-itemLabel'));
         // Reset char spans for regular items
         regularItemEls.forEach(el => {
           const chars = el.querySelectorAll('.sm-char');
@@ -509,11 +509,22 @@ export const StaggeredMenu = ({
 
           <ul className="sm-panel-list" role="list" data-numbering={displayItemNumbering || undefined}>
             {(cachedItems || []).map((it, idx) => (
-              <li className="sm-panel-itemWrap" key={idx} style={it.isNonInteractive ? { overflow: 'visible' } : undefined}>
+              <li className="sm-panel-itemWrap" key={idx} style={(it.isNonInteractive || it.isButton) ? { overflow: 'visible' } : undefined}>
                 {it.isNonInteractive ? (
                   <div className="sm-panel-item non-interactive" aria-label={it.ariaLabel} data-index={idx + 1} style={{ cursor: 'default', overflow: 'visible' }}>
                     <span className="sm-panel-itemLabel">{it.label}</span>
                   </div>
+                ) : it.isButton ? (
+                  <a
+                    className="sm-panel-item sm-panel-btn-item"
+                    href={it.link || '#'}
+                    onClick={it.onClick}
+                    aria-label={it.ariaLabel}
+                    data-index={idx + 1}
+                    style={{ overflow: 'visible' }}
+                  >
+                    <span className="sm-panel-itemLabel" style={{ display: 'block', width: '100%' }}>{it.label}</span>
+                  </a>
                 ) : (
                   <a className="sm-panel-item" href={it.link || '#'} onClick={it.onClick} aria-label={it.ariaLabel} data-index={idx + 1}>
                     <span className="sm-panel-itemLabel">{it.label}</span>

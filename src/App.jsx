@@ -15,7 +15,6 @@ import Stepper, { Step } from './components/Stepper';
 const DodgeField = lazy(() => import('./components/DodgeField'));
 const Masonry = lazy(() => import('./components/Masonry'));
 const BorderGlow = lazy(() => import('./components/BorderGlow'));
-import GradientText from './components/GradientText';
 const SplitText = lazy(() => import('./components/SplitText'));
 const Silk = lazy(() => import('./components/Silk'));
 const PatternWaves = lazy(() => import('./components/PatternWaves'));
@@ -488,7 +487,6 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('home');
   const [selectedEventTrack, setSelectedEventTrack] = useState('');
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
-  const [posterRulesModalEvent, setPosterRulesModalEvent] = useState(null);
 
   // Initial loader states (dedicated sub-routes and separate register host skip home splash slide)
   const [isAppLoading, setIsAppLoading] = useState(
@@ -2331,32 +2329,57 @@ See you at *SRISHTI 2.7*! 🚀`;
             </>
           } />
           <Route path="/register/:eventId" element={
-            !isAuthLoading && (!currentUserSession || !hasParticipantProfile) ? (
-              <Navigate to={`/profile?redirect=${location.pathname}`} replace />
-            ) : activeEventData ? (() => {
+            activeEventData ? (() => {
+              const isViewingRules = new URLSearchParams(location.search).get('view') === 'rules';
+              const needsParticipantAuth = !isAuthLoading && (!currentUserSession || !hasParticipantProfile);
               const eventContent = (
                 <div style={{ display: 'flex', flexDirection: isMobile ? 'column-reverse' : 'row', width: '100%', height: isMobile ? 'auto' : '100%', minHeight: '100%', padding: isMobile ? '4.5rem 1.25rem 2rem' : '4rem 6rem', gap: isMobile ? '2.5rem' : '4rem', boxSizing: 'border-box', overflowY: isMobile ? 'visible' : 'hidden', overflowX: 'hidden' }}>
                   <div style={{ flex: 1, display: 'flex', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'center' }}>
                     <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(12px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem', padding: '0 1rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem', padding: '0 1rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#38bdf8' }}>REGISTRATION</div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#fbbf24', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)', padding: '0.2rem 0.55rem', borderRadius: '9999px' }}>
-                                {activeEventData.prizePool || 'Prize Pool Updating'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setPosterRulesModalEvent(activeEventData)}
-                                style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#e2e8f0', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.2)', padding: '0.2rem 0.6rem', borderRadius: '9999px', cursor: 'pointer' }}
-                              >
-                                Rules
-                              </button>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
+                              PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span>
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.68rem',
+                                letterSpacing: '0.12em',
+                                textTransform: 'uppercase',
+                                color: '#e4e4e7',
+                                background: 'transparent',
+                                border: '1px solid rgba(255, 255, 255, 0.22)',
+                                padding: '0.28rem 0.65rem',
+                                borderRadius: '6px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {isViewingRules ? 'View Poster' : 'View Rules'}
+                            </button>
                           </div>
                           <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
                             {activeEventData.label}
                           </h3>
+                          {isViewingRules && activeEventData.rulesText && (
+                            <div style={{
+                              marginTop: '0.35rem',
+                              padding: '0.75rem 0.9rem',
+                              background: 'rgba(255, 255, 255, 0.04)',
+                              border: '1px solid rgba(255, 255, 255, 0.1)',
+                              borderRadius: '10px',
+                              color: '#d4d4d8',
+                              fontSize: '0.8rem',
+                              lineHeight: 1.55,
+                              maxHeight: '140px',
+                              overflowY: 'auto',
+                              whiteSpace: 'pre-wrap'
+                            }}>
+                              {activeEventData.rulesText}
+                            </div>
+                          )}
                           {formStatus !== 'idle' && (
                             <div style={{ marginTop: '1rem' }}>
                               <LatticeLoader
@@ -2372,7 +2395,63 @@ See you at *SRISHTI 2.7*! 🚀`;
                           )}
                         </div>
                         
-                        {formStatus === 'idle' ? (
+                        {needsParticipantAuth ? (
+                          <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            textAlign: 'center',
+                            padding: '2.25rem 1.25rem',
+                            gap: '1.2rem'
+                          }}>
+                            <div style={{
+                              width: '54px',
+                              height: '54px',
+                              borderRadius: '12px',
+                              background: 'rgba(255, 255, 255, 0.06)',
+                              border: '1px solid rgba(255, 255, 255, 0.18)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#ffffff'
+                            }}>
+                              <FiLock size={22} />
+                            </div>
+                            <div>
+                              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.16em', color: '#a1a1aa', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                {!currentUserSession ? 'DELEGATE SIGN-IN REQUIRED' : 'PROFILE REQUIRED'}
+                              </div>
+                              <h4 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.05rem', color: '#ffffff', margin: 0, lineHeight: 1.3 }}>
+                                COMPLETE PROFILE TO REGISTER
+                              </h4>
+                              <p style={{ color: '#a1a1aa', fontSize: '0.86rem', marginTop: '0.65rem', lineHeight: 1.5, maxWidth: '360px' }}>
+                                {!currentUserSession
+                                  ? `Sign in or create your Srishti 2.7 Participant Profile to register for ${activeEventData.label}.`
+                                  : `Finish setting up your Participant Profile to register for ${activeEventData.label}.`}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/profile?redirect=${encodeURIComponent(`/register/${activeEventData.id}`)}`)}
+                              style={{
+                                width: '100%',
+                                maxWidth: '320px',
+                                padding: '0.95rem 1.35rem',
+                                background: '#ffffff',
+                                color: '#09090b',
+                                fontFamily: 'var(--font-akira)',
+                                fontSize: '0.78rem',
+                                fontWeight: 900,
+                                letterSpacing: '0.06em',
+                                borderRadius: '10px',
+                                border: 'none',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {!currentUserSession ? 'SIGN IN / CREATE PROFILE →' : 'COMPLETE PROFILE →'}
+                            </button>
+                          </div>
+                        ) : formStatus === 'idle' ? (
                           isEventAlreadyRegistered(activeEventData) ? (
                             <div style={{
                               display: 'flex',
@@ -3162,7 +3241,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                         <SafeVisual>
                           <Suspense fallback={null}>
                             <MorphSlider
+                              key={`${activeEventData.id}-${isViewingRules ? 'rules' : 'poster'}`}
                               items={sliderItems}
+                              startIndex={isViewingRules ? 1 : 0}
                               transition="melt"
                               intensity={0.55}
                               aberration={0.35}
@@ -3300,142 +3381,231 @@ See you at *SRISHTI 2.7*! 🚀`;
         <StaggeredMenu
           position="right"
           hideToggleButton={true}
+          displayItemNumbering={false}
           isOpen={!!selectedEventDetails}
-        onClose={() => setSelectedEventDetails(null)}
-        refreshTrigger={selectedEventDetails?.id}
-        items={selectedEventDetails ? [
-          { 
-            isNonInteractive: true,
-            label: (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: 'clamp(200px, 100%, 350px)' }}>
-                <img 
-                  src={selectedEventDetails.image} 
-                  alt={selectedEventDetails.label}
-                  style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '12px', pointerEvents: 'none' }} 
-                />
-                <GradientText
-                  colors={['#ff4081', '#7c4dff', '#18ffff', '#ff4081']}
-                  animationSpeed={4}
-                  showBorder={false}
-                  className="staggered-event-title"
-                >
-                  <span style={{ 
-                    fontSize: '2.5rem', 
-                    lineHeight: '1.05', 
-                    textTransform: 'uppercase', 
-                    display: 'block', 
-                    textAlign: 'left',
-                    fontWeight: '900',
-                    fontFamily: '"Montserrat", "Inter", sans-serif',
-                    letterSpacing: '-1px'
+          onClose={() => setSelectedEventDetails(null)}
+          refreshTrigger={selectedEventDetails?.id}
+          items={selectedEventDetails ? [
+            { 
+              isNonInteractive: true,
+              label: (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', width: 'clamp(220px, 100%, 360px)' }}>
+                  <img 
+                    src={selectedEventDetails.image} 
+                    alt={selectedEventDetails.label}
+                    style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '10px', pointerEvents: 'none', border: '1px solid rgba(9, 9, 11, 0.1)' }} 
+                  />
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', textAlign: 'left' }}>
+                    <span style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.68rem',
+                      letterSpacing: '0.18em',
+                      color: '#71717a',
+                      textTransform: 'uppercase'
+                    }}>
+                      {selectedEventDetails.category || 'EVENT'} / {selectedEventDetails.type === 'both' ? 'SOLO OR TEAM' : selectedEventDetails.type === 'team' ? `TEAM UP TO ${selectedEventDetails.maxTeamSize || 4}` : 'SOLO ENTRY'}
+                    </span>
+                    <span style={{ 
+                      fontSize: 'clamp(1.5rem, 3.8vw, 2.05rem)', 
+                      lineHeight: '1.08', 
+                      textTransform: 'uppercase', 
+                      display: 'block', 
+                      textAlign: 'left',
+                      fontWeight: '900',
+                      fontFamily: 'var(--font-akira), var(--font-display), sans-serif',
+                      letterSpacing: '0.02em',
+                      color: '#09090b'
+                    }}>
+                      {selectedEventDetails.label}
+                    </span>
+                  </div>
+
+                  {/* Clean architectural metadata ledger (no pastel pills) */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                    borderTop: '1px solid rgba(9, 9, 11, 0.14)',
+                    borderBottom: '1px solid rgba(9, 9, 11, 0.14)',
+                    marginTop: '0.15rem',
+                    textAlign: 'left'
                   }}>
-                    {selectedEventDetails.label}
-                  </span>
-                </GradientText>
-                
-                {selectedEventDetails.date && selectedEventDetails.time && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(56,189,248,0.1)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.2)' }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.88rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.date}</span>
+                    <div style={{ padding: '0.7rem 0.6rem 0.7rem 0', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                        DATE
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                        {selectedEventDetails.date || '2027-01-08'}
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16,185,129,0.1)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(16,185,129,0.2)' }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                      <span style={{ color: '#0f172a', fontWeight: 'bold', fontSize: '0.88rem', fontFamily: 'var(--font-mono)' }}>{selectedEventDetails.time}</span>
+                    <div style={{ padding: '0.7rem 0.6rem', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                        TIME
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                        {selectedEventDetails.time || '10:00 AM'}
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', background: 'rgba(245,158,11,0.12)', padding: '0.5rem 0.9rem', borderRadius: '8px', border: '1px solid rgba(245,158,11,0.35)' }}>
-                      <span style={{ color: '#92400e', fontWeight: 'bold', fontSize: '0.84rem', fontFamily: 'var(--font-mono)' }}>
-                        {selectedEventDetails.prizePool || 'Prize Pool Updating'}
-                      </span>
+                    <div style={{ padding: '0.7rem 0 0.7rem 0.6rem' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                        PRIZE POOL
+                      </div>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                        {formatPrizeLabel(selectedEventDetails.prizePool).replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '') || 'Updating'}
+                      </div>
                     </div>
                   </div>
-                )}
-                
-              </div>
-            )
-          },
-          { 
-            label: isEventAlreadyRegistered(selectedEventDetails) 
-              ? '✓ View in Profile' 
-              : isPortalClosed 
-                ? '✕ Registrations Closed' 
-                : 'Register Now', 
-            ariaLabel: isEventAlreadyRegistered(selectedEventDetails) 
-              ? 'View in Profile' 
-              : isPortalClosed 
-                ? 'Registrations Closed' 
-                : 'Register', 
-            onClick: (e) => {
-              e.preventDefault();
-              if (!currentUserSession || !hasParticipantProfile) {
+                </div>
+              )
+            },
+            { 
+              isButton: true,
+              label: (
+                <span style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  maxWidth: '360px',
+                  padding: '0.98rem 1.25rem',
+                  borderRadius: '10px',
+                  background: isPortalClosed ? '#e4e4e7' : '#09090b',
+                  color: isPortalClosed ? '#52525b' : '#ffffff',
+                  fontFamily: 'var(--font-akira), var(--font-display), sans-serif',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.07em',
+                  textTransform: 'uppercase',
+                  boxShadow: isPortalClosed ? 'none' : '0 8px 20px rgba(9, 9, 11, 0.16)'
+                }}>
+                  <span>
+                    {isEventAlreadyRegistered(selectedEventDetails) 
+                      ? 'View Pass in Profile' 
+                      : isPortalClosed 
+                        ? 'Registrations Closed' 
+                        : 'Register Now'}
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1rem', lineHeight: 1 }}>→</span>
+                </span>
+              ),
+              ariaLabel: isEventAlreadyRegistered(selectedEventDetails) 
+                ? 'View in Profile' 
+                : isPortalClosed 
+                  ? 'Registrations Closed' 
+                  : 'Register Now', 
+              onClick: (e) => {
+                e.preventDefault();
+                if (!currentUserSession || !hasParticipantProfile) {
+                  const eventId = selectedEventDetails.id;
+                  setSelectedEventDetails(null);
+                  navigate(`/profile?redirect=/register/${eventId}`);
+                  return;
+                }
+                if (isEventAlreadyRegistered(selectedEventDetails)) {
+                  showNotice({
+                    title: 'Already Registered',
+                    message: `You are already registered for ${selectedEventDetails.label}! Check your Delegate Pass in your Profile.`,
+                    type: 'info',
+                    actionText: 'View My Pass',
+                    onAction: () => {
+                      setSelectedEventDetails(null);
+                      navigate('/profile');
+                    },
+                    dismissText: 'Close'
+                  });
+                  return;
+                }
+                if (isPortalClosed) {
+                  showNotice({
+                    title: 'Registrations Closed',
+                    message: `Registrations for ${selectedEventDetails.label} are officially closed.`,
+                    type: 'warning'
+                  });
+                  return;
+                }
                 const eventId = selectedEventDetails.id;
+                setSelectedEventTrack(selectedEventDetails.label);
                 setSelectedEventDetails(null);
-                navigate(`/profile?redirect=/register/${eventId}`);
-                return;
+                navigate(`/register/${eventId}`);
               }
-              if (isEventAlreadyRegistered(selectedEventDetails)) {
-                showNotice({
-                  title: 'Already Registered',
-                  message: `You are already registered for ${selectedEventDetails.label}! Check your Delegate Pass in your Profile.`,
-                  type: 'info',
-                  actionText: 'View My Pass',
-                  onAction: () => {
-                    setSelectedEventDetails(null);
-                    navigate('/profile');
-                  },
-                  dismissText: 'Close'
-                });
-                return;
+            },
+            {
+              isButton: true,
+              label: (
+                <span style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  maxWidth: '360px',
+                  padding: '0.88rem 1.25rem',
+                  borderRadius: '10px',
+                  background: '#ffffff',
+                  color: '#09090b',
+                  border: '1px solid rgba(9, 9, 11, 0.24)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase'
+                }}>
+                  <span>View Poster &amp; Rules</span>
+                  <span style={{ fontSize: '0.95rem', lineHeight: 1 }}>↗</span>
+                </span>
+              ),
+              ariaLabel: 'View Poster and Rules',
+              onClick: (e) => {
+                e.preventDefault();
+                const eventId = selectedEventDetails.id;
+                setSelectedEventTrack(selectedEventDetails.label);
+                setSelectedEventDetails(null);
+                navigate(`/register/${eventId}?view=rules`);
               }
-              if (isPortalClosed) {
-                showNotice({
-                  title: 'Registrations Closed',
-                  message: `Registrations for ${selectedEventDetails.label} are officially closed.`,
-                  type: 'warning'
-                });
-                return;
-              }
-              const eventId = selectedEventDetails.id;
-              setSelectedEventTrack(selectedEventDetails.label);
-              setSelectedEventDetails(null);
-              navigate(`/register/${eventId}`);
             }
-          }
-        ] : []}
-        socialItems={selectedEventDetails ? [
-          { label: (
-              <div style={{ 
-                background: '#38bdf8', 
-                color: '#fff', 
-                padding: '0.75rem 1.5rem', 
-                borderRadius: '8px', 
-                fontWeight: '600', 
-                fontSize: '1.1rem',
-                display: 'inline-block',
-                marginTop: '0.5rem',
-                boxShadow: '0 4px 14px rgba(56, 189, 248, 0.4)'
-              }}>
-                View Poster &amp; Rules
-              </div>
-            ),
-            onClick: (e) => {
-              e.preventDefault();
-              setPosterRulesModalEvent(selectedEventDetails);
-            }
-          },
-          { label: <span style={{ display: 'block', marginTop: '1.5rem', color: '#888', fontSize: '0.9rem', textTransform: 'uppercase' }}>Coordinators</span>, link: '#' },
-          ...(getEventCoordinators(selectedEventDetails) || []).map(c => ({
-            label: `${c.name}: ${c.phone}`,
-            link: c.phone ? `tel:${String(c.phone).replace(/[^0-9+]/g, '')}` : '#'
-          }))
-        ] : []}
-        colors={['#1e1e22', '#38bdf8']}
-        menuButtonColor="#fff"
-        openMenuButtonColor="#000"
-        accentColor="#38bdf8"
-        logoUrl="/assets/logo.png"
-        isFixed={true}
-      />
+          ] : []}
+          socialItems={selectedEventDetails ? [
+            {
+              label: (
+                <span style={{
+                  display: 'block',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.68rem',
+                  letterSpacing: '0.18em',
+                  color: '#71717a',
+                  textTransform: 'uppercase',
+                  marginBottom: '0.25rem'
+                }}>
+                  EVENT COORDINATORS
+                </span>
+              ),
+              link: '#'
+            },
+            ...(getEventCoordinators(selectedEventDetails) || []).map(c => ({
+              label: (
+                <span style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.86rem',
+                  color: '#18181b',
+                  letterSpacing: '0.03em'
+                }}>
+                  <span style={{ fontWeight: 600 }}>{c.name}</span>
+                  {c.phone && <span style={{ color: '#52525b' }}>{c.phone}</span>}
+                </span>
+              ),
+              link: c.phone ? `tel:${String(c.phone).replace(/[^0-9+]/g, '')}` : '#'
+            }))
+          ] : []}
+          colors={['#18181b', '#27272a']}
+          menuButtonColor="#fff"
+          openMenuButtonColor="#000"
+          accentColor="#09090b"
+          logoUrl="/assets/logo.png"
+          isFixed={true}
+        />
       </Suspense>
 
       {/* Supreme Global Floating Nav (Dock) */}
@@ -3502,117 +3672,6 @@ See you at *SRISHTI 2.7*! 🚀`;
         dismissText={appNotice?.dismissText}
       />
 
-      {/* Event Poster & Rules Viewer Modal */}
-      {posterRulesModalEvent && (
-        <div
-          onClick={() => setPosterRulesModalEvent(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10000020,
-            background: 'rgba(3, 5, 10, 0.88)',
-            backdropFilter: 'blur(12px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.25rem'
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: '820px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              background: '#0a0b10',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
-              borderRadius: '20px',
-              padding: '1.5rem',
-              color: '#ffffff',
-              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.7)'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', gap: '1rem' }}>
-              <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.14em', color: '#38bdf8', textTransform: 'uppercase' }}>
-                  EVENT POSTER &amp; RULES
-                </div>
-                <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.3rem', margin: '0.25rem 0 0 0' }}>
-                  {posterRulesModalEvent.label}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPosterRulesModalEvent(null)}
-                style={{
-                  background: 'rgba(255,255,255,0.08)',
-                  color: '#fff',
-                  border: '1px solid rgba(255,255,255,0.2)',
-                  borderRadius: '10px',
-                  width: '38px',
-                  height: '38px',
-                  fontSize: '1.1rem',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1.25rem', fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
-              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.3)', color: '#7dd3fc' }}>
-                {posterRulesModalEvent.date || '2027-01-08'}
-              </span>
-              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)', color: '#6ee7b7' }}>
-                {posterRulesModalEvent.time || '10:00 AM'}
-              </span>
-              <span style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.35)', color: '#fcd34d' }}>
-                {posterRulesModalEvent.prizePool || 'Prize Pool Updating'}
-              </span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-              <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '0.45rem', letterSpacing: '0.08em' }}>
-                  OFFICIAL BANNER
-                </div>
-                <img
-                  src={posterRulesModalEvent.image}
-                  alt={`${posterRulesModalEvent.label} Banner`}
-                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.12)', objectFit: 'cover', maxHeight: '360px' }}
-                />
-              </div>
-              <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '0.45rem', letterSpacing: '0.08em' }}>
-                  RULES &amp; GUIDELINES SHEET
-                </div>
-                <img
-                  src={posterRulesModalEvent.rulesImage || DEFAULT_RULES_IMAGE}
-                  alt={`${posterRulesModalEvent.label} Rules`}
-                  style={{ width: '100%', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.12)', objectFit: 'cover', maxHeight: '360px' }}
-                />
-              </div>
-            </div>
-
-            {posterRulesModalEvent.rulesText && (
-              <div style={{
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '12px',
-                padding: '1rem 1.15rem',
-                color: '#e4e4e7',
-                fontSize: '0.9rem',
-                lineHeight: 1.6,
-                whiteSpace: 'pre-wrap'
-              }}>
-                {posterRulesModalEvent.rulesText}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 }
