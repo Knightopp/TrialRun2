@@ -97,8 +97,8 @@
 }
 
 .sponsor-mark {
-  width: 34px;
-  height: 34px;
+  height: 40px;
+  max-width: 132px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -107,16 +107,16 @@
 }
 
 .sponsor-mark-img {
-  width: 100%;
   height: 100%;
+  width: auto;
+  max-width: 100%;
   object-fit: contain;
-  filter: grayscale(1) brightness(1.15) contrast(1.05);
-  opacity: 0.85;
-  transition: filter 0.25s ease, opacity 0.25s ease;
+  opacity: 0.94;
+  transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .sponsor-slot:hover .sponsor-mark-img {
-  filter: grayscale(0) brightness(1) contrast(1);
+  transform: scale(1.03);
   opacity: 1;
 }
 
@@ -185,7 +185,87 @@
   transform: translate(2px, -2px);
 }
 
+/* Single Sponsor Spotlight Showcase */
+.sponsor-spotlight-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  display: flex;
+  justify-content: center;
+}
+
+.sponsor-spotlight-card {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 1.5rem 2.25rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(circle at 22% 50%, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015) 68%, transparent 100%);
+  text-decoration: none;
+  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+}
+
+.sponsor-spotlight-card:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+.sponsor-spotlight-logo-box {
+  height: 68px;
+  max-width: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sponsor-spotlight-img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.sponsor-spotlight-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.sponsor-spotlight-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sponsor-spotlight-name {
+  font-family: var(--font-display, 'Space Grotesk', var(--font-sans), sans-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+}
+
 @media (max-width: 640px) {
+  .sponsor-spotlight-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 1.1rem;
+    padding: 1.35rem 1.5rem;
+    width: 100%;
+  }
+
+  .sponsor-spotlight-logo-box {
+    height: 58px;
+    max-width: 210px;
+  }
+
+  .sponsor-spotlight-meta {
+    align-items: center;
+  }
   .sponsors-marquee-section {
     padding: 3.25rem 0 2.75rem;
   }

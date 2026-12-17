@@ -39,7 +39,60 @@ export default function SponsorMarquee() {
 
   if (sponsors.length === 0) return null;
 
-  // Duplicate evenly (2x) so translateX(-50%) loops seamlessly with zero jump
+  // Single exclusive sponsor spotlight (e.g. Josco Jewellers)
+  if (sponsors.length === 1) {
+    const sp = sponsors[0];
+    const showCustomImage = sp.logo && !isGenericStockUrl(sp.logo) && !brokenLogos[sp.id];
+
+    return (
+      <section className="sponsors-marquee-section" id="sponsors-section">
+        <div className="sponsors-head-container">
+          <div className="sponsors-eyebrow">
+            <span>OFFICIAL PARTNER</span>
+            <span className="sponsors-sep" aria-hidden="true">/</span>
+            <span>SRISHTI 2.7</span>
+          </div>
+          <h3 className="sponsors-heading">PRESENTING SPONSOR</h3>
+        </div>
+
+        <div className="sponsor-spotlight-wrap">
+          <a
+            href={sp.website && sp.website !== '#' ? sp.website : undefined}
+            target={sp.website && sp.website !== '#' ? '_blank' : undefined}
+            rel="noopener noreferrer"
+            className="sponsor-spotlight-card"
+          >
+            {showCustomImage ? (
+              <div className="sponsor-spotlight-logo-box">
+                <img
+                  src={sp.logo}
+                  alt={sp.name}
+                  className="sponsor-spotlight-img"
+                  onError={() => setBrokenLogos((prev) => ({ ...prev, [sp.id]: true }))}
+                />
+              </div>
+            ) : (
+              <span className="sponsor-monogram" aria-hidden="true">
+                {getMonogram(sp.name)}
+              </span>
+            )}
+
+            <div className="sponsor-spotlight-meta">
+              <span className="sponsor-tier">{sp.tier || 'OFFICIAL SPONSOR'}</span>
+              <div className="sponsor-spotlight-title-row">
+                <span className="sponsor-spotlight-name">{sp.name}</span>
+                {sp.website && sp.website !== '#' && (
+                  <FiArrowUpRight className="sponsor-link-icon" size={16} />
+                )}
+              </div>
+            </div>
+          </a>
+        </div>
+      </section>
+    );
+  }
+
+  // Multi-sponsor marquee track
   const baseTrack = sponsors.length < 4 ? [...sponsors, ...sponsors] : sponsors;
   const marqueeItems = [...baseTrack, ...baseTrack];
 
@@ -63,8 +116,8 @@ export default function SponsorMarquee() {
             return (
               <a
                 key={`${sp.id}-${idx}`}
-                href={sp.website || '#'}
-                target={sp.website ? '_blank' : '_self'}
+                href={sp.website && sp.website !== '#' ? sp.website : undefined}
+                target={sp.website && sp.website !== '#' ? '_blank' : undefined}
                 rel="noopener noreferrer"
                 className="sponsor-slot"
               >
@@ -90,7 +143,7 @@ export default function SponsorMarquee() {
                   <span className="sponsor-name">{sp.name}</span>
                 </span>
 
-                {sp.website && <FiArrowUpRight className="sponsor-link-icon" size={14} />}
+                {sp.website && sp.website !== '#' && <FiArrowUpRight className="sponsor-link-icon" size={14} />}
               </a>
             );
           })}
