@@ -7,6 +7,7 @@ export default function SrishtiFooter({
   onNavigateGallery,
   onNavigateEvents,
   onNavigateContact,
+  onNavigatePage,
   onOpenLegal
 }) {
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -55,7 +56,8 @@ export default function SrishtiFooter({
 
           <p className="footer-institution-text">
             ST. THOMAS COLLEGE (AUTONOMOUS), THRISSUR<br />
-            DEPARTMENT OF COMPUTER SCIENCE
+            DEPARTMENT OF COMPUTER SCIENCE<br />
+            <a href="tel:+919188811692" style={{ color: '#cbd5e1', textDecoration: 'none' }}>ABHIRAM C S • +91 9188811692</a>
           </p>
 
           <div className="footer-social-links-row">
@@ -91,21 +93,22 @@ export default function SrishtiFooter({
               </button>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById('about-section') || document.querySelector('.hero-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  else onNavigateHome?.();
+              <a
+                href="/about"
+                onClick={(e) => {
+                  if (onNavigatePage) {
+                    e.preventDefault();
+                    onNavigatePage('/about');
+                  }
                 }}
                 className="footer-nav-link"
               >
-                About
-              </button>
+                About SRISHTI 2.7
+              </a>
             </li>
             <li>
               <button type="button" onClick={onNavigateEvents} className="footer-nav-link">
-                Events
+                Events &amp; Fees
               </button>
             </li>
             <li>
@@ -114,8 +117,17 @@ export default function SrishtiFooter({
               </button>
             </li>
             <li>
-              <a href="mailto:srishti2.7stc@gmail.com" className="footer-nav-link">
-                Contact
+              <a
+                href="/contact"
+                onClick={(e) => {
+                  if (onNavigateContact) {
+                    e.preventDefault();
+                    onNavigateContact();
+                  }
+                }}
+                className="footer-nav-link"
+              >
+                Contact Us
               </a>
             </li>
           </ul>
@@ -176,22 +188,55 @@ export default function SrishtiFooter({
           <h4 className="footer-col-heading">LEGAL</h4>
           <ul className="footer-nav-list">
             <li>
-              <button
-                type="button"
-                onClick={() => onOpenLegal?.('privacy')}
+              <a
+                href="/privacy-policy"
+                onClick={(e) => {
+                  if (onNavigatePage) {
+                    e.preventDefault();
+                    onNavigatePage('/privacy-policy');
+                  } else {
+                    e.preventDefault();
+                    onOpenLegal?.('privacy');
+                  }
+                }}
                 className="footer-nav-link"
               >
                 Privacy Policy
-              </button>
+              </a>
             </li>
             <li>
-              <button
-                type="button"
-                onClick={() => onOpenLegal?.('terms')}
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  if (onNavigatePage) {
+                    e.preventDefault();
+                    onNavigatePage('/terms');
+                  } else {
+                    e.preventDefault();
+                    onOpenLegal?.('terms');
+                  }
+                }}
                 className="footer-nav-link"
               >
-                Terms of Service
-              </button>
+                Terms &amp; Conditions
+              </a>
+            </li>
+            <li>
+              <a
+                href="/refund-policy"
+                onClick={(e) => {
+                  if (onNavigatePage) {
+                    e.preventDefault();
+                    onNavigatePage('/refund-policy');
+                  } else {
+                    e.preventDefault();
+                    onOpenLegal?.('refund');
+                  }
+                }}
+                className="footer-nav-link"
+              >
+                Cancellation &amp; Refund
+              </a>
             </li>
             <li>
               <button

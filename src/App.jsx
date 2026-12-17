@@ -36,6 +36,7 @@ const SponsorMarquee = lazy(() => import('./components/SponsorMarquee'));
 const FAQSection = lazy(() => import('./components/FAQSection'));
 const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
+const InfoPages = lazy(() => import('./components/InfoPages'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
 import { DEFAULT_GALLERY_ITEMS, fetchGalleryItems } from './utils/mediaStore';
 import {
@@ -547,7 +548,13 @@ export default function App() {
         location.pathname.startsWith('/register') ||
         location.pathname.startsWith('/profile') ||
         location.pathname.startsWith('/admin') ||
-        location.pathname.startsWith('/copper')
+        location.pathname.startsWith('/copper') ||
+        location.pathname.startsWith('/about') ||
+        location.pathname.startsWith('/contact') ||
+        location.pathname.startsWith('/refund-policy') ||
+        location.pathname.startsWith('/cancellation-policy') ||
+        location.pathname.startsWith('/terms') ||
+        location.pathname.startsWith('/privacy-policy')
       )
   );
   const [eventsLoaded, setEventsLoaded] = useState(false);
@@ -1847,6 +1854,8 @@ See you at *SRISHTI 2.7*! 🚀`;
           onNavigateHome={() => navigateTo('main', 'home')}
           onNavigateGallery={() => navigateTo('main', 'gallery')}
           onNavigateEvents={() => navigateTo('register', 'register')}
+          onNavigateContact={() => navigate('/contact')}
+          onNavigatePage={(path) => navigate(path)}
           onOpenLegal={handleOpenLegal}
         />
       </Suspense>
@@ -3456,6 +3465,12 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
             )
           } />
+          <Route path="/about" element={<Suspense fallback={routeFallback}><InfoPages page="about" events={liveEvents} /></Suspense>} />
+          <Route path="/contact" element={<Suspense fallback={routeFallback}><InfoPages page="contact" events={liveEvents} /></Suspense>} />
+          <Route path="/refund-policy" element={<Suspense fallback={routeFallback}><InfoPages page="refund" events={liveEvents} /></Suspense>} />
+          <Route path="/cancellation-policy" element={<Suspense fallback={routeFallback}><InfoPages page="refund" events={liveEvents} /></Suspense>} />
+          <Route path="/terms" element={<Suspense fallback={routeFallback}><InfoPages page="terms" events={liveEvents} /></Suspense>} />
+          <Route path="/privacy-policy" element={<Suspense fallback={routeFallback}><InfoPages page="privacy" events={liveEvents} /></Suspense>} />
           <Route path="/copper" element={<Suspense fallback={routeFallback}><CopperDashboard /></Suspense>} />
           <Route path="/events" element={<Navigate to="/register" replace />} />
           <Route path="*" element={<Navigate to={IS_REGISTER_HOST_ONLY ? '/register' : '/'} replace />} />

@@ -57,6 +57,12 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                 <span className="legal-title-line">CONDITIONS</span>
               </>
             )}
+            {activeTab === 'refund' && (
+              <>
+                <span className="legal-title-line">CANCELLATION &amp;</span>
+                <span className="legal-title-line">REFUND POLICY</span>
+              </>
+            )}
             {activeTab === 'conduct' && (
               <>
                 <span className="legal-title-line">CODE OF</span>
@@ -84,6 +90,13 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
               onClick={() => setActiveTab('terms')}
             >
               Terms of Service
+            </button>
+            <button
+              type="button"
+              className={`legal-tab-pill ${activeTab === 'refund' ? 'active' : ''}`}
+              onClick={() => setActiveTab('refund')}
+            >
+              Cancellation &amp; Refund
             </button>
             <button
               type="button"
@@ -182,8 +195,9 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                 <div className="legal-card-content">
                   <p>For questions regarding this privacy policy or your participant records, please reach out directly:</p>
                   <div className="legal-contact-callout">
+                    <span><strong>Coordinator:</strong> ABHIRAM C S (<a href="tel:+919188811692">+91 9188811692</a>)</span>
                     <span><strong>Fest Email:</strong> <a href="mailto:srishti2.7stc@gmail.com">srishti2.7stc@gmail.com</a></span>
-                    <span><strong>Host Institution:</strong> St. Thomas College (Autonomous), Thrissur, Kerala - 680001</span>
+                    <span><strong>Host Institution:</strong> Dept. of Computer Science, St. Thomas College (Autonomous), Thrissur, Kerala - 680001</span>
                     <span><strong>Official Instagram:</strong> <a href="https://www.instagram.com/_srishti2.7/" target="_blank" rel="noopener noreferrer">@_srishti2.7</a></span>
                   </div>
                 </div>
@@ -255,6 +269,55 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                   <p>
                     Participants must respect college infrastructure, laboratories, and auditorium equipment. Any damage caused to campus 
                     property will be recovered from the responsible individuals.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'refund' && (
+            <div className="legal-cards-list">
+              <div className="legal-item-card">
+                <div className="legal-card-header">
+                  <div className="legal-num-lockup">
+                    <span className="legal-index-num">01</span>
+                    <span className="legal-divider">|</span>
+                  </div>
+                  <h4 className="legal-card-title">No Cancellations Supported</h4>
+                </div>
+                <div className="legal-card-content">
+                  <p>
+                    Once registration for any SRISHTI 2.7 competition, workshop, or official merchandise order is completed, <strong>cancellations are strictly not permitted</strong>. Participant withdrawals or change-of-mind cancellation requests cannot be processed after booking.
+                  </p>
+                </div>
+              </div>
+
+              <div className="legal-item-card">
+                <div className="legal-card-header">
+                  <div className="legal-num-lockup">
+                    <span className="legal-index-num">02</span>
+                    <span className="legal-divider">|</span>
+                  </div>
+                  <h4 className="legal-card-title">Non-Refundable Fees &amp; Exception Handling</h4>
+                </div>
+                <div className="legal-card-content">
+                  <p>
+                    All paid registration fees and merchandise purchases are final and non-refundable. Refunds apply solely to verified duplicate payment debits or official event cancellations by the Organizing Committee and are returned within <strong>5–7 business days</strong> to the original payment source upon contacting <a href="mailto:srishti2.7stc@gmail.com">srishti2.7stc@gmail.com</a> or <strong>+91 9188811692 (Abhiram C S)</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="legal-item-card">
+                <div className="legal-card-header">
+                  <div className="legal-num-lockup">
+                    <span className="legal-index-num">03</span>
+                    <span className="legal-divider">|</span>
+                  </div>
+                  <h4 className="legal-card-title">Confirmation &amp; Delivery Policy</h4>
+                </div>
+                <div className="legal-card-content">
+                  <p>
+                    Digital Delegate QR Passes are issued immediately in your Profile, Email, and WhatsApp upon payment confirmation (no physical shipping). Merchandise items (Fest Tee &amp; Mascot Plushie) are collected in person at the campus Merch Desk on January 8, 2027 with your QR pass.
                   </p>
                 </div>
               </div>
