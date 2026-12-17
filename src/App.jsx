@@ -216,6 +216,44 @@ let FEST_EVENTS = [
     time: '10:00 AM - 12:00 PM',
     fee: 0,
     prizePool: 'Prize Pool Updating'
+  },
+  {
+    id: 'SRI27-TEE',
+    event_code: 'SRI27-TEE',
+    label: 'Official Fest Tee',
+    category: 'MERCH',
+    group: 'Official Merch',
+    type: 'individual',
+    isMerch: true,
+    maxTeamSize: 1,
+    image: '/assets/merch-tshirt.jpg',
+    rulesImage: '/assets/merch-tshirt.jpg',
+    details: 'Official SRISHTI 2.7 navy technical jersey T-shirt (Sizes: S–XXL).',
+    rulesText: 'Official SRISHTI 2.7 navy technical jersey T-shirt. Available sizes: S, M, L, XL, XXL. Collect at the Merch Desk on Jan 8, 2027 with your Delegate Pass QR.',
+    venue: 'Merch Desk',
+    date: 'Jan 8, 2027',
+    time: '09:00 AM - 06:00 PM',
+    fee: 350,
+    prizePool: 'Official Merch'
+  },
+  {
+    id: 'SRI27-PLUSH',
+    event_code: 'SRI27-PLUSH',
+    label: 'Srishti Mascot Plushie',
+    category: 'MERCH',
+    group: 'Official Merch',
+    type: 'individual',
+    isMerch: true,
+    maxTeamSize: 1,
+    image: '/assets/merch-plushie.jpg',
+    rulesImage: '/assets/merch-plushie.jpg',
+    details: 'Limited-edition embroidered SRISHTI 2.7 Mascot Plushie collectible.',
+    rulesText: 'Limited-edition embroidered SRISHTI 2.7 Mascot Plushie collectible. Collect at the Merch Desk on Jan 8, 2027 with your Delegate Pass QR.',
+    venue: 'Merch Desk',
+    date: 'Jan 8, 2027',
+    time: '09:00 AM - 06:00 PM',
+    fee: 700,
+    prizePool: 'Limited Edition'
   }
 ];
 
@@ -383,9 +421,10 @@ export default function App() {
                 fallback?.group === 'Team Events'
               ))
             );
-            const resolvedType = isBoth ? 'both' : isTeam ? 'team' : 'individual';
-            const resolvedGroup = isBoth ? 'Solo & Team Events' : isTeam ? 'Team Events' : 'Solo Events';
-            const resolvedMaxSize = (isBoth || isTeam)
+            const isMerch = String(ev.category || '').trim().toUpperCase() === 'MERCH';
+            const resolvedType = isMerch ? 'individual' : isBoth ? 'both' : isTeam ? 'team' : 'individual';
+            const resolvedGroup = isMerch ? 'Official Merch' : isBoth ? 'Solo & Team Events' : isTeam ? 'Team Events' : 'Solo Events';
+            const resolvedMaxSize = (isBoth || isTeam) && !isMerch
               ? Math.max(2, Number(ev.max_team_size) || fallback?.maxTeamSize || 4)
               : 1;
             return {
@@ -395,6 +434,7 @@ export default function App() {
               label: ev.name,
               category: ev.category || fallback?.category || 'TECHNICAL',
               group: resolvedGroup,
+              isMerch,
               image: ev.banner_url || fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
               rulesImage: ev.rules_image_url || DEFAULT_RULES_IMAGE,
               rulesText: ev.rules_text || '',
@@ -460,15 +500,26 @@ export default function App() {
 
   const sliderItems = React.useMemo(() => {
     if (!activeEventData) return [];
+    if (activeEventData.isMerch) {
+      return [
+        { image: activeEventData.image, caption: activeEventData.label },
+        { image: activeEventData.rulesImage || activeEventData.image, caption: 'Official Merch' }
+      ];
+    }
     return [
       { image: activeEventData.image, caption: 'Poster' },
       { image: activeEventData.rulesImage || DEFAULT_RULES_IMAGE, caption: 'Rules' }
     ];
   }, [activeEventData]);
 
-  const totalPrizePool = React.useMemo(
-    () => liveEvents.reduce((sum, ev) => sum + parsePrizeAmount(ev.prizePool), 0),
+  const competitionEvents = React.useMemo(
+    () => liveEvents.filter(ev => !ev.isMerch),
     [liveEvents]
+  );
+
+  const totalPrizePool = React.useMemo(
+    () => competitionEvents.reduce((sum, ev) => sum + parsePrizeAmount(ev.prizePool), 0),
+    [competitionEvents]
   );
 
   const [liveGalleryItems, setLiveGalleryItems] = useState(DEFAULT_GALLERY_ITEMS);
@@ -1599,7 +1650,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">{liveEvents.length || 6}</span>
+                <span className="stat-value">{competitionEvents.length || 5}</span>
                 <span className="stat-desc">COMPETITIONS</span>
               </div>
             </div>
@@ -1633,7 +1684,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       <section id="events" className="events-flowing-section">
         <Suspense fallback={null}>
           <FlowingMenu
-            items={liveEvents.map(ev => ({
+            items={competitionEvents.map(ev => ({
               link: '#',
               text: ev.label,
               image: ev.image,
@@ -1647,7 +1698,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             marqueeTextColor="#0a0a0a"
             borderColor="rgba(255, 255, 255, 0.08)"
             onSelect={(tabId) => {
-              const ev = liveEvents.find(e => e.id === tabId);
+              const ev = competitionEvents.find(e => e.id === tabId);
               if (ev) setSelectedEventDetails(ev);
             }}
           />
@@ -1958,15 +2009,18 @@ See you at *SRISHTI 2.7*! 🚀`;
         </div>
       )}
 
-      {['Solo Events', 'Team Events', 'Solo & Team Events'].map(groupName => {
+      {['Solo Events', 'Team Events', 'Solo & Team Events', 'Official Merch'].map(groupName => {
         const filteredGroupEvents = liveEvents.filter(ev => ev.group === groupName);
         if (filteredGroupEvents.length === 0) return null;
+        const isMerchGroup = groupName === 'Official Merch';
         const badgeStyle =
           groupName === 'Solo Events'
             ? { background: 'rgba(168, 85, 247, 0.2)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.4)' }
             : groupName === 'Solo & Team Events'
               ? { background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.4)' }
-              : { background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)' };
+              : isMerchGroup
+                ? { background: 'rgba(255, 255, 255, 0.1)', color: '#f4f4f5', border: '1px solid rgba(255, 255, 255, 0.24)' }
+                : { background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)' };
         return (
           <div key={groupName} style={{ marginBottom: '2.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
@@ -1980,12 +2034,14 @@ See you at *SRISHTI 2.7*! 🚀`;
                 borderRadius: '12px', 
                 ...badgeStyle
               }}>
-                {filteredGroupEvents.length} {filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS'}
+                {filteredGroupEvents.length} {isMerchGroup ? (filteredGroupEvents.length === 1 ? 'ITEM' : 'ITEMS') : (filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS')}
               </span>
             </div>
             <div className="reg-events-carousel">
               {filteredGroupEvents.map((ev) => {
                 const isAlreadyEnrolled = isEventAlreadyRegistered(ev);
+                const feeAmount = Math.max(0, Number(ev.fee) || 0);
+                const priceTagText = feeAmount > 0 ? `₹${feeAmount.toLocaleString('en-IN')}` : 'FREE';
                 return (
                 <div 
                   key={ev.id} 
@@ -1997,8 +2053,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                     }
                     if (isAlreadyEnrolled) {
                       showNotice({
-                        title: 'Already Registered',
-                        message: `You are already registered for ${ev.label}! You cannot register for the same event again.`,
+                        title: ev.isMerch ? 'Already Pre-Ordered' : 'Already Registered',
+                        message: ev.isMerch
+                          ? `You have already ordered ${ev.label}! Show your Delegate Pass QR at the Merch Desk on Jan 8.`
+                          : `You are already registered for ${ev.label}! You cannot register for the same event again.`,
                         type: 'info',
                         actionText: 'View My Pass',
                         onAction: () => navigate('/profile'),
@@ -2035,6 +2093,28 @@ See you at *SRISHTI 2.7*! 🚀`;
                     <div className="reg-event-card-inner">
                       <img src={ev.image} alt={ev.label} className="reg-event-card-bg" loading="lazy" decoding="async" />
                       <div className="reg-event-card-overlay"></div>
+
+                      {/* Price Tag Badge (Top Left) */}
+                      <div style={{
+                        position: 'absolute',
+                        top: '12px',
+                        left: '12px',
+                        zIndex: 10,
+                        background: feeAmount > 0 ? 'rgba(9, 9, 11, 0.88)' : 'rgba(15, 23, 42, 0.72)',
+                        color: feeAmount > 0 ? '#ffffff' : '#e4e4e7',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.72rem',
+                        fontWeight: '800',
+                        letterSpacing: '0.06em',
+                        padding: '0.26rem 0.6rem',
+                        borderRadius: '6px',
+                        border: feeAmount > 0 ? '1px solid rgba(255, 255, 255, 0.28)' : '1px solid rgba(255, 255, 255, 0.16)',
+                        backdropFilter: 'blur(8px)',
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.5)'
+                      }}>
+                        {priceTagText}
+                      </div>
+
                       {isAlreadyEnrolled ? (
                         <div style={{
                           position: 'absolute',
@@ -2055,7 +2135,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                           textTransform: 'uppercase',
                           backdropFilter: 'blur(4px)'
                         }}>
-                          <FiCheckCircle size={12} /> Already Registered
+                          <FiCheckCircle size={12} /> {ev.isMerch ? 'Ordered' : 'Already Registered'}
                         </div>
                       ) : isPortalClosed ? (
                         <div style={{
@@ -2317,31 +2397,37 @@ See you at *SRISHTI 2.7*! 🚀`;
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem', padding: '0 1rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
                             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
-                              PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span>
+                              {activeEventData.isMerch ? (
+                                <>OFFICIAL MERCH / <span style={{ color: '#ffffff', fontWeight: '700' }}>₹{eventRegistrationFee.toLocaleString('en-IN')}</span></>
+                              ) : (
+                                <>PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span></>
+                              )}
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
-                              style={{
-                                fontFamily: 'var(--font-mono)',
-                                fontSize: '0.68rem',
-                                letterSpacing: '0.12em',
-                                textTransform: 'uppercase',
-                                color: '#e4e4e7',
-                                background: 'transparent',
-                                border: '1px solid rgba(255, 255, 255, 0.22)',
-                                padding: '0.28rem 0.65rem',
-                                borderRadius: '6px',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {isViewingRules ? 'View Poster' : 'View Rules'}
-                            </button>
+                            {!activeEventData.isMerch && (
+                              <button
+                                type="button"
+                                onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
+                                style={{
+                                  fontFamily: 'var(--font-mono)',
+                                  fontSize: '0.68rem',
+                                  letterSpacing: '0.12em',
+                                  textTransform: 'uppercase',
+                                  color: '#e4e4e7',
+                                  background: 'transparent',
+                                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                                  padding: '0.28rem 0.65rem',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {isViewingRules ? 'View Poster' : 'View Rules'}
+                              </button>
+                            )}
                           </div>
                           <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
                             {activeEventData.label}
                           </h3>
-                          {isViewingRules && activeEventData.rulesText && (
+                          {(isViewingRules || activeEventData.isMerch) && activeEventData.rulesText && (
                             <div style={{
                               marginTop: '0.35rem',
                               padding: '0.75rem 0.9rem',
@@ -2674,8 +2760,30 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   <input type="tel" required className="app-input" placeholder="+1 (555) 000-0000" value={formPhone} onChange={(e) => handlePhoneChange(e.target.value)} />
                                 </div>
                                 <div className="form-group-item" style={{ marginTop: '1.25rem' }}>
-                                  <label className="field-caption" style={{ color: '#cbd5e1' }}>Roll / Register ID (Optional)</label>
-                                  <input type="text" className="app-input" placeholder="e.g. 2024CS1044" value={formRoll} onChange={(e) => handleRollChange(e.target.value)} />
+                                  {activeEventData?.id === 'SRI27-TEE' ? (
+                                    <>
+                                      <label className="field-caption" style={{ color: '#cbd5e1' }}>T-Shirt Size</label>
+                                      <select
+                                        required
+                                        className="app-input"
+                                        value={formRoll}
+                                        onChange={(e) => handleRollChange(e.target.value)}
+                                        style={{ backgroundColor: '#18181b', color: '#ffffff' }}
+                                      >
+                                        <option value="" disabled>Select Size</option>
+                                        <option value="Size: S">S (Small)</option>
+                                        <option value="Size: M">M (Medium)</option>
+                                        <option value="Size: L">L (Large)</option>
+                                        <option value="Size: XL">XL (Extra Large)</option>
+                                        <option value="Size: XXL">XXL (2XL)</option>
+                                      </select>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <label className="field-caption" style={{ color: '#cbd5e1' }}>Roll / Register ID (Optional)</label>
+                                      <input type="text" className="app-input" placeholder="e.g. 2024CS1044" value={formRoll} onChange={(e) => handleRollChange(e.target.value)} />
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             </Step>
