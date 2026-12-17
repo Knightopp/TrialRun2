@@ -2913,17 +2913,19 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 uniqueCode: currentRefCode,
                                 eventLabel: activeEventData?.label
                               });
-                              const copyValue = (tag, text) => {
-                                try {
-                                  navigator.clipboard?.writeText(text);
-                                  setUpiCopiedTag(tag);
-                                  setTimeout(() => setUpiCopiedTag(''), 1800);
-                                } catch (_) {}
-                              };
-                                return (
+                              return (
                                   <Step>
-                                    <div style={{ maxHeight: isMobile ? 'none' : '58vh', overflowY: 'auto', paddingRight: '0.25rem', textAlign: 'center' }} className="reg-form-fields">
-                                      <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.15rem', margin: '0 0 0.85rem' }}>
+                                    <div style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      alignItems: 'center',
+                                      width: '100%',
+                                      maxHeight: isMobile ? 'none' : '58vh',
+                                      overflowY: 'auto',
+                                      paddingRight: '0.25rem',
+                                      textAlign: 'center'
+                                    }}>
+                                      <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.1rem', margin: '0 0 0.75rem' }}>
                                         PAY ₹{eventRegistrationFee.toFixed(0)}
                                       </h4>
 
@@ -2931,28 +2933,29 @@ See you at *SRISHTI 2.7*! 🚀`;
                                       <div style={{
                                         background: '#ffffff',
                                         color: '#09090b',
-                                        borderRadius: '16px',
-                                        padding: '0.9rem',
-                                        maxWidth: '250px',
+                                        borderRadius: '14px',
+                                        padding: '0.85rem',
+                                        width: '100%',
+                                        maxWidth: '236px',
                                         margin: '0 auto 0.75rem',
                                         boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)'
                                       }}>
-                                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#3f3f46', marginBottom: '0.45rem', textTransform: 'uppercase' }}>
+                                        <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#3f3f46', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
                                           {activeUpiAccount.holderName}
                                         </div>
-                                        <div style={{ display: 'inline-block', padding: '0.4rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e4e4e7' }}>
+                                        <div style={{ display: 'inline-block', padding: '0.35rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e4e4e7' }}>
                                           <QRCodeSVG
                                             value={upiPayUri}
-                                            size={156}
+                                            size={148}
                                             level="M"
                                             bgColor="#ffffff"
                                             fgColor="#09090b"
                                           />
                                         </div>
                                         <div style={{
-                                          marginTop: '0.45rem',
+                                          marginTop: '0.4rem',
                                           fontFamily: 'var(--font-mono)',
-                                          fontSize: '0.74rem',
+                                          fontSize: '0.72rem',
                                           fontWeight: 700,
                                           color: '#09090b',
                                           wordBreak: 'break-all'
@@ -2962,56 +2965,46 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         <div style={{
                                           marginTop: '0.25rem',
                                           display: 'inline-block',
-                                          padding: '0.16rem 0.5rem',
+                                          padding: '0.14rem 0.48rem',
                                           borderRadius: '6px',
                                           background: '#09090b',
                                           color: '#ffffff',
                                           fontFamily: 'var(--font-mono)',
-                                          fontSize: '0.68rem',
+                                          fontSize: '0.66rem',
                                           fontWeight: 700
                                         }}>
                                           {currentRefCode}
                                         </div>
                                       </div>
 
-                                      {/* Quick Action Row */}
-                                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
-                                        <button
-                                          type="button"
-                                          onClick={() => copyValue('upi', activeUpiAccount.upiId)}
-                                          style={{
-                                            background: 'rgba(255,255,255,0.08)',
-                                            border: '1px solid rgba(255,255,255,0.2)',
-                                            color: '#e4e4e7',
-                                            borderRadius: '8px',
-                                            padding: '0.45rem 0.85rem',
-                                            fontSize: '0.72rem',
-                                            fontFamily: 'var(--font-mono)',
-                                            cursor: 'pointer'
-                                          }}
-                                        >
-                                          {upiCopiedTag === 'upi' ? '✓ Copied UPI' : 'Copy UPI'}
-                                        </button>
+                                      {/* Small Open UPI App pill (Mobile only) */}
+                                      {isMobile && (
                                         <a
                                           href={upiPayUri}
                                           style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            marginBottom: '0.85rem',
                                             background: '#ffffff',
                                             color: '#09090b',
-                                            borderRadius: '8px',
-                                            padding: '0.45rem 0.9rem',
-                                            fontSize: '0.72rem',
+                                            borderRadius: '999px',
+                                            padding: '0.4rem 0.9rem',
+                                            fontSize: '0.7rem',
                                             fontFamily: 'var(--font-mono)',
                                             fontWeight: 800,
-                                            textDecoration: 'none'
+                                            textDecoration: 'none',
+                                            lineHeight: 1.2
                                           }}
                                         >
                                           Open UPI App →
                                         </a>
-                                      </div>
+                                      )}
 
                                       {/* Compulsory Screenshot + Optional UTR */}
                                       <div style={{
-                                        maxWidth: '380px',
+                                        width: '100%',
+                                        maxWidth: '340px',
                                         margin: '0 auto',
                                         textAlign: 'left',
                                         display: 'flex',
