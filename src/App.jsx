@@ -1573,12 +1573,19 @@ See you at *SRISHTI 2.7*! 🚀`;
         </Suspense>
       </section>
 
-      {/* Fun DodgeField Section - Hidden on mobile per user request */}
-      {!isMobile && (
-        <section id="dodge-challenge" className="dodge-challenge-section" style={{ padding: '8rem 0 10rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a' }}>
-          <h3 style={{ color: '#555', marginBottom: '1.5rem', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '2px', fontFamily: '"Inter", sans-serif' }}>
-            Bonus Challenge
-          </h3>
+      {/* Fun DodgeField Sticker Challenge */}
+      <section id="dodge-challenge" className="dodge-challenge-section" style={{ padding: '7rem 1.25rem 9rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a' }}>
+        <span style={{ color: '#71717a', marginBottom: '0.5rem', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.2em', fontFamily: '"JetBrains Mono", monospace' }}>
+          Sticker Drop Mini-Game
+        </span>
+        <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: 'clamp(1.35rem, 3vw, 1.9rem)', fontWeight: 700, letterSpacing: '-0.02em', fontFamily: '"Space Grotesk", "Inter", sans-serif', textAlign: 'center' }}>
+          Click to get stickers
+        </h3>
+        <p style={{ color: '#a1a1aa', margin: '0 0 2rem', fontSize: '0.88rem', textAlign: 'center', maxWidth: '420px', lineHeight: 1.5 }}>
+          Catch the dodging button to spin the reel for exclusive collectible vinyl stickers.
+        </p>
+
+        {!isMobile ? (
           <Suspense fallback={null}>
             <BorderGlow
               className="dodge-glow-wrapper"
@@ -1592,28 +1599,61 @@ See you at *SRISHTI 2.7*! 🚀`;
               animated={true}
               colors={['#c084fc', '#f472b6', '#38bdf8']}
             >
-              <div style={{ padding: '2em', width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              <div style={{ padding: '2em', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
                 <DodgeField
                   inkColor="#f5f5f5"
                   contrastColor="#18181b"
-                  fieldHeight={240}
-                  reach={120}
-                  radius={200}
-                  falloff={2}
-                  fleeDuration={300}
+                  fieldHeight={220}
+                  reach={80}
+                  radius={135}
+                  falloff={2.2}
+                  fleeDuration={250}
                   returnDuration={620}
                   returnBounce={0.1}
                   axis="both"
                   wall="clamp"
-                  patience={8}
-                  taunts={['Catch me']}
+                  patience={4}
+                  taunts={['Catch me', 'Too slow', 'Almost...', 'Click for sticker!']}
                   onCatch={() => setCatchSpinModalOpen(true)}
                 />
               </div>
             </BorderGlow>
           </Suspense>
-        </section>
-      )}
+        ) : (
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              padding: '1.75rem 1.25rem',
+              borderRadius: '24px',
+              background: '#120F17',
+              border: '1px solid rgba(255,255,255,0.14)',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}
+          >
+            <Suspense fallback={null}>
+              <DodgeField
+                inkColor="#f5f5f5"
+                contrastColor="#18181b"
+                fieldHeight={160}
+                reach={70}
+                radius={120}
+                falloff={2}
+                fleeDuration={240}
+                returnDuration={550}
+                returnBounce={0.1}
+                axis="both"
+                wall="clamp"
+                patience={3}
+                taunts={['Tap to spin!', 'Catch me', 'Tap to spin!']}
+                onCatch={() => setCatchSpinModalOpen(true)}
+              />
+            </Suspense>
+          </div>
+        )}
+      </section>
 
       {/* SPONSORS MOVING MARQUEE — On top of Gallery */}
       <Suspense fallback={null}>
