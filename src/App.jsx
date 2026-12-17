@@ -1606,16 +1606,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                   inkColor="#f5f5f5"
                   contrastColor="#18181b"
                   fieldHeight={220}
-                  reach={80}
-                  radius={135}
-                  falloff={2.2}
-                  fleeDuration={250}
-                  returnDuration={620}
-                  returnBounce={0.1}
+                  reach={96}
+                  radius={145}
+                  falloff={2.6}
+                  fleeDuration={360}
+                  returnDuration={540}
+                  returnBounce={0.12}
                   axis="both"
                   wall="clamp"
-                  patience={4}
-                  taunts={['Catch me', 'Too slow', 'Almost...', 'Click for sticker!']}
+                  patience={9999}
+                  taunts={['Catch me', 'Too slow', 'Almost!', 'Gotcha!']}
                   onCatch={() => setCatchSpinModalOpen(true)}
                 />
               </div>
