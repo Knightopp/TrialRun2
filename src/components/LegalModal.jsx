@@ -287,7 +287,7 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                 </div>
                 <div className="legal-card-content">
                   <p>
-                    Once registration for any SRISHTI 2.7 competition, workshop, or official merchandise order is completed, <strong>cancellations are strictly not permitted</strong>. Participant withdrawals or change-of-mind cancellation requests cannot be processed after booking.
+                    Once registration for any SRISHTI 2.7 competition or workshop is completed, <strong>cancellations are strictly not permitted</strong>. Participant withdrawals or change-of-mind cancellation requests cannot be processed after booking.
                   </p>
                 </div>
               </div>
@@ -302,7 +302,7 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                 </div>
                 <div className="legal-card-content">
                   <p>
-                    All paid registration fees and merchandise purchases are final and non-refundable. Refunds apply solely to verified duplicate payment debits or official event cancellations by the Organizing Committee and are returned within <strong>5–7 business days</strong> to the original payment source upon contacting <a href="mailto:srishti2.7stc@gmail.com">srishti2.7stc@gmail.com</a> or <strong>+91 9188811692 (Abhiram C S)</strong>.
+                    All paid registration fees are final and non-refundable. Refunds apply solely to verified duplicate payment debits or official event cancellations by the Organizing Committee and are returned within <strong>5–7 business days</strong> to the original payment source upon contacting <a href="mailto:srishti2.7stc@gmail.com">srishti2.7stc@gmail.com</a> or <strong>+91 9188811692 (Abhiram C S)</strong>.
                   </p>
                 </div>
               </div>
@@ -313,11 +313,11 @@ export default function LegalModal({ isOpen, onClose, type = 'privacy' }) {
                     <span className="legal-index-num">03</span>
                     <span className="legal-divider">|</span>
                   </div>
-                  <h4 className="legal-card-title">Confirmation &amp; Delivery Policy</h4>
+                  <h4 className="legal-card-title">Confirmation &amp; Digital Pass Delivery</h4>
                 </div>
                 <div className="legal-card-content">
                   <p>
-                    Digital Delegate QR Passes are issued immediately in your Profile, Email, and WhatsApp upon payment confirmation (no physical shipping). Merchandise items (Fest Tee &amp; Mascot Plushie) are collected in person at the campus Merch Desk on January 8, 2027 with your QR pass.
+                    Digital Delegate QR Passes are issued in your Profile, Email, and WhatsApp upon payment verification (no physical courier shipping).
                   </p>
                 </div>
               </div>

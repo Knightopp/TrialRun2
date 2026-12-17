@@ -110,8 +110,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
     }
   };
 
-  const competitions = events.filter((ev) => !ev.isMerch);
-  const merchItems = events.filter((ev) => ev.isMerch);
+  const competitions = events;
 
   return (
     <div style={{
@@ -196,7 +195,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
               <p style={{ color: '#a1a1aa', lineHeight: 1.7, maxWidth: '780px', margin: 0 }}>
                 <strong style={{ color: '#ffffff' }}>SRISHTI 2.7</strong> is the annual National Level Techno-Cultural Fest organized by the{' '}
                 <strong style={{ color: '#ffffff' }}>Department of Computer Science, St. Thomas College (Autonomous), Thrissur, Kerala</strong>.
-                Designed to bring together student innovators, developers, robotics builders, and performers across India, the fest hosts flagship competitions, campus quests, and official fest merchandise on a single action-packed day.
+                Designed to bring together student innovators, developers, robotics builders, and performers across India, the fest hosts flagship competitions and campus quests on a single action-packed day.
               </p>
             </div>
 
@@ -246,12 +245,12 @@ export default function InfoPages({ page = 'about', events = [] }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...competitions, ...merchItems].map((ev) => {
+                    {competitions.map((ev) => {
                       const feeNum = Math.max(0, Number(ev.fee) || 0);
                       return (
                         <tr key={ev.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                           <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, color: '#ffffff' }}>{ev.label}</td>
-                          <td style={{ padding: '0.75rem 0.5rem', color: '#a1a1aa' }}>{ev.isMerch ? 'Official Merch' : ev.category}</td>
+                          <td style={{ padding: '0.75rem 0.5rem', color: '#a1a1aa' }}>{ev.category}</td>
                           <td style={{ padding: '0.75rem 0.5rem', fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: '#cbd5e1' }}>
                             {ev.date || 'Jan 8, 2027'} • {ev.time || '10:00 - 12:00'}
                           </td>
@@ -279,7 +278,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
                     fontWeight: 800
                   }}
                 >
-                  REGISTER / ORDER MERCH →
+                  REGISTER FOR EVENTS →
                 </Link>
                 <Link
                   to="/refund-policy"
@@ -311,7 +310,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
                 CONTACT US
               </h1>
               <p style={{ color: '#a1a1aa', lineHeight: 1.65, maxWidth: '720px', margin: 0 }}>
-                Have questions regarding event rules, team registrations, fee verification, or merchandise pickup? Send us a direct message below — it routes straight to our official Gmail inbox, or reach our lead coordinator directly by phone.
+                Have questions regarding event rules, team registrations, or fee verification? Send us a direct message below — it routes straight to our official Gmail inbox, or reach our lead coordinator directly by phone.
               </p>
             </div>
 
@@ -440,7 +439,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
                     >
                       <option value="Event Registration">Event Registration</option>
                       <option value="Payment / Fee Support">Payment / Fee Support</option>
-                      <option value="Merchandise Order">Merchandise Order</option>
+                      <option value="Rules & Schedule">Rules &amp; Schedule</option>
                       <option value="General Inquiry">General Inquiry</option>
                     </select>
                   </div>
@@ -515,21 +514,21 @@ export default function InfoPages({ page = 'about', events = [] }) {
                 CANCELLATION, REFUND &amp; DELIVERY POLICY
               </h1>
               <p style={{ color: '#a1a1aa', margin: 0, lineHeight: 1.65 }}>
-                Effective for all competitions, team registrations, and official merchandise orders placed for <strong style={{ color: '#ffffff' }}>SRISHTI 2.7</strong> at St. Thomas College (Autonomous), Thrissur.
+                Effective for all competitions and team registrations placed for <strong style={{ color: '#ffffff' }}>SRISHTI 2.7</strong> at St. Thomas College (Autonomous), Thrissur.
               </p>
             </div>
 
             <div style={cardStyle}>
               <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: '1.05rem' }}>01. Strict No-Cancellation Policy</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                Once a participant or team completes registration for any SRISHTI 2.7 event, or places an order for official merchandise (including the Official Fest Tee or Mascot Plushie), <strong>cancellations are strictly not supported</strong>. No requests for withdrawal, slot cancellation, or change of mind will be entertained after submission.
+                Once a participant or team completes registration for any SRISHTI 2.7 event, <strong>cancellations are strictly not supported</strong>. No requests for withdrawal, slot cancellation, or change of mind will be entertained after submission.
               </p>
             </div>
 
             <div style={cardStyle}>
-              <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: '1.05rem' }}>02. Non-Refundable Registration Fees &amp; Merchandise</h3>
+              <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: '1.05rem' }}>02. Non-Refundable Registration Fees</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                All event registration fees and merchandise payments are <strong>final and non-refundable</strong> once payment has been captured and slot confirmation is issued. Absence on the day of the fest (January 8, 2027), late arrival, or disqualification due to rule violations does not qualify for a refund.
+                All event registration fees are <strong>final and non-refundable</strong> once payment has been captured and slot confirmation is issued. Absence on the day of the fest (January 8, 2027), late arrival, or disqualification due to rule violations does not qualify for a refund.
               </p>
             </div>
 
@@ -542,9 +541,9 @@ export default function InfoPages({ page = 'about', events = [] }) {
             </div>
 
             <div style={cardStyle}>
-              <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: '1.05rem' }}>04. Registration Confirmation &amp; Delivery Policy</h3>
+              <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem', fontSize: '1.05rem' }}>04. Registration Confirmation &amp; Digital Pass Delivery</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                Upon successful payment verification, registrations are confirmed immediately on-screen and a signed digital QR <strong>Delegate Pass</strong> is issued inside your <Link to="/profile" style={{ color: '#7dd3fc' }}>Participant Profile</Link>, emailed to your registered inbox, and dispatched to WhatsApp. Event passes are strictly digital (no physical courier shipping). Pre-ordered merchandise items (Official Fest Tee &amp; Mascot Plushie) are fulfilled exclusively via in-person collection at the <strong>SRISHTI 2.7 Merch Desk</strong> on campus on <strong>January 8, 2027</strong> upon presenting your Delegate QR Pass.
+                Upon payment verification, registrations are confirmed inside your <Link to="/profile" style={{ color: '#7dd3fc' }}>Participant Profile</Link> and a signed digital QR <strong>Delegate Pass</strong> is delivered digitally on-screen, emailed to your registered inbox, and dispatched to WhatsApp. Event passes are strictly digital (no physical courier shipping).
               </p>
             </div>
           </div>
@@ -565,14 +564,14 @@ export default function InfoPages({ page = 'about', events = [] }) {
             <div style={cardStyle}>
               <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem' }}>01. Eligibility &amp; Campus Identity Verification</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                Competitions are open to bonafide college students. Carrying a valid college-issued photo ID card and your official SRISHTI 2.7 Digital QR Pass is mandatory for gate entry, event check-in, and merchandise collection on January 8, 2027 at St. Thomas College (Autonomous), Thrissur.
+                Competitions are open to bonafide college students. Carrying a valid college-issued photo ID card and your official SRISHTI 2.7 Digital QR Pass is mandatory for gate entry and event check-in on January 8, 2027 at St. Thomas College (Autonomous), Thrissur.
               </p>
             </div>
 
             <div style={cardStyle}>
               <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem' }}>02. Fees, Payments &amp; Non-Cancellation</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                Registration fees displayed per competition and merchandise item (inclusive of applicable charges) must be paid online during checkout. Once confirmed, registrations cannot be cancelled and fees are non-refundable under our <Link to="/refund-policy" style={{ color: '#7dd3fc' }}>Cancellation &amp; Refund Policy</Link>.
+                Registration fees displayed per competition must be paid online during checkout. Once confirmed, registrations cannot be cancelled and fees are non-refundable under our <Link to="/refund-policy" style={{ color: '#7dd3fc' }}>Cancellation &amp; Refund Policy</Link>.
               </p>
             </div>
 
@@ -600,7 +599,7 @@ export default function InfoPages({ page = 'about', events = [] }) {
             <div style={cardStyle}>
               <h3 style={{ color: '#ffffff', margin: '0 0 0.5rem' }}>01. Information Collected</h3>
               <p style={{ color: '#cbd5e1', lineHeight: 1.7, margin: 0 }}>
-                We collect participant details required solely for event administration and pass issuance: full name, email address, phone number, college/institute, department, year of study, event/merch selections, and gateway transaction references. Card numbers, UPI PINs, or banking credentials are handled exclusively by PCI-DSS compliant payment gateways and are never stored on our servers.
+                We collect participant details required solely for event administration and pass issuance: full name, email address, phone number, college/institute, department, year of study, event selections, and transaction references. Card numbers, UPI PINs, or banking credentials are handled exclusively by your UPI app or payment provider and are never stored on our servers.
               </p>
             </div>
 

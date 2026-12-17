@@ -340,7 +340,10 @@ See you at *SRISHTI 2.7*! 🚀`;
             ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
             ev.event_code !== UPI_CONFIG_EVENT_CODE &&
             ev.event_code !== SPONSORS_CONFIG_EVENT_CODE &&
-            ev.category !== 'SYSTEM'
+            ev.category !== 'SYSTEM' &&
+            String(ev.category || '').trim().toUpperCase() !== 'MERCH' &&
+            ev.event_code !== 'SRI27-TEE' &&
+            ev.event_code !== 'SRI27-PLUSH'
         );
         loadedEvents = visibleEvents
           .map(ev => ({
@@ -4000,7 +4003,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                   <thead>
                     <tr>
                       <th>Participant</th>
-                      <th>Event / Merch</th>
+                      <th>Event</th>
                       <th>Note Code &amp; UTR</th>
                       <th>Paid To / Amount</th>
                       <th>Payment</th>
@@ -5491,7 +5494,6 @@ See you at *SRISHTI 2.7*! 🚀`;
                     <option value="CULTURAL">CULTURAL</option>
                     <option value="Gaming">Gaming</option>
                     <option value="Workshops">Workshops</option>
-                    <option value="MERCH">Official Merch</option>
                   </select>
                 </div>
 
