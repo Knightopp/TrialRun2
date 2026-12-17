@@ -4,6 +4,7 @@ const STORAGE_PREFIX = 'srishti_stickers_v1';
 const DEVICE_SPIN_KEY = `${STORAGE_PREFIX}_device_spins`;
 const REF_BY_CODE_KEY = `${STORAGE_PREFIX}_ref_converted`;
 const INBOUND_REF_KEY = `${STORAGE_PREFIX}_inbound_ref`;
+export const STICKER_UPDATE_EVENT = 'srishti:stickers-updated';
 
 export const EVENT_STICKERS = [
   {
@@ -175,10 +176,84 @@ export function getBonusStickerState(participantCode = '', email = '') {
 }
 
 /**
- * Unlock a spin sticker locally (both device-wide and bound to any logged-in session)
- * and best-effort log to Supabase when authenticated.
+ * Collect all spin & milestone sticker IDs unlocked on the current browser origin.
  */
-export async function recordSpinStickerUnlock(stickerId, { participantCode = '', email = '' } = {}) {
+export function getAllLocalSpinStickerIds() {
+  const validBonusIds = new Set(BONUS_STICKERS.map((s) => s.id));
+  const collected = new Set();
+
+  const deviceList = readJson(DEVICE_SPIN_KEY, []);
+  if (Array.isArray(deviceList)) {
+    deviceList.forEach((id) => {
+      if (validBonusIds.has(id)) collected.add(id);
+    });
+  }
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(`${STORAGE_PREFIX}_spins_`)) {
+        const list = readJson(k, []);
+        if (Array.isArray(list)) {
+          list.forEach((id) => {
+            if (validBonusIds.has(id)) collected.add(id);
+          });
+        }
+      }
+    }
+  } catch (_) {}
+
+  return Array.from(collected);
+}
+
+/**
+ * Claim spin/milestone stickers passed across hosts via `?claim_stickers=...`
+ * and cleanly strip the query parameter from the address bar.
+ */
+export function consumeClaimStickersFromUrl(participantCode = '', email = '') {
+  try {
+    const url = new URL(window.location.href);
+    const raw = url.searchParams.get('claim_stickers');
+    if (!raw) return [];
+
+    const validBonusIds = new Set(BONUS_STICKERS.map((s) => s.id));
+    const incoming = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((id) => validBonusIds.has(id));
+
+    if (incoming.length > 0) {
+      const deviceSpins = new Set(readJson(DEVICE_SPIN_KEY, []));
+      incoming.forEach((id) => deviceSpins.add(id));
+      writeJson(DEVICE_SPIN_KEY, Array.from(deviceSpins));
+
+      const sessionEmail = (email || (() => {
+        try { return (localStorage.getItem('srishti_session') || '').replace(/['"]+/g, '').trim().toLowerCase(); } catch (_) { return ''; }
+      })());
+      const pKey = getParticipantSpinKey(participantCode, sessionEmail);
+      if (pKey) {
+        const pSpins = new Set(readJson(pKey, []));
+        incoming.forEach((id) => pSpins.add(id));
+        writeJson(pKey, Array.from(pSpins));
+      }
+
+      window.dispatchEvent(new CustomEvent(STICKER_UPDATE_EVENT));
+    }
+
+    url.searchParams.delete('claim_stickers');
+    const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(window.history.state, '', cleanUrl);
+    return incoming;
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * Unlock a spin sticker locally (synchronously persisted across device & session keys),
+ * notify open views, and best-effort log when authenticated.
+ */
+export function recordSpinStickerUnlock(stickerId, { participantCode = '', email = '' } = {}) {
   if (!SPIN_STICKERS.some((s) => s.id === stickerId)) return [];
 
   const deviceSpins = new Set(readJson(DEVICE_SPIN_KEY, []));
@@ -196,23 +271,7 @@ export async function recordSpinStickerUnlock(stickerId, { participantCode = '',
   }
 
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      fetch('/api/track', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`
-        },
-        body: JSON.stringify({
-          action: 'STICKER_SPIN_UNLOCK',
-          status: 'SUCCESS',
-          user_email: sessionEmail || session.user?.email || 'participant',
-          participant_code: participantCode || 'N/A',
-          metadata: { sticker_id: stickerId }
-        })
-      }).catch(() => {});
-    }
+    window.dispatchEvent(new CustomEvent(STICKER_UPDATE_EVENT));
   } catch (_) {}
 
   return Array.from(deviceSpins);

@@ -57,10 +57,9 @@ export default function StickerSpinModal({
       setReelIndex(step % SPIN_STICKERS.length);
 
       if (step >= totalSteps) {
-        recordSpinStickerUnlock(drop.sticker.id, { participantCode, email }).then(() => {
-          const updated = getBonusStickerState(participantCode, email);
-          setUnlockedCount(SPIN_STICKERS.filter((s) => updated.unlockedIds.includes(s.id)).length);
-        });
+        recordSpinStickerUnlock(drop.sticker.id, { participantCode, email });
+        const updated = getBonusStickerState(participantCode, email);
+        setUnlockedCount(SPIN_STICKERS.filter((s) => updated.unlockedIds.includes(s.id)).length);
         setResult(drop);
         setPhase('revealed');
         return;

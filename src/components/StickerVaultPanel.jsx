@@ -5,8 +5,10 @@ import {
   BONUS_STICKERS,
   SPIN_STICKERS,
   MILESTONE_REFER_STICKER,
+  STICKER_UPDATE_EVENT,
   getUnlockedEventStickerIds,
   getBonusStickerState,
+  consumeClaimStickersFromUrl,
   syncStickerStateFromCloud
 } from '../utils/stickerStore';
 import { MAIN_BASE_URL } from '../utils/appHosts';
@@ -26,12 +28,18 @@ export default function StickerVaultPanel({
   const [hoveredId, setHoveredId] = useState(null);
 
   useEffect(() => {
+    consumeClaimStickersFromUrl(participantCode, email);
     setBonusState(getBonusStickerState(participantCode, email));
     if (participantCode || email) {
       syncStickerStateFromCloud(participantCode, email).then(() => {
         setBonusState(getBonusStickerState(participantCode, email));
       });
     }
+    const handleUpdate = () => {
+      setBonusState(getBonusStickerState(participantCode, email));
+    };
+    window.addEventListener(STICKER_UPDATE_EVENT, handleUpdate);
+    return () => window.removeEventListener(STICKER_UPDATE_EVENT, handleUpdate);
   }, [participantCode, email]);
 
   const unlockedEventIds = useMemo(

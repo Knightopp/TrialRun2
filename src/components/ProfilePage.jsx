@@ -27,6 +27,7 @@ import {
 import { supabase } from '../supabaseClient';
 import { AsciiCurtainStage, useTransitionNavigate } from './AsciiPageTransition';
 import { IS_REGISTER_HOST_ONLY, MAIN_BASE_URL, getPublicProfileUrl } from '../utils/appHosts';
+import { consumeClaimStickersFromUrl } from '../utils/stickerStore';
 import StickerVaultPanel from './StickerVaultPanel';
 
 const formatUnlockCountdown = (targetDate, nowMs) => {
@@ -117,6 +118,13 @@ export default function ProfilePage() {
   // Loading -> 140vh feathered ASCII curtain rising slowly from bottom quarter (86vh) above loader to top (-40vh).
   // When arriving from an in-app page transition, skip the duplicate splash and cascade straight in.
   const skipSplashOnEntry = Boolean(location.state?.fromPageTransition);
+
+  useEffect(() => {
+    consumeClaimStickersFromUrl(
+      participantData?.participant_code || '',
+      participantData?.email || session?.user?.email || ''
+    );
+  }, [location.search, participantData?.participant_code, participantData?.email, session?.user?.email]);
   const [mountStartedAt] = useState(() => Date.now());
   const [asciiMounted, setAsciiMounted] = useState(skipSplashOnEntry);
   const [showSplashOverlay, setShowSplashOverlay] = useState(!skipSplashOnEntry);

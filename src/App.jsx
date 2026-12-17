@@ -41,7 +41,8 @@ import SrishtiNoticeModal from './components/SrishtiNoticeModal';
 import StickerSpinModal from './components/StickerSpinModal';
 import {
   captureInboundReferralFromUrl,
-  completeInboundReferralConversion
+  completeInboundReferralConversion,
+  consumeClaimStickersFromUrl
 } from './utils/stickerStore';
 import {
   UPI_CONFIG_EVENT_CODE,
@@ -608,7 +609,8 @@ export default function App() {
 
   useEffect(() => {
     captureInboundReferralFromUrl();
-  }, [location.search]);
+    consumeClaimStickersFromUrl(participantCode, currentUserSession || formEmail || '');
+  }, [location.search, participantCode, currentUserSession, formEmail]);
 
   // Track all events registered by the current user session
   const [userRegistrations, setUserRegistrations] = useState(() => {

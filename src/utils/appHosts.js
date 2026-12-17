@@ -51,7 +51,19 @@ export function getExternalHostUrl(to) {
     const mappedTarget = targetStr.startsWith('/events')
       ? targetStr.replace(/^\/events/, '/register')
       : targetStr;
-    return buildExternalUrl(REGISTER_BASE_URL, mappedTarget);
+    const baseTargetUrl = buildExternalUrl(REGISTER_BASE_URL, mappedTarget);
+    try {
+      const spinRaw = localStorage.getItem('srishti_stickers_v1_device_spins');
+      const spinList = spinRaw ? JSON.parse(spinRaw) : [];
+      if (Array.isArray(spinList) && spinList.length > 0) {
+        const parsed = new URL(baseTargetUrl);
+        if (!parsed.searchParams.has('claim_stickers')) {
+          parsed.searchParams.set('claim_stickers', spinList.join(','));
+        }
+        return parsed.toString();
+      }
+    } catch (_) {}
+    return baseTargetUrl;
   }
 
   if (!isRegTarget && IS_REGISTER_HOST_ONLY && MAIN_BASE_URL) {
