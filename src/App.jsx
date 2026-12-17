@@ -38,6 +38,14 @@ const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 const InfoPages = lazy(() => import('./components/InfoPages'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
+import {
+  UPI_CONFIG_EVENT_CODE,
+  DEFAULT_UPI_ACCOUNTS,
+  fetchUpiAccountsConfig,
+  selectActiveUpiAccount,
+  generateUniqueUpiCode,
+  buildUpiPaymentUri
+} from './utils/upiConfig';
 import { DEFAULT_GALLERY_ITEMS, fetchGalleryItems } from './utils/mediaStore';
 import {
   IS_MAIN_HOST_ONLY,
@@ -49,36 +57,6 @@ import {
 } from './utils/appHosts';
 import './App.css';
 
-let razorpayCheckoutLoaderPromise = null;
-
-function loadRazorpayCheckout() {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if (window.Razorpay) return Promise.resolve(true);
-  if (!razorpayCheckoutLoaderPromise) {
-    razorpayCheckoutLoaderPromise = new Promise((resolve) => {
-      const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
-      if (existing) {
-        existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
-        existing.addEventListener('error', () => {
-          razorpayCheckoutLoaderPromise = null;
-          resolve(false);
-        }, { once: true });
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.async = true;
-      script.onload = () => resolve(Boolean(window.Razorpay));
-      script.onerror = () => {
-        razorpayCheckoutLoaderPromise = null;
-        resolve(false);
-      };
-      document.body.appendChild(script);
-    });
-  }
-  return razorpayCheckoutLoaderPromise;
-}
-
 async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
   if (edgeData?.error) return edgeData.error;
   try {
@@ -86,7 +64,7 @@ async function extractEdgeErrorMessage(edgeError, edgeData, fallbackMsg) {
       const parsed = await edgeError.context.json();
       if (parsed?.error) return parsed.error;
     }
-  } catch (_) {}
+  } catch (_) { }
   return edgeError?.message || fallbackMsg;
 }
 
@@ -122,98 +100,98 @@ function formatPrizeLabel(rawPrize) {
 
 // Official SRISHTI 2.7 Database Events Catalog (Single-day fest: January 8, 2027, sorted by name)
 let FEST_EVENTS = [
-  { 
-    id: 'SRI27-CODE', 
+  {
+    id: 'SRI27-CODE',
     event_code: 'SRI27-CODE',
-    label: 'CODEX', 
-    category: 'Coding', 
-    group: 'Team Events', 
+    label: 'CODEX',
+    category: 'Coding',
+    group: 'Team Events',
     type: 'team',
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop', 
-    details: 'Algorithmic logic and error debugging challenge against the clock.', 
+    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop',
+    details: 'Algorithmic logic and error debugging challenge against the clock.',
     venue: 'Computer Lab',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 0,
     prizePool: 'Prize Pool Updating'
   },
-  { 
-    id: 'SRI27-HUNT', 
+  {
+    id: 'SRI27-HUNT',
     event_code: 'SRI27-HUNT',
-    label: 'HIEST & SEEK', 
-    category: 'FUN', 
-    group: 'Team Events', 
+    label: 'HIEST & SEEK',
+    category: 'FUN',
+    group: 'Team Events',
     type: 'team',
     maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop', 
-    details: 'Unravel cryptic campus riddles and hidden technical challenges in squads of 4.', 
+    image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop',
+    details: 'Unravel cryptic campus riddles and hidden technical challenges in squads of 4.',
     venue: 'College Campus',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 350,
     prizePool: 'Prize Pool Updating'
   },
-  { 
-    id: 'SRI27-QUIZ', 
+  {
+    id: 'SRI27-QUIZ',
     event_code: 'SRI27-QUIZ',
-    label: 'INQUIZITIVE', 
-    category: 'TECHNICAL', 
-    group: 'Solo Events', 
+    label: 'INQUIZITIVE',
+    category: 'TECHNICAL',
+    group: 'Solo Events',
     type: 'individual',
     maxTeamSize: 1,
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop', 
-    details: 'Premier IT & General Tech Quiz battle of sharpest minds.', 
+    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop',
+    details: 'Premier IT & General Tech Quiz battle of sharpest minds.',
     venue: 'Seminar Hall',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 0,
     prizePool: 'Prize Pool Updating'
   },
-  { 
-    id: 'SRI27-RELAY', 
+  {
+    id: 'SRI27-RELAY',
     event_code: 'SRI27-RELAY',
-    label: 'RELAY CODING', 
-    category: 'Coding', 
-    group: 'Team Events', 
+    label: 'RELAY CODING',
+    category: 'Coding',
+    group: 'Team Events',
     type: 'team',
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop', 
-    details: 'Fast-paced team tag-team programming relay challenge.', 
+    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
+    details: 'Fast-paced team tag-team programming relay challenge.',
     venue: 'Computer Lab',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 0,
     prizePool: 'Prize Pool Updating'
   },
-  { 
-    id: 'SRI17-TRACE', 
+  {
+    id: 'SRI17-TRACE',
     event_code: 'SRI17-TRACE',
-    label: 'TRACEBOT', 
-    category: 'Robotics', 
-    group: 'Team Events', 
+    label: 'TRACEBOT',
+    category: 'Robotics',
+    group: 'Team Events',
     type: 'team',
     maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop', 
-    details: 'Autonomous line-following robotics race on intricate tracks (Teams up to 4).', 
+    image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop',
+    details: 'Autonomous line-following robotics race on intricate tracks (Teams up to 4).',
     venue: 'CS Lab',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 300,
     prizePool: 'Prize Pool Updating'
   },
-  { 
-    id: 'SRI27-WALTZ', 
+  {
+    id: 'SRI27-WALTZ',
     event_code: 'SRI27-WALTZ',
-    label: 'WALTZ', 
-    category: 'Web & App', 
-    group: 'Team Events', 
+    label: 'WALTZ',
+    category: 'Web & App',
+    group: 'Team Events',
     type: 'team',
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop', 
-    details: 'Creative web & app development showcase competition.', 
+    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop',
+    details: 'Creative web & app development showcase competition.',
     venue: 'Main Auditorium',
-    date: 'Jan 8, 2027', 
+    date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
     fee: 0,
     prizePool: 'Prize Pool Updating'
@@ -403,10 +381,11 @@ export default function App() {
               ev.category !== 'SYSTEM' &&
               ev.event_code !== 'COPPER_SYS_CONFIG' &&
               ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+              ev.event_code !== UPI_CONFIG_EVENT_CODE &&
               String(ev.status || '').toLowerCase() !== 'cancelled'
           );
           const merged = visibleDbEvents.map(ev => {
-            const fallback = FEST_EVENTS.find(d => 
+            const fallback = FEST_EVENTS.find(d =>
               d.id.toLowerCase() === ev.event_code?.toLowerCase() ||
               `sri27-${d.id.toLowerCase()}` === ev.event_code?.toLowerCase() ||
               d.id === ev.id ||
@@ -488,13 +467,13 @@ export default function App() {
     const eId = (e.id || '').toLowerCase();
     const eCode = (e.event_code || '').toLowerCase();
     const eLabel = (e.label || '').toLowerCase();
-    return eId === routeParam || 
-           eCode === routeParam ||
-           `sri27-${routeParam}` === eCode ||
-           `sri27-${routeParam}` === eId ||
-           eId.includes(routeParam) ||
-           routeParam.includes(eId.replace('sri27-', '')) ||
-           eLabel.includes(routeParam);
+    return eId === routeParam ||
+      eCode === routeParam ||
+      `sri27-${routeParam}` === eCode ||
+      `sri27-${routeParam}` === eId ||
+      eId.includes(routeParam) ||
+      routeParam.includes(eId.replace('sri27-', '')) ||
+      eLabel.includes(routeParam);
   }) : null;
   const eventRegistrationFee = Math.max(0, Number(activeEventData?.fee) || 0);
   const requiresPayment = eventRegistrationFee > 0;
@@ -533,7 +512,7 @@ export default function App() {
           setLiveGalleryItems(rows.map((r) => ({ id: r.id, img: r.img, height: r.height || 380, title: r.title || '' })));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const [activeSection, setActiveSection] = useState('home');
@@ -608,7 +587,7 @@ export default function App() {
       try {
         const current = localStorage.getItem('srishti_reg_portal_status') || 'open';
         setRegPortalStatus(current);
-      } catch (_) {}
+      } catch (_) { }
     };
     window.addEventListener('storage', handlePortalStatusSync);
     window.addEventListener('srishti_reg_portal_update', handlePortalStatusSync);
@@ -672,7 +651,7 @@ export default function App() {
         const cached = localStorage.getItem(`srishti_user_registrations_${email}`);
         if (cached) return JSON.parse(cached);
       }
-    } catch (_) {}
+    } catch (_) { }
     return [];
   });
 
@@ -716,7 +695,7 @@ export default function App() {
         const existing = JSON.parse(localStorage.getItem(pKey) || '{}');
         localStorage.setItem(pKey, JSON.stringify({ ...existing, [field]: value }));
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleNameChange = (val) => {
@@ -762,7 +741,7 @@ export default function App() {
         if (profile.phone && !formPhone) setFormPhone(profile.phone);
         if (profile.department && profile.department !== 'N/A' && !formRoll) setFormRoll(profile.department);
       }
-    } catch (_) {}
+    } catch (_) { }
 
     if (cleanEmail.includes('@') && cleanEmail.includes('.')) {
       await fetchUserRegistrations(cleanEmail);
@@ -782,7 +761,7 @@ export default function App() {
       try {
         const cachedRaw = localStorage.getItem(`srishti_profile_${cleanEmail}`);
         if (cachedRaw) cachedProfile = JSON.parse(cachedRaw);
-      } catch (_) {}
+      } catch (_) { }
 
       const localName = cachedProfile?.name || localStorage.getItem('srishti_user_name') || '';
       const localCollege = cachedProfile?.college || localStorage.getItem('srishti_user_college') || '';
@@ -801,7 +780,7 @@ export default function App() {
   }, [location.pathname, activeEventData, isRegistered]);
 
   const [activeStep, setActiveStep] = useState(1);
-  
+
   const [teamMembers, setTeamMembers] = useState({
     2: { name: '', email: '', phone: '', roll: '' },
     3: { name: '', email: '', phone: '', roll: '' },
@@ -816,11 +795,25 @@ export default function App() {
     }));
   };
 
-  // Razorpay payment proof & status state
-  const [razorpayProof, setRazorpayProof] = useState(null);
-  const [isLaunchingRazorpay, setIsLaunchingRazorpay] = useState(false);
-  const [razorpayError, setRazorpayError] = useState(null);
+  // Multi-account Dynamic UPI Payment state
+  const [upiAccounts, setUpiAccounts] = useState(DEFAULT_UPI_ACCOUNTS);
+  const [upiUniqueCode, setUpiUniqueCode] = useState('');
+  const [upiUtrInput, setUpiUtrInput] = useState('');
+  const [upiCopiedTag, setUpiCopiedTag] = useState('');
+  const [submittedPaymentMeta, setSubmittedPaymentMeta] = useState(null);
   const [isPaymentPending, setIsPaymentPending] = useState(false);
+
+  const selectedUpiInfo = React.useMemo(
+    () => selectActiveUpiAccount(upiAccounts),
+    [upiAccounts]
+  );
+  const activeUpiAccount = selectedUpiInfo.account;
+
+  useEffect(() => {
+    fetchUpiAccountsConfig()
+      .then((list) => setUpiAccounts(list))
+      .catch(() => {});
+  }, [activeEventData?.dbId]);
 
   // Participant OTP verification state
   const [otpCode, setOtpCode] = useState('');
@@ -854,15 +847,16 @@ export default function App() {
           setOtpSent(false);
           setOtpCode('');
         }
-      } catch (_) {}
+      } catch (_) { }
     };
     if (formEmail) checkActiveSession();
   }, [formEmail]);
 
   useEffect(() => {
-    setRazorpayProof(null);
-    setRazorpayError(null);
-    setIsLaunchingRazorpay(false);
+    setUpiUtrInput('');
+    setUpiCopiedTag('');
+    setSubmittedPaymentMeta(null);
+    setUpiUniqueCode(activeEventData?.id ? generateUniqueUpiCode(activeEventData.id) : '');
     setIsPaymentPending(false);
     setTeamMembers({
       2: { name: '', email: '', phone: '', roll: '' },
@@ -870,7 +864,7 @@ export default function App() {
       4: { name: '', email: '', phone: '', roll: '' },
       5: { name: '', email: '', phone: '', roll: '' },
     });
-  }, [activeEventData?.dbId]);
+  }, [activeEventData?.dbId, activeEventData?.id]);
 
   useEffect(() => {
     setRazorpayProof(null);
@@ -971,7 +965,7 @@ export default function App() {
               token_hash: data.token_hash,
               type: 'email'
             });
-          } catch (_) {}
+          } catch (_) { }
         }
         setOtpVerified(true);
         setOtpMessage('Email verified successfully! You can now continue.');
@@ -1003,14 +997,14 @@ export default function App() {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       return formName.trim() !== '' && formCollege.trim() !== '' && emailRegex.test(formEmail.trim()) && formPhone.trim() !== '';
     }
-    
+
     if (step > 2 && step <= formTeamSize + 1) {
-       const memberIndex = step - 1;
-       const member = teamMembers[memberIndex];
-       if (!member) return false;
-       return member.name.trim() !== '' && member.email.trim() !== '' && member.phone.trim() !== '';
+      const memberIndex = step - 1;
+      const member = teamMembers[memberIndex];
+      if (!member) return false;
+      return member.name.trim() !== '' && member.email.trim() !== '' && member.phone.trim() !== '';
     }
-    
+
     // OTP verification step
     if (step === formTeamSize + 2) {
       return otpVerified;
@@ -1024,7 +1018,7 @@ export default function App() {
         razorpayProof?.razorpay_signature
       );
     }
-    
+
     return true;
   };
 
@@ -1091,11 +1085,11 @@ export default function App() {
     }
   };
 
-  const handleRegisterSubmit = async (e, overridePaymentProof = null) => {
+  const handleRegisterSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!formName.trim() || !formEmail.trim()) return;
     setFormStatus('working');
-    
+
     // Prepare members array
     const members = [];
     for (let i = 2; i <= formTeamSize; i++) {
@@ -1124,16 +1118,12 @@ export default function App() {
       return;
     }
 
-    const activeProof = overridePaymentProof || razorpayProof;
-    if (
-      requiresPayment &&
-      (!activeProof?.razorpay_order_id ||
-        !activeProof?.razorpay_payment_id ||
-        !activeProof?.razorpay_signature)
-    ) {
+    const cleanUtr = upiUtrInput.replace(/\D/g, '').trim();
+    const resolvedRefCode = upiUniqueCode || generateUniqueUpiCode(activeEventData?.id || 'EVT');
+    if (requiresPayment && !/^\d{12}$/.test(cleanUtr)) {
       showNotice({
-        title: 'Razorpay Payment Required',
-        message: 'Please complete the Razorpay checkout payment before submitting registration.',
+        title: 'Valid 12-Digit UTR Required',
+        message: 'Please scan/pay via UPI and enter the exact 12-digit UPI Reference / UTR ID from your payment receipt before completing.',
         type: 'warning'
       });
       setFormStatus('idle');
@@ -1169,10 +1159,10 @@ export default function App() {
           ? activeEventData.id
           : `SRI27-${activeEventData.id.toUpperCase()}`,
         team_members: members,
-        payment_method: requiresPayment ? 'razorpay' : 'waived',
-        razorpay_order_id: requiresPayment ? activeProof.razorpay_order_id : undefined,
-        razorpay_payment_id: requiresPayment ? activeProof.razorpay_payment_id : undefined,
-        razorpay_signature: requiresPayment ? activeProof.razorpay_signature : undefined,
+        payment_method: requiresPayment ? 'upi' : 'waived',
+        upi_utr: requiresPayment ? cleanUtr : undefined,
+        upi_ref_code: requiresPayment ? resolvedRefCode : undefined,
+        upi_vpa: requiresPayment ? activeUpiAccount.upiId : undefined,
         otp: otpCode.trim() || undefined
       };
 
@@ -1227,7 +1217,7 @@ export default function App() {
       try {
         const cached = JSON.parse(localStorage.getItem(`srishti_user_registrations_${cleanEmail}`) || '[]');
         if (Array.isArray(cached)) userAllRegs = cached;
-      } catch (_) {}
+      } catch (_) { }
 
       const addedReg = {
         event_id: resolvedEventId,
@@ -1235,7 +1225,9 @@ export default function App() {
         event_name: activeEventData.label,
         status: 'registered',
         payment_status: paymentStatus,
-        payment_reference: requiresPayment ? activeProof.razorpay_payment_id : null,
+        payment_reference: requiresPayment
+          ? (edgeData.data.payment_reference || `UTR:${cleanUtr} | CODE:${resolvedRefCode} | TO:${activeUpiAccount.upiId}`)
+          : null,
         events: {
           name: activeEventData.label,
           event_code: activeEventData.id,
@@ -1249,7 +1241,7 @@ export default function App() {
 
       try {
         localStorage.setItem(`srishti_user_registrations_${cleanEmail}`, JSON.stringify(userAllRegs));
-      } catch (_) {}
+      } catch (_) { }
 
       setParticipantCode(participantPassCode);
 
@@ -1264,13 +1256,13 @@ export default function App() {
         try {
           const { generatePassPayload } = await import('./utils/cryptoSecurity');
           qrCodeString = generatePassPayload(participantPassCode, pData?.pass_token || '', formName.trim());
-        } catch (_) {}
+        } catch (_) { }
 
         const qrDataUrl = await QRCode.toDataURL(qrCodeString, {
-           width: 320,
-           margin: 2,
-           errorCorrectionLevel: 'H',
-           color: { dark: '#020617', light: '#ffffff' }
+          width: 320,
+          margin: 2,
+          errorCorrectionLevel: 'H',
+          color: { dark: '#020617', light: '#ffffff' }
         });
         setQrCodeDataUrl(qrDataUrl);
 
@@ -1314,8 +1306,8 @@ export default function App() {
         // Automatic 24/7 WhatsApp Pass Dispatch to Participant
         if (formPhone.trim()) {
           try {
-            const defaultRegTemplate = 
-`🎟️ *SRISHTI 2.7 | OFFICIAL DELEGATE PASS*
+            const defaultRegTemplate =
+              `🎟️ *SRISHTI 2.7 | OFFICIAL DELEGATE PASS*
 
 Hello *{name}*, your registration is confirmed!
 
@@ -1345,7 +1337,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 customMessage: customMsg
               })
             }).catch(waErr => console.warn('WhatsApp auto-dispatch notice:', waErr));
-          } catch (_) {}
+          } catch (_) { }
         }
 
         setIsPaymentPending(false);
@@ -1353,6 +1345,11 @@ See you at *SRISHTI 2.7*! 🚀`;
         // FOR PAID / PENDING EVENT:
         // Do NOT generate entry pass QR or card PNG.
         // Do NOT send verified entry pass email.
+        setSubmittedPaymentMeta({
+          utr: cleanUtr,
+          code: resolvedRefCode,
+          toUpi: activeUpiAccount.upiId
+        });
         setQrCodeDataUrl('');
         setIsPaymentPending(true);
       }
@@ -1363,106 +1360,6 @@ See you at *SRISHTI 2.7*! 🚀`;
       console.error('Error saving registration:', error);
       alert(error.message || 'There was an error saving your registration to the database. Please contact support.');
       setFormStatus('idle'); // Let them try again
-    }
-  };
-
-  const handleStartRazorpayPayment = async () => {
-    if (!activeEventData || isLaunchingRazorpay) return;
-    if (isEventAlreadyRegistered(activeEventData)) {
-      showNotice({
-        title: 'Already Registered',
-        message: `You are already registered for ${activeEventData.label}!`,
-        type: 'info',
-        actionText: 'View My Pass',
-        onAction: () => navigate('/profile'),
-        dismissText: 'Close'
-      });
-      return;
-    }
-    if (!otpVerified) {
-      setRazorpayError('Please verify your email OTP in the previous step first.');
-      return;
-    }
-
-    setIsLaunchingRazorpay(true);
-    setRazorpayError(null);
-
-    try {
-      const sdkLoaded = await loadRazorpayCheckout();
-      if (!sdkLoaded || !window.Razorpay) {
-        throw new Error('Could not load Razorpay checkout. Please check your internet connection.');
-      }
-
-      const cleanEmail = formEmail.trim().toLowerCase();
-      const resolvedCode = activeEventData.id.startsWith('SRI27-')
-        ? activeEventData.id
-        : `SRI27-${activeEventData.id.toUpperCase()}`;
-
-      const { data: orderRes, error: orderErr } = await supabase.functions.invoke('create-razorpay-order', {
-        body: {
-          event_id: activeEventData?.dbId || undefined,
-          event_code: resolvedCode,
-          email: cleanEmail,
-          team_size: formTeamSize
-        }
-      });
-
-      if (orderErr || !orderRes?.success || !orderRes?.data?.order_id) {
-        const msg = await extractEdgeErrorMessage(
-          orderErr,
-          orderRes,
-          'Unable to start Razorpay checkout. Please try again.'
-        );
-        throw new Error(msg);
-      }
-
-      const orderData = orderRes.data;
-      const rzp = new window.Razorpay({
-        key: orderData.key_id,
-        amount: orderData.amount,
-        currency: orderData.currency || 'INR',
-        name: 'SRISHTI 2.7',
-        description: `${activeEventData.label} Registration`,
-        order_id: orderData.order_id,
-        prefill: {
-          name: formName.trim(),
-          email: cleanEmail,
-          contact: formPhone.trim()
-        },
-        notes: {
-          event_code: resolvedCode,
-          participant_email: cleanEmail
-        },
-        theme: { color: '#38bdf8' },
-        modal: {
-          backdropclose: false,
-          escape: true,
-          ondismiss: () => {
-            setIsLaunchingRazorpay(false);
-            setRazorpayError('Payment was cancelled before completion. No registration was created.');
-          }
-        },
-        handler: async (response) => {
-          setIsLaunchingRazorpay(false);
-          const proof = {
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature
-          };
-          setRazorpayProof(proof);
-          await handleRegisterSubmit(null, proof);
-        }
-      });
-
-      rzp.on('payment.failed', (resp) => {
-        setIsLaunchingRazorpay(false);
-        setRazorpayError(resp?.error?.description || 'Payment failed. Please try again.');
-      });
-
-      rzp.open();
-    } catch (err) {
-      setIsLaunchingRazorpay(false);
-      setRazorpayError(err?.message || 'Unable to launch Razorpay checkout.');
     }
   };
 
@@ -1535,10 +1432,10 @@ See you at *SRISHTI 2.7*! 🚀`;
 
         {/* Top left corner brand lockup */}
         <div className="hero-brand-badge-top" onClick={() => navigateTo('main', 'home')}>
-          <img 
-            src="/assets/logo.png" 
-            alt="Srishti Logo" 
-            className="brand-logo-img" 
+          <img
+            src="/assets/logo.png"
+            alt="Srishti Logo"
+            className="brand-logo-img"
           />
           <span className="brand-logo-text">SRISHTI</span>
           <span className="brand-edition-pill">2.7</span>
@@ -1760,30 +1657,30 @@ See you at *SRISHTI 2.7*! 🚀`;
       </Suspense>
 
       {/* 3. GALLERY SECTION — Moments of Srishti with PatternWaves Background */}
-      <section 
-        id="gallery" 
+      <section
+        id="gallery"
         className="moments-gallery-section"
-        style={{ 
-          padding: '6rem 0', 
-          background: '#0a0a0a', 
-          width: '100%', 
-          minHeight: '100vh', 
-          display: 'flex', 
-          flexDirection: 'column', 
+        style={{
+          padding: '6rem 0',
+          background: '#0a0a0a',
+          width: '100%',
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           position: 'relative',
           overflow: 'hidden'
         }}
       >
         {/* Animated fluid PatternWaves canvas background */}
-        <div 
+        <div
           className="moments-waves-bg"
-          style={{ 
-            position: 'absolute', 
-            inset: 0, 
-            width: '100%', 
-            height: '100%', 
-            zIndex: 0, 
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            zIndex: 0,
             pointerEvents: 'none',
             opacity: 0.75
           }}
@@ -1805,10 +1702,10 @@ See you at *SRISHTI 2.7*! 🚀`;
           </SafeVisual>
         </div>
 
-        <h2 
-          className="section-heading" 
-          style={{ 
-            marginBottom: '4rem', 
+        <h2
+          className="section-heading"
+          style={{
+            marginBottom: '4rem',
             color: '#fff',
             position: 'relative',
             zIndex: 2,
@@ -1817,11 +1714,11 @@ See you at *SRISHTI 2.7*! 🚀`;
         >
           Moments of Srishti
         </h2>
-        <div 
+        <div
           className="moments-masonry-wrapper"
-          style={{ 
-            width: '90%', 
-            maxWidth: '1400px', 
+          style={{
+            width: '90%',
+            maxWidth: '1400px',
             position: 'relative',
             zIndex: 2,
             minHeight: '600px'
@@ -1850,7 +1747,7 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* Redesigned Srishti Footer */}
       <Suspense fallback={null}>
-        <SrishtiFooter 
+        <SrishtiFooter
           onNavigateHome={() => navigateTo('main', 'home')}
           onNavigateGallery={() => navigateTo('main', 'gallery')}
           onNavigateEvents={() => navigateTo('register', 'register')}
@@ -2036,11 +1933,11 @@ See you at *SRISHTI 2.7*! 🚀`;
               <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '0.95rem', color: '#f8fafc', letterSpacing: '0.05em' }}>
                 {groupName.toUpperCase()}
               </h3>
-              <span style={{ 
-                fontFamily: 'var(--font-mono)', 
-                fontSize: '0.72rem', 
-                padding: '0.15rem 0.5rem', 
-                borderRadius: '12px', 
+              <span style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.72rem',
+                padding: '0.15rem 0.5rem',
+                borderRadius: '12px',
                 ...badgeStyle
               }}>
                 {filteredGroupEvents.length} {isMerchGroup ? (filteredGroupEvents.length === 1 ? 'ITEM' : 'ITEMS') : (filteredGroupEvents.length === 1 ? 'EVENT' : 'EVENTS')}
@@ -2052,119 +1949,119 @@ See you at *SRISHTI 2.7*! 🚀`;
                 const feeAmount = Math.max(0, Number(ev.fee) || 0);
                 const priceTagText = feeAmount > 0 ? `₹${feeAmount.toLocaleString('en-IN')}` : 'FREE';
                 return (
-                <div 
-                  key={ev.id} 
-                  className={`reg-event-card ${selectedEventTrack === ev.label ? 'active' : ''} ${isAlreadyEnrolled ? 'already-registered' : ''}`}
-                  onClick={() => {
-                    if (!currentUserSession || !hasParticipantProfile) {
-                      navigate(`/profile?redirect=/register/${ev.id}`);
-                      return;
-                    }
-                    if (isAlreadyEnrolled) {
-                      showNotice({
-                        title: ev.isMerch ? 'Already Pre-Ordered' : 'Already Registered',
-                        message: ev.isMerch
-                          ? `You have already ordered ${ev.label}! Show your Delegate Pass QR at the Merch Desk on Jan 8.`
-                          : `You are already registered for ${ev.label}! You cannot register for the same event again.`,
-                        type: 'info',
-                        actionText: 'View My Pass',
-                        onAction: () => navigate('/profile'),
-                        dismissText: 'Close'
-                      });
-                      return;
-                    }
-                    if (isPortalClosed) {
-                      showNotice({
-                        title: 'Registrations Closed',
-                        message: `Registrations for ${ev.label} are currently closed by fest administration. Registered participants can access their Delegate Pass in Profile.`,
-                        type: 'warning',
-                        actionText: 'Go to Profile',
-                        onAction: () => navigate('/profile'),
-                        dismissText: 'Understood'
-                      });
-                      return;
-                    }
-                    setSelectedEventTrack(ev.label);
-                    navigate(`/register/${ev.id}`);
-                  }}
-                  style={{ flexShrink: 0, position: 'relative' }}
-                >
-                  <GlareHover
-                    width="240px"
-                    height="340px"
-                    glareColor="#ffffff"
-                    glareOpacity={0.2}
-                    glareAngle={-30}
-                    glareSize={200}
-                    borderRadius="12px"
-                    borderColor={isAlreadyEnrolled ? '#10b981' : (selectedEventTrack === ev.label ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)')}
+                  <div
+                    key={ev.id}
+                    className={`reg-event-card ${selectedEventTrack === ev.label ? 'active' : ''} ${isAlreadyEnrolled ? 'already-registered' : ''}`}
+                    onClick={() => {
+                      if (!currentUserSession || !hasParticipantProfile) {
+                        navigate(`/profile?redirect=/register/${ev.id}`);
+                        return;
+                      }
+                      if (isAlreadyEnrolled) {
+                        showNotice({
+                          title: ev.isMerch ? 'Already Pre-Ordered' : 'Already Registered',
+                          message: ev.isMerch
+                            ? `You have already ordered ${ev.label}! Show your Delegate Pass QR at the Merch Desk on Jan 8.`
+                            : `You are already registered for ${ev.label}! You cannot register for the same event again.`,
+                          type: 'info',
+                          actionText: 'View My Pass',
+                          onAction: () => navigate('/profile'),
+                          dismissText: 'Close'
+                        });
+                        return;
+                      }
+                      if (isPortalClosed) {
+                        showNotice({
+                          title: 'Registrations Closed',
+                          message: `Registrations for ${ev.label} are currently closed by fest administration. Registered participants can access their Delegate Pass in Profile.`,
+                          type: 'warning',
+                          actionText: 'Go to Profile',
+                          onAction: () => navigate('/profile'),
+                          dismissText: 'Understood'
+                        });
+                        return;
+                      }
+                      setSelectedEventTrack(ev.label);
+                      navigate(`/register/${ev.id}`);
+                    }}
+                    style={{ flexShrink: 0, position: 'relative' }}
                   >
-                    <div className="reg-event-card-inner">
-                      <img src={ev.image} alt={ev.label} className="reg-event-card-bg" loading="lazy" decoding="async" />
-                      <div className="reg-event-card-overlay"></div>
+                    <GlareHover
+                      width="240px"
+                      height="340px"
+                      glareColor="#ffffff"
+                      glareOpacity={0.2}
+                      glareAngle={-30}
+                      glareSize={200}
+                      borderRadius="12px"
+                      borderColor={isAlreadyEnrolled ? '#10b981' : (selectedEventTrack === ev.label ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)')}
+                    >
+                      <div className="reg-event-card-inner">
+                        <img src={ev.image} alt={ev.label} className="reg-event-card-bg" loading="lazy" decoding="async" />
+                        <div className="reg-event-card-overlay"></div>
 
-                      {/* Small diagonal corner cut price ribbon */}
-                      <div className={`reg-price-corner ${feeAmount > 0 ? 'reg-price-corner--paid' : 'reg-price-corner--free'}`}>
-                        {priceTagText}
-                      </div>
+                        {/* Small diagonal corner cut price ribbon */}
+                        <div className={`reg-price-corner ${feeAmount > 0 ? 'reg-price-corner--paid' : 'reg-price-corner--free'}`}>
+                          {priceTagText}
+                        </div>
 
-                      {isAlreadyEnrolled ? (
-                        <div style={{
-                          position: 'absolute',
-                          top: '12px',
-                          right: '12px',
-                          zIndex: 10,
-                          background: 'rgba(16, 185, 129, 0.95)',
-                          color: '#ffffff',
-                          fontSize: '0.68rem',
-                          fontWeight: '800',
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '20px',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          letterSpacing: '0.04em',
-                          textTransform: 'uppercase',
-                          backdropFilter: 'blur(4px)'
-                        }}>
-                          <FiCheckCircle size={12} /> {ev.isMerch ? 'Ordered' : 'Already Registered'}
+                        {isAlreadyEnrolled ? (
+                          <div style={{
+                            position: 'absolute',
+                            top: '12px',
+                            right: '12px',
+                            zIndex: 10,
+                            background: 'rgba(16, 185, 129, 0.95)',
+                            color: '#ffffff',
+                            fontSize: '0.68rem',
+                            fontWeight: '800',
+                            padding: '0.25rem 0.6rem',
+                            borderRadius: '20px',
+                            boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            backdropFilter: 'blur(4px)'
+                          }}>
+                            <FiCheckCircle size={12} /> {ev.isMerch ? 'Ordered' : 'Already Registered'}
+                          </div>
+                        ) : isPortalClosed ? (
+                          <div style={{
+                            position: 'absolute',
+                            top: '12px',
+                            right: '12px',
+                            zIndex: 10,
+                            background: 'rgba(239, 68, 68, 0.9)',
+                            color: '#ffffff',
+                            fontSize: '0.68rem',
+                            fontWeight: '800',
+                            padding: '0.25rem 0.6rem',
+                            borderRadius: '20px',
+                            boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            backdropFilter: 'blur(4px)'
+                          }}>
+                            <FiLock size={11} /> Closed
+                          </div>
+                        ) : null}
+                        <div className="reg-event-card-content">
+                          <div className="reg-event-card-title">{ev.label}</div>
+                          <div className="reg-event-card-category">
+                            {ev.type === 'both' ? `${ev.category} • SOLO / TEAM` : ev.category}
+                          </div>
+                          <div className="reg-event-card-active-line"></div>
                         </div>
-                      ) : isPortalClosed ? (
-                        <div style={{
-                          position: 'absolute',
-                          top: '12px',
-                          right: '12px',
-                          zIndex: 10,
-                          background: 'rgba(239, 68, 68, 0.9)',
-                          color: '#ffffff',
-                          fontSize: '0.68rem',
-                          fontWeight: '800',
-                          padding: '0.25rem 0.6rem',
-                          borderRadius: '20px',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          letterSpacing: '0.04em',
-                          textTransform: 'uppercase',
-                          backdropFilter: 'blur(4px)'
-                        }}>
-                          <FiLock size={11} /> Closed
-                        </div>
-                      ) : null}
-                      <div className="reg-event-card-content">
-                        <div className="reg-event-card-title">{ev.label}</div>
-                        <div className="reg-event-card-category">
-                          {ev.type === 'both' ? `${ev.category} • SOLO / TEAM` : ev.category}
-                        </div>
-                        <div className="reg-event-card-active-line"></div>
                       </div>
-                    </div>
-                  </GlareHover>
-                </div>
-              );
-            })}
+                    </GlareHover>
+                  </div>
+                );
+              })}
             </div>
           </div>
         );
@@ -2243,8 +2140,8 @@ See you at *SRISHTI 2.7*! 🚀`;
       </Suspense>
       {/* INITIAL LOAD OVERLAY (Main showcase only) */}
       {!IS_REGISTER_HOST_ONLY && (
-        <div 
-          className="initial-loader" 
+        <div
+          className="initial-loader"
           style={{
             position: 'fixed',
             inset: 0,
@@ -2263,15 +2160,15 @@ See you at *SRISHTI 2.7*! 🚀`;
           }}
         >
           <div className="loader-logo-wrap" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
-            <img 
-              src="/assets/logo.png" 
-              alt="Srishti Logo" 
-              style={{ 
-                width: '80px', 
-                height: '80px', 
+            <img
+              src="/assets/logo.png"
+              alt="Srishti Logo"
+              style={{
+                width: '80px',
+                height: '80px',
                 objectFit: 'contain',
                 background: 'transparent'
-              }} 
+              }}
             />
           </div>
           <Suspense fallback={null}>
@@ -2387,277 +2284,277 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <div style={{ display: 'flex', flexDirection: isMobile ? 'column-reverse' : 'row', width: '100%', height: isMobile ? 'auto' : '100%', minHeight: '100%', padding: isMobile ? '4.5rem 1.25rem 2rem' : '4rem 6rem', gap: isMobile ? '2.5rem' : '4rem', boxSizing: 'border-box', overflowY: isMobile ? 'visible' : 'hidden', overflowX: 'hidden' }}>
                   <div style={{ flex: 1, display: 'flex', alignItems: isMobile ? 'flex-start' : 'center', justifyContent: 'center' }}>
                     <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(12px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem', padding: '0 1rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
-                              {activeEventData.isMerch ? (
-                                <>OFFICIAL MERCH / <span style={{ color: '#ffffff', fontWeight: '700' }}>₹{eventRegistrationFee.toLocaleString('en-IN')}</span></>
-                              ) : (
-                                <>PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span></>
-                              )}
-                            </div>
-                            {!activeEventData.isMerch && (
-                              <button
-                                type="button"
-                                onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
-                                style={{
-                                  fontFamily: 'var(--font-mono)',
-                                  fontSize: '0.68rem',
-                                  letterSpacing: '0.12em',
-                                  textTransform: 'uppercase',
-                                  color: '#e4e4e7',
-                                  background: 'transparent',
-                                  border: '1px solid rgba(255, 255, 255, 0.22)',
-                                  padding: '0.28rem 0.65rem',
-                                  borderRadius: '6px',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                {isViewingRules ? 'View Poster' : 'View Rules'}
-                              </button>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem', padding: '0 1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
+                            {activeEventData.isMerch ? (
+                              <>OFFICIAL MERCH / <span style={{ color: '#ffffff', fontWeight: '700' }}>₹{eventRegistrationFee.toLocaleString('en-IN')}</span></>
+                            ) : (
+                              <>PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span></>
                             )}
                           </div>
-                          <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
-                            {activeEventData.label}
-                          </h3>
-                          {(isViewingRules || activeEventData.isMerch) && activeEventData.rulesText && (
-                            <div style={{
-                              marginTop: '0.35rem',
-                              padding: '0.75rem 0.9rem',
-                              background: 'rgba(255, 255, 255, 0.04)',
-                              border: '1px solid rgba(255, 255, 255, 0.1)',
-                              borderRadius: '10px',
-                              color: '#d4d4d8',
-                              fontSize: '0.8rem',
-                              lineHeight: 1.55,
-                              maxHeight: '140px',
-                              overflowY: 'auto',
-                              whiteSpace: 'pre-wrap'
-                            }}>
-                              {activeEventData.rulesText}
-                            </div>
-                          )}
-                          {formStatus !== 'idle' && (
-                            <div style={{ marginTop: '1rem' }}>
-                              <LatticeLoader
-                                status={formStatus === 'done' ? 'done' : 'working'}
-                                label="VERIFYING"
-                                doneLabel="CONFIRMED"
-                                color="#ffffff"
-                                doneColor="#ffffff"
-                                shape="square"
-                                grid={3}
-                              />
-                            </div>
+                          {!activeEventData.isMerch && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.68rem',
+                                letterSpacing: '0.12em',
+                                textTransform: 'uppercase',
+                                color: '#e4e4e7',
+                                background: 'transparent',
+                                border: '1px solid rgba(255, 255, 255, 0.22)',
+                                padding: '0.28rem 0.65rem',
+                                borderRadius: '6px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {isViewingRules ? 'View Poster' : 'View Rules'}
+                            </button>
                           )}
                         </div>
-                        
-                        {needsParticipantAuth ? (
+                        <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
+                          {activeEventData.label}
+                        </h3>
+                        {(isViewingRules || activeEventData.isMerch) && activeEventData.rulesText && (
+                          <div style={{
+                            marginTop: '0.35rem',
+                            padding: '0.75rem 0.9rem',
+                            background: 'rgba(255, 255, 255, 0.04)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '10px',
+                            color: '#d4d4d8',
+                            fontSize: '0.8rem',
+                            lineHeight: 1.55,
+                            maxHeight: '140px',
+                            overflowY: 'auto',
+                            whiteSpace: 'pre-wrap'
+                          }}>
+                            {activeEventData.rulesText}
+                          </div>
+                        )}
+                        {formStatus !== 'idle' && (
+                          <div style={{ marginTop: '1rem' }}>
+                            <LatticeLoader
+                              status={formStatus === 'done' ? 'done' : 'working'}
+                              label="VERIFYING"
+                              doneLabel="CONFIRMED"
+                              color="#ffffff"
+                              doneColor="#ffffff"
+                              shape="square"
+                              grid={3}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {needsParticipantAuth ? (
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          textAlign: 'center',
+                          padding: '2.25rem 1.25rem',
+                          gap: '1.2rem'
+                        }}>
+                          <div style={{
+                            width: '54px',
+                            height: '54px',
+                            borderRadius: '12px',
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            border: '1px solid rgba(255, 255, 255, 0.18)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#ffffff'
+                          }}>
+                            <FiLock size={22} />
+                          </div>
+                          <div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.16em', color: '#a1a1aa', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                              {!currentUserSession ? 'DELEGATE SIGN-IN REQUIRED' : 'PROFILE REQUIRED'}
+                            </div>
+                            <h4 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.05rem', color: '#ffffff', margin: 0, lineHeight: 1.3 }}>
+                              COMPLETE PROFILE TO REGISTER
+                            </h4>
+                            <p style={{ color: '#a1a1aa', fontSize: '0.86rem', marginTop: '0.65rem', lineHeight: 1.5, maxWidth: '360px' }}>
+                              {!currentUserSession
+                                ? `Sign in or create your Srishti 2.7 Participant Profile to register for ${activeEventData.label}.`
+                                : `Finish setting up your Participant Profile to register for ${activeEventData.label}.`}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/profile?redirect=${encodeURIComponent(`/register/${activeEventData.id}`)}`)}
+                            style={{
+                              width: '100%',
+                              maxWidth: '320px',
+                              padding: '0.95rem 1.35rem',
+                              background: '#ffffff',
+                              color: '#09090b',
+                              fontFamily: 'var(--font-akira)',
+                              fontSize: '0.78rem',
+                              fontWeight: 900,
+                              letterSpacing: '0.06em',
+                              borderRadius: '10px',
+                              border: 'none',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {!currentUserSession ? 'SIGN IN / CREATE PROFILE →' : 'COMPLETE PROFILE →'}
+                          </button>
+                        </div>
+                      ) : formStatus === 'idle' ? (
+                        isEventAlreadyRegistered(activeEventData) ? (
                           <div style={{
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'center',
                             textAlign: 'center',
-                            padding: '2.25rem 1.25rem',
-                            gap: '1.2rem'
+                            padding: '2.5rem 1.5rem',
+                            gap: '1.25rem'
                           }}>
                             <div style={{
-                              width: '54px',
-                              height: '54px',
-                              borderRadius: '12px',
-                              background: 'rgba(255, 255, 255, 0.06)',
-                              border: '1px solid rgba(255, 255, 255, 0.18)',
+                              width: '64px',
+                              height: '64px',
+                              borderRadius: '50%',
+                              background: 'rgba(16, 185, 129, 0.15)',
+                              border: '1px solid rgba(16, 185, 129, 0.4)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: '#ffffff'
+                              color: '#10b981'
                             }}>
-                              <FiLock size={22} />
+                              <FiCheckCircle size={32} />
                             </div>
                             <div>
-                              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.16em', color: '#a1a1aa', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
-                                {!currentUserSession ? 'DELEGATE SIGN-IN REQUIRED' : 'PROFILE REQUIRED'}
+                              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#10b981', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                CONFIRMED REGISTRATION
                               </div>
-                              <h4 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.05rem', color: '#ffffff', margin: 0, lineHeight: 1.3 }}>
-                                COMPLETE PROFILE TO REGISTER
-                              </h4>
-                              <p style={{ color: '#a1a1aa', fontSize: '0.86rem', marginTop: '0.65rem', lineHeight: 1.5, maxWidth: '360px' }}>
-                                {!currentUserSession
-                                  ? `Sign in or create your Srishti 2.7 Participant Profile to register for ${activeEventData.label}.`
-                                  : `Finish setting up your Participant Profile to register for ${activeEventData.label}.`}
+                              <h3 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', margin: 0 }}>
+                                Already Registered
+                              </h3>
+                              <p style={{ color: '#a1a1aa', fontSize: '0.9rem', marginTop: '0.75rem', lineHeight: '1.5', maxWidth: '380px' }}>
+                                You have already registered for <strong style={{ color: '#ffffff' }}>{activeEventData.label}</strong>. Each participant is allowed only one registration per competition.
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/profile?redirect=${encodeURIComponent(`/register/${activeEventData.id}`)}`)}
-                              style={{
-                                width: '100%',
-                                maxWidth: '320px',
-                                padding: '0.95rem 1.35rem',
-                                background: '#ffffff',
-                                color: '#09090b',
-                                fontFamily: 'var(--font-akira)',
-                                fontSize: '0.78rem',
-                                fontWeight: 900,
-                                letterSpacing: '0.06em',
-                                borderRadius: '10px',
-                                border: 'none',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {!currentUserSession ? 'SIGN IN / CREATE PROFILE →' : 'COMPLETE PROFILE →'}
-                            </button>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', maxWidth: '320px', marginTop: '0.5rem' }}>
+                              <button
+                                type="button"
+                                onClick={() => navigate('/profile')}
+                                style={{
+                                  padding: '0.85rem 1.5rem',
+                                  background: '#ffffff',
+                                  color: '#000000',
+                                  fontWeight: '700',
+                                  fontSize: '0.9rem',
+                                  borderRadius: '12px',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '0.5rem',
+                                  boxShadow: '0 4px 14px rgba(255, 255, 255, 0.2)'
+                                }}
+                              >
+                                <FiCheckCircle size={16} /> View in My Profile & Pass
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => navigate('/register')}
+                                style={{
+                                  padding: '0.85rem 1.5rem',
+                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  color: '#e4e4e7',
+                                  fontWeight: '600',
+                                  fontSize: '0.9rem',
+                                  borderRadius: '12px',
+                                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Browse Other Events
+                              </button>
+                            </div>
                           </div>
-                        ) : formStatus === 'idle' ? (
-                          isEventAlreadyRegistered(activeEventData) ? (
+                        ) : isPortalClosed ? (
+                          <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            textAlign: 'center',
+                            padding: '2.5rem 1.25rem',
+                            gap: '1.25rem'
+                          }}>
                             <div style={{
+                              width: '64px',
+                              height: '64px',
+                              borderRadius: '50%',
+                              background: 'rgba(239, 68, 68, 0.15)',
+                              border: '1px solid rgba(239, 68, 68, 0.4)',
                               display: 'flex',
-                              flexDirection: 'column',
                               alignItems: 'center',
-                              textAlign: 'center',
-                              padding: '2.5rem 1.5rem',
-                              gap: '1.25rem'
+                              justifyContent: 'center',
+                              color: '#f87171'
                             }}>
-                              <div style={{
-                                width: '64px',
-                                height: '64px',
-                                borderRadius: '50%',
-                                background: 'rgba(16, 185, 129, 0.15)',
-                                border: '1px solid rgba(16, 185, 129, 0.4)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#10b981'
-                              }}>
-                                <FiCheckCircle size={32} />
-                              </div>
-                              <div>
-                                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#10b981', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
-                                  CONFIRMED REGISTRATION
-                                </div>
-                                <h3 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', margin: 0 }}>
-                                  Already Registered
-                                </h3>
-                                <p style={{ color: '#a1a1aa', fontSize: '0.9rem', marginTop: '0.75rem', lineHeight: '1.5', maxWidth: '380px' }}>
-                                  You have already registered for <strong style={{ color: '#ffffff' }}>{activeEventData.label}</strong>. Each participant is allowed only one registration per competition.
-                                </p>
-                              </div>
-
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', maxWidth: '320px', marginTop: '0.5rem' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => navigate('/profile')}
-                                  style={{
-                                    padding: '0.85rem 1.5rem',
-                                    background: '#ffffff',
-                                    color: '#000000',
-                                    fontWeight: '700',
-                                    fontSize: '0.9rem',
-                                    borderRadius: '12px',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '0.5rem',
-                                    boxShadow: '0 4px 14px rgba(255, 255, 255, 0.2)'
-                                  }}
-                                >
-                                  <FiCheckCircle size={16} /> View in My Profile & Pass
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => navigate('/register')}
-                                  style={{
-                                    padding: '0.85rem 1.5rem',
-                                    background: 'rgba(255, 255, 255, 0.06)',
-                                    color: '#e4e4e7',
-                                    fontWeight: '600',
-                                    fontSize: '0.9rem',
-                                    borderRadius: '12px',
-                                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  Browse Other Events
-                                </button>
-                              </div>
+                              <FiLock size={30} />
                             </div>
-                          ) : isPortalClosed ? (
-                            <div style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              textAlign: 'center',
-                              padding: '2.5rem 1.25rem',
-                              gap: '1.25rem'
-                            }}>
-                              <div style={{
-                                width: '64px',
-                                height: '64px',
-                                borderRadius: '50%',
-                                background: 'rgba(239, 68, 68, 0.15)',
-                                border: '1px solid rgba(239, 68, 68, 0.4)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: '#f87171'
-                              }}>
-                                <FiLock size={30} />
+                            <div>
+                              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#f87171', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
+                                REGISTRATIONS CLOSED
                               </div>
-                              <div>
-                                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.15em', color: '#f87171', textTransform: 'uppercase', marginBottom: '0.4rem' }}>
-                                  REGISTRATIONS CLOSED
-                                </div>
-                                <h3 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', margin: 0 }}>
-                                  Event Registration Closed
-                                </h3>
-                                <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.75rem', lineHeight: '1.5', maxWidth: '380px' }}>
-                                  Online and spot registrations for <strong style={{ color: '#ffffff' }}>{activeEventData.label}</strong> are officially closed. No new registrations are being accepted.
-                                </p>
-                              </div>
-
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', maxWidth: '320px', marginTop: '0.5rem' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => navigate('/profile')}
-                                  style={{
-                                    padding: '0.85rem 1.5rem',
-                                    background: '#ffffff',
-                                    color: '#000000',
-                                    fontWeight: '700',
-                                    fontSize: '0.9rem',
-                                    borderRadius: '12px',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '0.5rem',
-                                    boxShadow: '0 4px 14px rgba(255, 255, 255, 0.2)'
-                                  }}
-                                >
-                                  Claim / Access Delegate Pass →
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => navigate('/register')}
-                                  style={{
-                                    padding: '0.85rem 1.5rem',
-                                    background: 'rgba(255, 255, 255, 0.06)',
-                                    color: '#e4e4e7',
-                                    fontWeight: '600',
-                                    fontSize: '0.9rem',
-                                    borderRadius: '12px',
-                                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  Browse All Events
-                                </button>
-                              </div>
+                              <h3 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#ffffff', margin: 0 }}>
+                                Event Registration Closed
+                              </h3>
+                              <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.75rem', lineHeight: '1.5', maxWidth: '380px' }}>
+                                Online and spot registrations for <strong style={{ color: '#ffffff' }}>{activeEventData.label}</strong> are officially closed. No new registrations are being accepted.
+                              </p>
                             </div>
-                          ) : (
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', width: '100%', maxWidth: '320px', marginTop: '0.5rem' }}>
+                              <button
+                                type="button"
+                                onClick={() => navigate('/profile')}
+                                style={{
+                                  padding: '0.85rem 1.5rem',
+                                  background: '#ffffff',
+                                  color: '#000000',
+                                  fontWeight: '700',
+                                  fontSize: '0.9rem',
+                                  borderRadius: '12px',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '0.5rem',
+                                  boxShadow: '0 4px 14px rgba(255, 255, 255, 0.2)'
+                                }}
+                              >
+                                Claim / Access Delegate Pass →
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => navigate('/register')}
+                                style={{
+                                  padding: '0.85rem 1.5rem',
+                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  color: '#e4e4e7',
+                                  fontWeight: '600',
+                                  fontSize: '0.9rem',
+                                  borderRadius: '12px',
+                                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Browse All Events
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
                           <Stepper
                             key={activeEventData?.dbId || activeEventData?.id}
                             initialStep={1}
@@ -2687,7 +2584,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   ) : (
                                     <>
                                       {Array.from(
-                                        { length: Math.max(1, (activeEventData?.maxTeamSize || 4) - 1) }, 
+                                        { length: Math.max(1, (activeEventData?.maxTeamSize || 4) - 1) },
                                         (_, i) => i + 2
                                       ).map(size => (
                                         <option key={size} value={size}>Team of {size}</option>
@@ -2713,7 +2610,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     fontSize: '0.78rem',
                                     color: '#38bdf8'
                                   }}>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
                                     <span>Details autofilled from your profile. Modify below if needed.</span>
                                   </div>
                                 )}
@@ -2946,394 +2843,476 @@ See you at *SRISHTI 2.7*! 🚀`;
                               </div>
                             </Step>
 
-                            {/* Step: Razorpay Checkout Required (Paid events only) */}
-                            {requiresPayment && (
-                            <Step>
-                              <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-                                <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.35rem', marginBottom: '0.5rem' }}>
-                                  Razorpay Checkout
-                                </h4>
-                                <p style={{ color: '#94a3b8', fontSize: '0.88rem', marginBottom: '1.25rem' }}>
-                                  Complete payment securely via Razorpay. Registration is verified on our server only after capture completes.
-                                </p>
+                            {/* Step: Dynamic Multi-Account UPI Payment & UTR Verification (Paid events/merch only) */}
+                            {requiresPayment && (() => {
+                              const currentRefCode = upiUniqueCode || generateUniqueUpiCode(activeEventData?.id || 'EVT');
+                              const upiPayUri = buildUpiPaymentUri({
+                                upiId: activeUpiAccount.upiId,
+                                holderName: activeUpiAccount.holderName,
+                                amount: eventRegistrationFee,
+                                uniqueCode: currentRefCode,
+                                eventLabel: activeEventData?.label
+                              });
+                              const copyValue = (tag, text) => {
+                                try {
+                                  navigator.clipboard?.writeText(text);
+                                  setUpiCopiedTag(tag);
+                                  setTimeout(() => setUpiCopiedTag(''), 1800);
+                                } catch (_) {}
+                              };
+                              const cleanUtrCount = upiUtrInput.replace(/\D/g, '').length;
 
-                                <div style={{
-                                  display: 'inline-flex',
-                                  flexDirection: 'column',
-                                  gap: '0.35rem',
-                                  background: 'rgba(16, 185, 129, 0.08)',
-                                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                                  borderRadius: '12px',
-                                  padding: '0.85rem 2rem',
-                                  marginBottom: '1.35rem'
-                                }}>
-                                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
-                                    OFFICIAL REGISTRATION FEE
-                                  </div>
-                                  <div style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#10b981', fontFamily: 'var(--font-mono)' }}>
-                                    ₹{eventRegistrationFee.toFixed(2)}
-                                  </div>
-                                  <div style={{ fontSize: '0.74rem', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
-                                    {activeEventData?.label} • {formEmail.trim().toLowerCase()}
-                                  </div>
-                                </div>
-
-                                {razorpayProof?.razorpay_payment_id ? (
-                                  <div style={{
-                                    maxWidth: '420px',
-                                    margin: '0 auto',
-                                    padding: '1rem',
-                                    borderRadius: '12px',
-                                    background: 'rgba(16, 185, 129, 0.12)',
-                                    border: '1px solid rgba(16, 185, 129, 0.45)',
-                                    color: '#34d399',
-                                    fontSize: '0.86rem',
-                                    lineHeight: 1.5
-                                  }}>
-                                    <div style={{ fontWeight: '700', marginBottom: '0.25rem' }}>
-                                      Payment Captured ({razorpayProof.razorpay_payment_id})
+                              return (
+                                <Step>
+                                  <div style={{ maxHeight: isMobile ? 'none' : '58vh', overflowY: 'auto', paddingRight: '0.25rem', textAlign: 'center' }} className="reg-form-fields">
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.18em', color: '#7dd3fc', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                                      UPI SCAN &amp; PAY // EXACT AMOUNT LOCKED
                                     </div>
-                                    <div style={{ color: '#cbd5e1', fontSize: '0.8rem' }}>
-                                      Click <strong>Complete</strong> below to finalize your verified Delegate Pass.
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', alignItems: 'center' }}>
-                                    <button
-                                      type="button"
-                                      onClick={handleStartRazorpayPayment}
-                                      disabled={isLaunchingRazorpay}
-                                      style={{
-                                        background: '#38bdf8',
-                                        color: '#030712',
-                                        border: 'none',
-                                        padding: '0.9rem 2rem',
-                                        borderRadius: '10px',
-                                        fontWeight: '800',
-                                        fontSize: '0.92rem',
-                                        letterSpacing: '0.04em',
-                                        fontFamily: 'var(--font-mono)',
-                                        cursor: isLaunchingRazorpay ? 'not-allowed' : 'pointer',
-                                        opacity: isLaunchingRazorpay ? 0.7 : 1,
-                                        boxShadow: '0 8px 24px rgba(56, 189, 248, 0.3)'
-                                      }}
-                                    >
-                                      {isLaunchingRazorpay
-                                        ? 'OPENING RAZORPAY...'
-                                        : `PAY ₹${eventRegistrationFee.toFixed(2)} WITH RAZORPAY`}
-                                    </button>
+                                    <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.18rem', margin: '0 0 0.85rem' }}>
+                                      PAY ₹{eventRegistrationFee.toFixed(0)} VIA UPI
+                                    </h4>
 
-                                    <div style={{ fontSize: '0.75rem', color: '#64748b', maxWidth: '380px', lineHeight: 1.45 }}>
-                                      Supports UPI, Cards, NetBanking &amp; Wallets. Each payment ID is bound to your email and can only be used once.
-                                    </div>
-                                  </div>
-                                )}
-
-                                {razorpayError && (
-                                  <div style={{
-                                    maxWidth: '420px',
-                                    margin: '1rem auto 0',
-                                    padding: '0.75rem 1rem',
-                                    borderRadius: '8px',
-                                    background: 'rgba(239, 68, 68, 0.14)',
-                                    border: '1px solid rgba(239, 68, 68, 0.35)',
-                                    color: '#f87171',
-                                    fontSize: '0.82rem'
-                                  }}>
-                                    {razorpayError}
-                                  </div>
-                                )}
-                              </div>
-                            </Step>
-                            )}
-                          </Stepper>
-                          )
-                        ) : (
-                          <div style={{ textAlign: 'center', padding: '1rem 0', display: 'flex', justifyContent: 'center' }}>
-                            {isRegistered && isPaymentPending ? (
-                              <div style={{
-                                width: '100%',
-                                maxWidth: '560px',
-                                background: '#0c0d14',
-                                border: '1px solid rgba(245, 158, 11, 0.35)',
-                                borderRadius: '16px',
-                                padding: '2.5rem 1.75rem',
-                                textAlign: 'center',
-                                boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
-                                margin: '0 auto'
-                              }}>
-                                <div style={{
-                                  width: '56px',
-                                  height: '56px',
-                                  borderRadius: '50%',
-                                  background: 'rgba(245, 158, 11, 0.15)',
-                                  border: '2px solid #f59e0b',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  margin: '0 auto 1.25rem'
-                                }}>
-                                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                  </svg>
-                                </div>
-                                
-                                <div style={{
-                                  display: 'inline-block',
-                                  padding: '0.35rem 0.85rem',
-                                  borderRadius: '20px',
-                                  background: 'rgba(245, 158, 11, 0.15)',
-                                  border: '1px solid rgba(245, 158, 11, 0.35)',
-                                  color: '#fbbf24',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 'bold',
-                                  fontFamily: 'var(--font-mono)',
-                                  letterSpacing: '0.08em',
-                                  marginBottom: '0.75rem'
-                                }}>
-                                  PAYMENT PENDING VERIFICATION
-                                </div>
-
-                                <h3 style={{
-                                  fontFamily: 'var(--font-akira)',
-                                  fontSize: '1.4rem',
-                                  color: '#ffffff',
-                                  margin: '0 0 0.5rem 0'
-                                }}>
-                                  Registration Submitted
-                                </h3>
-
-                                <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-                                  Your payment details have been submitted successfully.<br />
-                                  Your registration is pending payment verification by the FEST coordinator.
-                                </p>
-
-                                <div style={{
-                                  background: 'rgba(255, 255, 255, 0.03)',
-                                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                                  borderRadius: '12px',
-                                  padding: '1rem',
-                                  textAlign: 'left',
-                                  marginBottom: '1.5rem',
-                                  fontFamily: 'var(--font-mono)',
-                                  fontSize: '0.82rem'
-                                }}>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                    <span style={{ color: '#64748b' }}>Event:</span>
-                                    <span style={{ color: '#ffffff', fontWeight: 'bold' }}>{activeEventData?.label}</span>
-                                  </div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                    <span style={{ color: '#64748b' }}>Amount:</span>
-                                    <span style={{ color: '#10b981', fontWeight: 'bold' }}>₹{eventRegistrationFee.toFixed(2)}</span>
-                                  </div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                    <span style={{ color: '#64748b' }}>Payment Reference:</span>
-                                    <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{razorpayProof?.razorpay_payment_id || 'Pending'}</span>
-                                  </div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span style={{ color: '#64748b' }}>Status:</span>
-                                    <span style={{ color: '#fbbf24', fontWeight: 'bold' }}>Awaiting Coordinator Approval</span>
-                                  </div>
-                                </div>
-
-                                <p style={{ color: '#64748b', fontSize: '0.8rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-                                  Once your payment is verified, your official entry pass will be issued and viewable in your Participant Profile.
-                                </p>
-
-                                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate('/profile')}
-                                    style={{
-                                      background: '#38bdf8',
-                                      color: '#0f172a',
-                                      border: 'none',
-                                      padding: '0.75rem 1.5rem',
-                                      borderRadius: '8px',
-                                      fontWeight: 'bold',
-                                      cursor: 'pointer',
-                                      fontFamily: 'var(--font-mono)'
-                                    }}
-                                  >
-                                    View Profile
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate('/register')}
-                                    style={{
-                                      background: 'rgba(255, 255, 255, 0.08)',
-                                      color: '#ffffff',
-                                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                                      padding: '0.75rem 1.5rem',
-                                      borderRadius: '8px',
-                                      fontWeight: 'bold',
-                                      cursor: 'pointer',
-                                      fontFamily: 'var(--font-mono)'
-                                    }}
-                                  >
-                                    Browse Events
-                                  </button>
-                                </div>
-                              </div>
-                            ) : isRegistered && qrCodeDataUrl ? (
-                              <TearTicket
-                                orientation="horizontal"
-                                scrim={false}
-                                width={650}
-                                height={300}
-                                stubSize={180}
-                                radius={16}
-                                holes={12}
-                                holeSize={7}
-                                notch={5}
-                                tearAngle={25}
-                                stretch={30}
-                                resistance={0.5}
-                                rotate={0}
-                                tilt={false}
-                                background="#070a13"
-                                stubBackground="#ffffff"
-                                color="#ffffff"
-                                border={false}
-                                borderColor="transparent"
-                                borderWidth={0}
-                                recenter={true}
-                                stub={
-                                  <div style={{
-                                    position: 'relative',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    height: '100%',
-                                    padding: '1.25rem',
-                                    backgroundImage: "url('/assets/ticket-stub-light.jpg')",
-                                    backgroundPosition: 'center',
-                                    backgroundSize: 'cover',
-                                    backgroundRepeat: 'no-repeat',
-                                    backgroundColor: '#ffffff',
-                                    overflow: 'hidden'
-                                  }}>
-                                    <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-                                      <h4 style={{ fontFamily: 'var(--font-akira)', color: '#050714', fontSize: '1.1rem', marginBottom: '1.25rem', letterSpacing: '0.05em' }}>SCAN ME</h4>
-                                      
-                                      <div style={{ position: 'relative', padding: '12px' }}>
-                                        <div style={{ position: 'absolute', top: 0, left: 0, width: '18px', height: '18px', borderTop: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '4px 0 0 0' }}></div>
-                                        <div style={{ position: 'absolute', top: 0, right: 0, width: '18px', height: '18px', borderTop: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 4px 0 0' }}></div>
-                                        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '18px', height: '18px', borderBottom: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '0 0 0 4px' }}></div>
-                                        <div style={{ position: 'absolute', bottom: 0, right: 0, width: '18px', height: '18px', borderBottom: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 0 4px 0' }}></div>
-                                        
+                                    {/* Dynamic Amounted QR + Payee Card */}
+                                    <div style={{
+                                      background: '#ffffff',
+                                      color: '#09090b',
+                                      borderRadius: '16px',
+                                      padding: '1rem',
+                                      maxWidth: '280px',
+                                      margin: '0 auto 0.9rem',
+                                      boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)'
+                                    }}>
+                                      <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', color: '#3f3f46', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                        {activeUpiAccount.holderName}
+                                      </div>
+                                      <div style={{ display: 'inline-block', padding: '0.45rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e4e4e7' }}>
                                         <QRCodeSVG
-                                          value={participantCode}
-                                          size={120}
+                                          value={upiPayUri}
+                                          size={168}
+                                          level="M"
                                           bgColor="#ffffff"
-                                          fgColor="#000000"
-                                          level="H"
-                                          imageSettings={{
-                                            src: "/assets/logo.png",
-                                            height: 28,
-                                            width: 28,
-                                            excavate: true,
-                                          }}
+                                          fgColor="#09090b"
                                         />
                                       </div>
-                                      
-                                      <span style={{ fontSize: '0.85rem', color: '#0f172a', marginTop: '1.25rem', fontFamily: 'var(--font-mono)', fontWeight: 'bold', background: 'rgba(255,255,255,0.7)', padding: '2px 8px', borderRadius: '6px' }}>{participantCode}</span>
-                                    </div>
-                                  </div>
-                                }
-                              >
-                                <div style={{
-                                  position: 'relative',
-                                  width: '100%',
-                                  height: '100%',
-                                  padding: '2.5rem',
-                                  overflow: 'hidden',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  justifyContent: 'space-between',
-                                  backgroundImage: "url('/assets/ticket-bg-dark.png')",
-                                  backgroundPosition: 'right center',
-                                  backgroundSize: 'cover',
-                                  backgroundRepeat: 'no-repeat',
-                                  backgroundColor: '#070a13'
-                                }}>
-                                  <div style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    zIndex: 0,
-                                    background: 'linear-gradient(90deg, rgba(3, 5, 12, 0.94) 0%, rgba(3, 5, 12, 0.72) 55%, rgba(3, 5, 12, 0.25) 100%)',
-                                    pointerEvents: 'none'
-                                  }} />
-                              
-                                  <div style={{ position: 'relative', zIndex: 1 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', color: '#e2e8f0', letterSpacing: '0.2em', lineHeight: 1.4 }}>SRISHTI 2.7<br/><span style={{ color: '#38bdf8' }}>ENTRY PASS</span></div>
-                                      <div style={{ height: '2px', width: '60px', background: 'linear-gradient(90deg, #38bdf8, transparent)' }}></div>
-                                    </div>
-                                    
-                                    <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '2.5rem', color: '#fff', margin: '0 0 1.5rem 0', lineHeight: 1, textTransform: 'uppercase', textShadow: '0 0 20px rgba(56,189,248,0.7), 0 0 40px rgba(56,189,248,0.3)' }}>
-                                      {activeEventData?.label || 'EVENT'}
-                                    </h3>
-                                    
-                                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                                       <div style={{ width: '4px', height: '40px', background: '#38bdf8', borderRadius: '2px', boxShadow: '0 0 10px #38bdf8' }}></div>
-                                       <div>
-                                         <p style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.3rem', margin: '0' }}>{formName}</p>
-                                         <p style={{ color: '#94a3b8', fontSize: '0.9rem', margin: '0' }}>{formCollege}</p>
-                                       </div>
-                                    </div>
-                                  </div>
-                                  
-                                  <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                                    <div style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(10px)', padding: '0.75rem 1.25rem', borderRadius: '12px', border: '1px solid rgba(56,189,248,0.3)', display: 'inline-flex', flexDirection: 'column', gap: '0.25rem', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
-                                      <span style={{ fontSize: '0.65rem', color: '#94a3b8', letterSpacing: '0.1em' }}>STATUS</span>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                        <div style={{ width: '18px', height: '18px', background: '#10b981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 10px #10b981' }}>
-                                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                        </div>
-                                        <span style={{ color: '#10b981', fontWeight: 'bold', fontSize: '1.1rem', letterSpacing: '0.05em' }}>VERIFIED</span>
+                                      <div style={{
+                                        marginTop: '0.55rem',
+                                        fontFamily: 'var(--font-mono)',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 700,
+                                        color: '#09090b',
+                                        wordBreak: 'break-all'
+                                      }}>
+                                        {activeUpiAccount.upiId}
+                                      </div>
+                                      <div style={{
+                                        marginTop: '0.3rem',
+                                        display: 'inline-block',
+                                        padding: '0.18rem 0.55rem',
+                                        borderRadius: '6px',
+                                        background: '#09090b',
+                                        color: '#ffffff',
+                                        fontFamily: 'var(--font-mono)',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                        letterSpacing: '0.06em'
+                                      }}>
+                                        NOTE: {currentRefCode}
                                       </div>
                                     </div>
-                                    
-                                    <div style={{ textAlign: 'right' }}>
-                                      <span style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>TEAM</span>
-                                      <span style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.3rem' }}>{formTeamSize} Member(s)</span>
+
+                                    {/* Copy & App Launch Controls */}
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'center', marginBottom: '0.9rem' }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => copyValue('upi', activeUpiAccount.upiId)}
+                                        style={{
+                                          background: 'rgba(255,255,255,0.08)',
+                                          border: '1px solid rgba(255,255,255,0.2)',
+                                          color: '#e4e4e7',
+                                          borderRadius: '8px',
+                                          padding: '0.45rem 0.75rem',
+                                          fontSize: '0.72rem',
+                                          fontFamily: 'var(--font-mono)',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        {upiCopiedTag === 'upi' ? '✓ Copied UPI ID' : 'Copy UPI ID'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => copyValue('code', currentRefCode)}
+                                        style={{
+                                          background: 'rgba(255,255,255,0.08)',
+                                          border: '1px solid rgba(255,255,255,0.2)',
+                                          color: '#e4e4e7',
+                                          borderRadius: '8px',
+                                          padding: '0.45rem 0.75rem',
+                                          fontSize: '0.72rem',
+                                          fontFamily: 'var(--font-mono)',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        {upiCopiedTag === 'code' ? '✓ Copied Note ID' : `Copy ${currentRefCode}`}
+                                      </button>
+                                      <a
+                                        href={upiPayUri}
+                                        style={{
+                                          background: '#ffffff',
+                                          color: '#09090b',
+                                          borderRadius: '8px',
+                                          padding: '0.45rem 0.85rem',
+                                          fontSize: '0.72rem',
+                                          fontFamily: 'var(--font-mono)',
+                                          fontWeight: 800,
+                                          textDecoration: 'none'
+                                        }}
+                                      >
+                                        Open UPI App →
+                                      </a>
+                                    </div>
+
+                                    {/* 12-Digit UTR Input */}
+                                    <div style={{
+                                      maxWidth: '380px',
+                                      margin: '0 auto',
+                                      textAlign: 'left',
+                                      background: 'rgba(255,255,255,0.04)',
+                                      border: '1px solid rgba(255,255,255,0.14)',
+                                      borderRadius: '12px',
+                                      padding: '0.85rem 1rem'
+                                    }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                                        <label className="field-caption" style={{ color: '#e4e4e7', margin: 0 }}>
+                                          12-DIGIT UPI REF / UTR NUMBER *
+                                        </label>
+                                        <span style={{
+                                          fontFamily: 'var(--font-mono)',
+                                          fontSize: '0.68rem',
+                                          color: cleanUtrCount === 12 ? '#34d399' : '#94a3b8'
+                                        }}>
+                                          {cleanUtrCount}/12
+                                        </span>
+                                      </div>
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength={12}
+                                        required
+                                        className="app-input"
+                                        placeholder="e.g. 435219847231"
+                                        value={upiUtrInput}
+                                        onChange={(e) => setUpiUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                                        style={{
+                                          fontFamily: 'var(--font-mono)',
+                                          letterSpacing: '0.12em',
+                                          fontWeight: 700,
+                                          textAlign: 'center'
+                                        }}
+                                      />
+                                      <p style={{ margin: '0.45rem 0 0', fontSize: '0.73rem', color: '#94a3b8', lineHeight: 1.4 }}>
+                                        Scan QR to pay ₹{eventRegistrationFee.toFixed(0)} (keep note <strong>{currentRefCode}</strong>), enter the 12-digit UTR from your app, then click <strong>Complete</strong> below.
+                                      </p>
+                                    </div>
+                                  </div>
+                                </Step>
+                              );
+                            })()}
+                          </Stepper>
+                        )
+                      ) : (
+                        <div style={{ textAlign: 'center', padding: '1rem 0', display: 'flex', justifyContent: 'center' }}>
+                          {isRegistered && isPaymentPending ? (
+                            <div style={{
+                              width: '100%',
+                              maxWidth: '560px',
+                              background: '#0c0d14',
+                              border: '1px solid rgba(245, 158, 11, 0.35)',
+                              borderRadius: '16px',
+                              padding: '2.5rem 1.75rem',
+                              textAlign: 'center',
+                              boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
+                              margin: '0 auto'
+                            }}>
+                              <div style={{
+                                width: '56px',
+                                height: '56px',
+                                borderRadius: '50%',
+                                background: 'rgba(245, 158, 11, 0.15)',
+                                border: '2px solid #f59e0b',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                margin: '0 auto 1.25rem'
+                              }}>
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <circle cx="12" cy="12" r="10"></circle>
+                                  <polyline points="12 6 12 12 16 14"></polyline>
+                                </svg>
+                              </div>
+
+                              <div style={{
+                                display: 'inline-block',
+                                padding: '0.35rem 0.85rem',
+                                borderRadius: '20px',
+                                background: 'rgba(245, 158, 11, 0.15)',
+                                border: '1px solid rgba(245, 158, 11, 0.35)',
+                                color: '#fbbf24',
+                                fontSize: '0.75rem',
+                                fontWeight: 'bold',
+                                fontFamily: 'var(--font-mono)',
+                                letterSpacing: '0.08em',
+                                marginBottom: '0.75rem'
+                              }}>
+                                PAYMENT PENDING VERIFICATION
+                              </div>
+
+                              <h3 style={{
+                                fontFamily: 'var(--font-akira)',
+                                fontSize: '1.4rem',
+                                color: '#ffffff',
+                                margin: '0 0 0.5rem 0'
+                              }}>
+                                Registration Submitted
+                              </h3>
+
+                              <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                                Your payment details have been submitted successfully.<br />
+                                Your registration is pending payment verification by the FEST coordinator.
+                              </p>
+
+                              <div style={{
+                                background: 'rgba(255, 255, 255, 0.03)',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                borderRadius: '12px',
+                                padding: '1rem',
+                                textAlign: 'left',
+                                marginBottom: '1.5rem',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.82rem'
+                              }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                  <span style={{ color: '#64748b' }}>Event:</span>
+                                  <span style={{ color: '#ffffff', fontWeight: 'bold' }}>{activeEventData?.label}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                  <span style={{ color: '#64748b' }}>Amount:</span>
+                                  <span style={{ color: '#10b981', fontWeight: 'bold' }}>₹{eventRegistrationFee.toFixed(2)}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                  <span style={{ color: '#64748b' }}>Verify Note ID:</span>
+                                  <span style={{ color: '#ffffff', fontWeight: 'bold' }}>{submittedPaymentMeta?.code || upiUniqueCode || '—'}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                  <span style={{ color: '#64748b' }}>UTR Reference:</span>
+                                  <span style={{ color: '#38bdf8', fontWeight: 'bold' }}>{submittedPaymentMeta?.utr || upiUtrInput || 'Pending'}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                                  <span style={{ color: '#64748b' }}>Paid To UPI:</span>
+                                  <span style={{ color: '#e4e4e7' }}>{submittedPaymentMeta?.toUpi || activeUpiAccount.upiId}</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                  <span style={{ color: '#64748b' }}>Status:</span>
+                                  <span style={{ color: '#fbbf24', fontWeight: 'bold' }}>Awaiting Coordinator Approval</span>
+                                </div>
+                              </div>
+
+                              <p style={{ color: '#64748b', fontSize: '0.8rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                                Once your payment is verified, your official entry pass will be issued and viewable in your Participant Profile.
+                              </p>
+
+                              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate('/profile')}
+                                  style={{
+                                    background: '#38bdf8',
+                                    color: '#0f172a',
+                                    border: 'none',
+                                    padding: '0.75rem 1.5rem',
+                                    borderRadius: '8px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer',
+                                    fontFamily: 'var(--font-mono)'
+                                  }}
+                                >
+                                  View Profile
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate('/register')}
+                                  style={{
+                                    background: 'rgba(255, 255, 255, 0.08)',
+                                    color: '#ffffff',
+                                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                                    padding: '0.75rem 1.5rem',
+                                    borderRadius: '8px',
+                                    fontWeight: 'bold',
+                                    cursor: 'pointer',
+                                    fontFamily: 'var(--font-mono)'
+                                  }}
+                                >
+                                  Browse Events
+                                </button>
+                              </div>
+                            </div>
+                          ) : isRegistered && qrCodeDataUrl ? (
+                            <TearTicket
+                              orientation="horizontal"
+                              scrim={false}
+                              width={650}
+                              height={300}
+                              stubSize={180}
+                              radius={16}
+                              holes={12}
+                              holeSize={7}
+                              notch={5}
+                              tearAngle={25}
+                              stretch={30}
+                              resistance={0.5}
+                              rotate={0}
+                              tilt={false}
+                              background="#070a13"
+                              stubBackground="#ffffff"
+                              color="#ffffff"
+                              border={false}
+                              borderColor="transparent"
+                              borderWidth={0}
+                              recenter={true}
+                              stub={
+                                <div style={{
+                                  position: 'relative',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  height: '100%',
+                                  padding: '1.25rem',
+                                  backgroundImage: "url('/assets/ticket-stub-light.jpg')",
+                                  backgroundPosition: 'center',
+                                  backgroundSize: 'cover',
+                                  backgroundRepeat: 'no-repeat',
+                                  backgroundColor: '#ffffff',
+                                  overflow: 'hidden'
+                                }}>
+                                  <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+                                    <h4 style={{ fontFamily: 'var(--font-akira)', color: '#050714', fontSize: '1.1rem', marginBottom: '1.25rem', letterSpacing: '0.05em' }}>SCAN ME</h4>
+
+                                    <div style={{ position: 'relative', padding: '12px' }}>
+                                      <div style={{ position: 'absolute', top: 0, left: 0, width: '18px', height: '18px', borderTop: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '4px 0 0 0' }}></div>
+                                      <div style={{ position: 'absolute', top: 0, right: 0, width: '18px', height: '18px', borderTop: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 4px 0 0' }}></div>
+                                      <div style={{ position: 'absolute', bottom: 0, left: 0, width: '18px', height: '18px', borderBottom: '4px solid #06b6d4', borderLeft: '4px solid #06b6d4', borderRadius: '0 0 0 4px' }}></div>
+                                      <div style={{ position: 'absolute', bottom: 0, right: 0, width: '18px', height: '18px', borderBottom: '4px solid #06b6d4', borderRight: '4px solid #06b6d4', borderRadius: '0 0 4px 0' }}></div>
+
+                                      <QRCodeSVG
+                                        value={participantCode}
+                                        size={120}
+                                        bgColor="#ffffff"
+                                        fgColor="#000000"
+                                        level="H"
+                                        imageSettings={{
+                                          src: "/assets/logo.png",
+                                          height: 28,
+                                          width: 28,
+                                          excavate: true,
+                                        }}
+                                      />
+                                    </div>
+
+                                    <span style={{ fontSize: '0.85rem', color: '#0f172a', marginTop: '1.25rem', fontFamily: 'var(--font-mono)', fontWeight: 'bold', background: 'rgba(255,255,255,0.7)', padding: '2px 8px', borderRadius: '6px' }}>{participantCode}</span>
+                                  </div>
+                                </div>
+                              }
+                            >
+                              <div style={{
+                                position: 'relative',
+                                width: '100%',
+                                height: '100%',
+                                padding: '2.5rem',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'space-between',
+                                backgroundImage: "url('/assets/ticket-bg-dark.png')",
+                                backgroundPosition: 'right center',
+                                backgroundSize: 'cover',
+                                backgroundRepeat: 'no-repeat',
+                                backgroundColor: '#070a13'
+                              }}>
+                                <div style={{
+                                  position: 'absolute',
+                                  inset: 0,
+                                  zIndex: 0,
+                                  background: 'linear-gradient(90deg, rgba(3, 5, 12, 0.94) 0%, rgba(3, 5, 12, 0.72) 55%, rgba(3, 5, 12, 0.25) 100%)',
+                                  pointerEvents: 'none'
+                                }} />
+
+                                <div style={{ position: 'relative', zIndex: 1 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', color: '#e2e8f0', letterSpacing: '0.2em', lineHeight: 1.4 }}>SRISHTI 2.7<br /><span style={{ color: '#38bdf8' }}>ENTRY PASS</span></div>
+                                    <div style={{ height: '2px', width: '60px', background: 'linear-gradient(90deg, #38bdf8, transparent)' }}></div>
+                                  </div>
+
+                                  <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '2.5rem', color: '#fff', margin: '0 0 1.5rem 0', lineHeight: 1, textTransform: 'uppercase', textShadow: '0 0 20px rgba(56,189,248,0.7), 0 0 40px rgba(56,189,248,0.3)' }}>
+                                    {activeEventData?.label || 'EVENT'}
+                                  </h3>
+
+                                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                    <div style={{ width: '4px', height: '40px', background: '#38bdf8', borderRadius: '2px', boxShadow: '0 0 10px #38bdf8' }}></div>
+                                    <div>
+                                      <p style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.3rem', margin: '0' }}>{formName}</p>
+                                      <p style={{ color: '#94a3b8', fontSize: '0.9rem', margin: '0' }}>{formCollege}</p>
                                     </div>
                                   </div>
                                 </div>
-                              </TearTicket>
-                            ) : (
-                              <div style={{ padding: '3rem 0' }}>
-                                <h4 style={{ fontFamily: 'var(--font-akira)', color: '#38bdf8', fontSize: '1.5rem', marginBottom: '1rem' }}>PROCESSING...</h4>
-                                <p style={{ color: '#94a3b8' }}>Hold on tight.</p>
+
+                                <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                  <div style={{ background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(10px)', padding: '0.75rem 1.25rem', borderRadius: '12px', border: '1px solid rgba(56,189,248,0.3)', display: 'inline-flex', flexDirection: 'column', gap: '0.25rem', boxShadow: '0 8px 32px rgba(0,0,0,0.2)' }}>
+                                    <span style={{ fontSize: '0.65rem', color: '#94a3b8', letterSpacing: '0.1em' }}>STATUS</span>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                      <div style={{ width: '18px', height: '18px', background: '#10b981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 10px #10b981' }}>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                      </div>
+                                      <span style={{ color: '#10b981', fontWeight: 'bold', fontSize: '1.1rem', letterSpacing: '0.05em' }}>VERIFIED</span>
+                                    </div>
+                                  </div>
+
+                                  <div style={{ textAlign: 'right' }}>
+                                    <span style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', letterSpacing: '0.1em', marginBottom: '0.25rem' }}>TEAM</span>
+                                    <span style={{ color: '#fff', fontWeight: 'bold', fontSize: '1.3rem' }}>{formTeamSize} Member(s)</span>
+                                  </div>
+                                </div>
                               </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '280px' : 'auto' }}>
-                      <div style={{ width: '100%', maxWidth: '750px', height: isMobile ? '100%' : '85vh', maxHeight: '850px', position: 'relative' }}>
-                        <SafeVisual>
-                          <Suspense fallback={null}>
-                            <MorphSlider
-                              key={`${activeEventData.id}-${isViewingRules ? 'rules' : 'poster'}`}
-                              items={sliderItems}
-                              startIndex={isViewingRules ? 1 : 0}
-                              transition="melt"
-                              intensity={0.55}
-                              aberration={0.35}
-                              drift={0.4}
-                              autoplay={false}
-                            />
-                          </Suspense>
-                        </SafeVisual>
-                      </div>
+                            </TearTicket>
+                          ) : (
+                            <div style={{ padding: '3rem 0' }}>
+                              <h4 style={{ fontFamily: 'var(--font-akira)', color: '#38bdf8', fontSize: '1.5rem', marginBottom: '1rem' }}>PROCESSING...</h4>
+                              <p style={{ color: '#94a3b8' }}>Hold on tight.</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
+
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '280px' : 'auto' }}>
+                    <div style={{ width: '100%', maxWidth: '750px', height: isMobile ? '100%' : '85vh', maxHeight: '850px', position: 'relative' }}>
+                      <SafeVisual>
+                        <Suspense fallback={null}>
+                          <MorphSlider
+                            key={`${activeEventData.id}-${isViewingRules ? 'rules' : 'poster'}`}
+                            items={sliderItems}
+                            startIndex={isViewingRules ? 1 : 0}
+                            transition="melt"
+                            intensity={0.55}
+                            aberration={0.35}
+                            drift={0.4}
+                            autoplay={false}
+                          />
+                        </Suspense>
+                      </SafeVisual>
+                    </div>
+                  </div>
+                </div>
               );
 
               return (
@@ -3341,9 +3320,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                   <div style={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none' }}>
                     <SafeVisual>
                       <Suspense fallback={null}>
-                        <Silk 
-                          dpr={isMobile ? [1, 1] : [1, 2]} 
-                          speed={isMobile ? 3 : 5} 
+                        <Silk
+                          dpr={isMobile ? [1, 1] : [1, 2]}
+                          speed={isMobile ? 3 : 5}
                           scale={1.2}
                           noiseIntensity={1.0}
                           color="#0a192f"
@@ -3351,7 +3330,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       </Suspense>
                     </SafeVisual>
                   </div>
-                  <button 
+                  <button
                     onClick={() => navigate('/register')}
                     style={{ position: 'fixed', top: '1.25rem', right: '1.25rem', background: 'rgba(255,255,255,0.1)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '50%', width: '44px', height: '44px', fontSize: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200000, cursor: 'pointer', backdropFilter: 'blur(8px)' }}>
                     ✕
@@ -3471,14 +3450,14 @@ See you at *SRISHTI 2.7*! 🚀`;
           onClose={() => setSelectedEventDetails(null)}
           refreshTrigger={selectedEventDetails?.id}
           items={selectedEventDetails ? [
-            { 
+            {
               isNonInteractive: true,
               label: (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem', width: 'clamp(220px, 100%, 360px)' }}>
-                  <img 
-                    src={selectedEventDetails.image} 
+                  <img
+                    src={selectedEventDetails.image}
                     alt={selectedEventDetails.label}
-                    style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '10px', pointerEvents: 'none', border: '1px solid rgba(9, 9, 11, 0.1)' }} 
+                    style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '10px', pointerEvents: 'none', border: '1px solid rgba(9, 9, 11, 0.1)' }}
                   />
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', textAlign: 'left' }}>
@@ -3491,11 +3470,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                     }}>
                       {selectedEventDetails.category || 'EVENT'} / {selectedEventDetails.type === 'both' ? 'SOLO OR TEAM' : selectedEventDetails.type === 'team' ? `TEAM UP TO ${selectedEventDetails.maxTeamSize || 4}` : 'SOLO ENTRY'}
                     </span>
-                    <span style={{ 
-                      fontSize: 'clamp(1.5rem, 3.8vw, 2.05rem)', 
-                      lineHeight: '1.08', 
-                      textTransform: 'uppercase', 
-                      display: 'block', 
+                    <span style={{
+                      fontSize: 'clamp(1.5rem, 3.8vw, 2.05rem)',
+                      lineHeight: '1.08',
+                      textTransform: 'uppercase',
+                      display: 'block',
                       textAlign: 'left',
                       fontWeight: '900',
                       fontFamily: 'var(--font-akira), var(--font-display), sans-serif',
@@ -3543,7 +3522,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </div>
               )
             },
-            { 
+            {
               isButton: true,
               label: (
                 <span style={{
@@ -3564,20 +3543,20 @@ See you at *SRISHTI 2.7*! 🚀`;
                   boxShadow: isPortalClosed ? 'none' : '0 8px 20px rgba(9, 9, 11, 0.16)'
                 }}>
                   <span>
-                    {isEventAlreadyRegistered(selectedEventDetails) 
-                      ? 'View Pass in Profile' 
-                      : isPortalClosed 
-                        ? 'Registrations Closed' 
+                    {isEventAlreadyRegistered(selectedEventDetails)
+                      ? 'View Pass in Profile'
+                      : isPortalClosed
+                        ? 'Registrations Closed'
                         : 'Register Now'}
                   </span>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1rem', lineHeight: 1 }}>→</span>
                 </span>
               ),
-              ariaLabel: isEventAlreadyRegistered(selectedEventDetails) 
-                ? 'View in Profile' 
-                : isPortalClosed 
-                  ? 'Registrations Closed' 
-                  : 'Register Now', 
+              ariaLabel: isEventAlreadyRegistered(selectedEventDetails)
+                ? 'View in Profile'
+                : isPortalClosed
+                  ? 'Registrations Closed'
+                  : 'Register Now',
               onClick: (e) => {
                 e.preventDefault();
                 if (!currentUserSession || !hasParticipantProfile) {
@@ -3694,22 +3673,22 @@ See you at *SRISHTI 2.7*! 🚀`;
       </Suspense>
 
       {/* Supreme Global Floating Nav (Dock) */}
-      <div 
+      <div
         className={`dock-wrapper-fixed ${activeTourStep !== null && activeTourStep > 0 ? 'tour-dock-elevated' : ''}`}
         data-tour-step={activeTourStep}
-        style={{ 
-          position: 'fixed', 
-          bottom: '1rem', 
-          left: '0', 
-          right: '0', 
-          zIndex: activeTourStep !== null && activeTourStep > 0 ? 10000015 : 999999, 
+        style={{
+          position: 'fixed',
+          bottom: '1rem',
+          left: '0',
+          right: '0',
+          zIndex: activeTourStep !== null && activeTourStep > 0 ? 10000015 : 999999,
           pointerEvents: 'none',
           opacity: isAppLoading ? 0 : 1,
           transition: 'opacity 0.8s ease-in-out',
         }}
       >
         <div style={{ pointerEvents: 'auto', display: 'flex', justifyContent: 'center', width: '100%' }}>
-          <Dock 
+          <Dock
             items={[
               { icon: <FiHome size={20} />, label: 'Home', onClick: () => { setActiveTourStep(null); navigateTo('main', 'home'); } },
               { icon: <FiImage size={20} />, label: 'Gallery', onClick: () => { setActiveTourStep(null); navigateTo('main', 'gallery'); } },
@@ -3726,7 +3705,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       {/* Guided First-Time User Spotlight Tour (Main showcase only) */}
       {!IS_REGISTER_HOST_ONLY && (
         <Suspense fallback={null}>
-          <SpotlightTour 
+          <SpotlightTour
             onStepChange={setActiveTourStep}
             onNavigateToHome={() => { setActiveTourStep(null); navigateTo('main', 'home'); }}
             onNavigateToExperience={() => { setActiveTourStep(null); navigateTo('main', 'gallery'); }}
@@ -3738,10 +3717,10 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* Legal & Policy Modal */}
       <Suspense fallback={null}>
-        <LegalModal 
-          isOpen={legalModalOpen} 
-          onClose={() => setLegalModalOpen(false)} 
-          type={legalModalType} 
+        <LegalModal
+          isOpen={legalModalOpen}
+          onClose={() => setLegalModalOpen(false)}
+          type={legalModalType}
         />
       </Suspense>
 

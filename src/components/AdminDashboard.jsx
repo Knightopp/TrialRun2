@@ -20,6 +20,13 @@ import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logAct
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
 import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
 import { fetchGalleryItems, createGalleryItem, updateGalleryItem, deleteGalleryItem } from '../utils/mediaStore';
+import {
+  UPI_CONFIG_EVENT_CODE,
+  DEFAULT_UPI_ACCOUNTS,
+  fetchUpiAccountsConfig,
+  saveUpiAccountsConfig,
+  parseUpiPaymentMeta
+} from '../utils/upiConfig';
 import { getPublicProfileUrl } from '../utils/appHosts';
 import './AdminDashboard.css';
 
@@ -75,6 +82,15 @@ export default function AdminDashboard() {
   const [galleryItems, setGalleryItems] = useState([]);
   const [newGalleryTitle, setNewGalleryTitle] = useState('');
   const [newGalleryHeight, setNewGalleryHeight] = useState(380);
+
+  // UPI Receiving Accounts Pool & Payment Verification State
+  const [upiAccounts, setUpiAccounts] = useState(DEFAULT_UPI_ACCOUNTS);
+  const [newUpiHolder, setNewUpiHolder] = useState('');
+  const [newUpiId, setNewUpiId] = useState('');
+  const [newUpiLimit, setNewUpiLimit] = useState(20);
+  const [isSavingUpi, setIsSavingUpi] = useState(false);
+  const [paymentFilter, setPaymentFilter] = useState('all'); // 'all', 'pending', 'verified', 'failed'
+  const [verifyingRegId, setVerifyingRegId] = useState(null);
 
   // Search & filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -322,6 +338,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           (ev) =>
             ev.event_code !== 'COPPER_SYS_CONFIG' &&
             ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+            ev.event_code !== UPI_CONFIG_EVENT_CODE &&
             ev.category !== 'SYSTEM'
         );
         loadedEvents = visibleEvents
@@ -441,6 +458,11 @@ See you at *SRISHTI 2.7*! 🚀`;
       try {
         const gData = await fetchGalleryItems();
         if (Array.isArray(gData)) setGalleryItems(gData);
+      } catch (_) {}
+
+      try {
+        const upiData = await fetchUpiAccountsConfig();
+        if (Array.isArray(upiData)) setUpiAccounts(upiData);
       } catch (_) {}
 
     } catch (err) {
@@ -1136,6 +1158,125 @@ See you at *SRISHTI 2.7*! 🚀`;
     }
   };
 
+  const handleUpdatePaymentStatus = async (reg, nextStatus) => {
+    if (!reg?.id) return;
+    setVerifyingRegId(reg.id);
+    try {
+      const updatePayload = nextStatus === 'verified'
+        ? {
+            payment_status: 'verified',
+            status: 'registered',
+            payment_verified_by: currentStaff?.id || null,
+            payment_verified_at: new Date().toISOString()
+          }
+        : {
+            payment_status: 'failed',
+            status: 'cancelled'
+          };
+
+      const { error } = await supabase
+        .from('registrations')
+        .update(updatePayload)
+        .eq('id', reg.id);
+
+      if (error) throw error;
+      showToast(
+        nextStatus === 'verified'
+          ? `Payment verified for ${reg.participants?.name || 'participant'}!`
+          : 'Payment marked as failed / rejected.',
+        nextStatus === 'verified' ? 'success' : 'info'
+      );
+      await fetchAllData(adminRole, currentStaff?.id);
+    } catch (err) {
+      showToast(err.message || 'Failed to update payment status', 'error');
+    } finally {
+      setVerifyingRegId(null);
+    }
+  };
+
+  const handleAddUpiAccount = async (e) => {
+    e.preventDefault();
+    const cleanId = newUpiId.trim().toLowerCase();
+    const cleanHolder = newUpiHolder.trim() || 'SRISHTI 2.7';
+    if (!cleanId.includes('@')) {
+      showToast('Please enter a valid UPI ID (e.g. name@okicici).', 'error');
+      return;
+    }
+    if (upiAccounts.some((a) => a.upiId === cleanId)) {
+      showToast('This UPI ID is already in your receiving pool.', 'warning');
+      return;
+    }
+    setIsSavingUpi(true);
+    try {
+      const nextList = [
+        ...upiAccounts,
+        {
+          id: `upi-${Date.now()}`,
+          holderName: cleanHolder,
+          upiId: cleanId,
+          limit: Math.max(1, Number(newUpiLimit) || 20),
+          usedCount: 0,
+          active: true
+        }
+      ];
+      const saved = await saveUpiAccountsConfig(nextList);
+      setUpiAccounts(saved);
+      setNewUpiHolder('');
+      setNewUpiId('');
+      setNewUpiLimit(20);
+      showToast(`Added ${cleanId} to UPI rotation pool.`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to save UPI account.', 'error');
+    } finally {
+      setIsSavingUpi(false);
+    }
+  };
+
+  const handleToggleUpiAccount = async (accId) => {
+    setIsSavingUpi(true);
+    try {
+      const nextList = upiAccounts.map((a) => (a.id === accId ? { ...a, active: !a.active } : a));
+      const saved = await saveUpiAccountsConfig(nextList);
+      setUpiAccounts(saved);
+    } catch (err) {
+      showToast(err.message || 'Failed to toggle UPI account.', 'error');
+    } finally {
+      setIsSavingUpi(false);
+    }
+  };
+
+  const handleResetUpiCount = async (accId) => {
+    setIsSavingUpi(true);
+    try {
+      const nextList = upiAccounts.map((a) => (a.id === accId ? { ...a, usedCount: 0 } : a));
+      const saved = await saveUpiAccountsConfig(nextList);
+      setUpiAccounts(saved);
+      showToast('UPI P2P counter reset to 0.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Failed to reset UPI counter.', 'error');
+    } finally {
+      setIsSavingUpi(false);
+    }
+  };
+
+  const handleDeleteUpiAccount = async (accId) => {
+    if (upiAccounts.length <= 1) {
+      showToast('Keep at least one UPI receiving account active.', 'warning');
+      return;
+    }
+    setIsSavingUpi(true);
+    try {
+      const nextList = upiAccounts.filter((a) => a.id !== accId);
+      const saved = await saveUpiAccountsConfig(nextList);
+      setUpiAccounts(saved);
+      showToast('Removed UPI account from rotation pool.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Failed to remove UPI account.', 'error');
+    } finally {
+      setIsSavingUpi(false);
+    }
+  };
+
   // -----------------------------------------------------------------------------
   // ACTION: VOLUNTEER & STAFF MANAGEMENT (Admin only)
   // -----------------------------------------------------------------------------
@@ -1613,18 +1754,21 @@ See you at *SRISHTI 2.7*! 🚀`;
     return registrations.filter(r => {
       const matchesEvent = eventFilter === 'all' || r.event_id === eventFilter || r.events?.event_code === eventFilter;
       const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
+      const matchesPayment = paymentFilter === 'all' || r.payment_status === paymentFilter;
       const pName = r.participants?.name || r.name || '';
       const pCode = r.participants?.participant_code || r.participant_code || '';
       const evName = r.events?.name || r.event_name || '';
+      const payRef = r.payment_reference || '';
 
       const matchesSearch = !q ||
         pName.toLowerCase().includes(q) ||
         pCode.toLowerCase().includes(q) ||
-        evName.toLowerCase().includes(q);
+        evName.toLowerCase().includes(q) ||
+        payRef.toLowerCase().includes(q);
 
-      return matchesEvent && matchesStatus && matchesSearch;
+      return matchesEvent && matchesStatus && matchesPayment && matchesSearch;
     });
-  }, [registrations, eventFilter, statusFilter, searchQuery]);
+  }, [registrations, eventFilter, statusFilter, paymentFilter, searchQuery]);
 
   // Database Explorer current table rows
   const currentTableData = useMemo(() => {
@@ -3649,16 +3793,167 @@ See you at *SRISHTI 2.7*! 🚀`;
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 6: REGISTRATIONS DIRECTORY */}
+        {/* TAB 6: REGISTRATIONS & UPI PAYMENT VERIFICATION */}
         {/* ========================================================================= */}
-        {activeTab === 'registrations' && (
+        {activeTab === 'registrations' && (() => {
+          const pendingPayCount = registrations.filter(r => r.payment_status === 'pending').length;
+          return (
           <div>
+            {/* Multi-Account UPI Receiving Pool & 20 P2P Auto-Rotation */}
+            {adminRole === 'admin' && (
+              <div style={{
+                background: 'rgba(15, 17, 24, 0.9)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                borderRadius: '14px',
+                padding: '1.15rem 1.25rem',
+                marginBottom: '1.5rem'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+                  <div>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.16em', color: '#7dd3fc', textTransform: 'uppercase' }}>
+                      UPI ROTATION POOL // 20 P2P LIMIT PROTECTION
+                    </div>
+                    <h3 style={{ margin: '0.2rem 0 0', fontSize: '1rem', color: '#ffffff' }}>
+                      Receiving UPI Accounts ({upiAccounts.filter(a => a.active).length} Active)
+                    </h3>
+                  </div>
+                  <form onSubmit={handleAddUpiAccount} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      placeholder="Holder Name"
+                      value={newUpiHolder}
+                      onChange={(e) => setNewUpiHolder(e.target.value)}
+                      className="admin-search-box"
+                      style={{ width: '140px' }}
+                    />
+                    <input
+                      type="text"
+                      placeholder="upi@bank"
+                      value={newUpiId}
+                      onChange={(e) => setNewUpiId(e.target.value)}
+                      required
+                      className="admin-search-box"
+                      style={{ width: '180px' }}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      max="200"
+                      value={newUpiLimit}
+                      onChange={(e) => setNewUpiLimit(e.target.value)}
+                      title="Max P2P transactions before switching to next UPI"
+                      className="admin-search-box"
+                      style={{ width: '74px' }}
+                    />
+                    <button type="submit" disabled={isSavingUpi} className="admin-btn admin-btn-primary">
+                      <FiPlus /> Add UPI
+                    </button>
+                  </form>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem' }}>
+                  {upiAccounts.map((acc) => {
+                    const isFull = (acc.usedCount || 0) >= (acc.limit || 20);
+                    return (
+                      <div
+                        key={acc.id}
+                        style={{
+                          background: 'rgba(255, 255, 255, 0.03)',
+                          border: `1px solid ${!acc.active ? 'rgba(113,113,122,0.3)' : isFull ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.28)'}`,
+                          borderRadius: '10px',
+                          padding: '0.75rem 0.9rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.45rem'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.86rem' }}>{acc.holderName}</span>
+                          <span style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            padding: '0.15rem 0.45rem',
+                            borderRadius: '6px',
+                            background: isFull ? 'rgba(245,158,11,0.18)' : 'rgba(56,189,248,0.12)',
+                            color: isFull ? '#fbbf24' : '#7dd3fc'
+                          }}>
+                            {acc.usedCount || 0} / {acc.limit || 20}
+                          </span>
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: '#a1a1aa', wordBreak: 'break-all' }}>
+                          {acc.upiId}
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.2rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleUpiAccount(acc.id)}
+                            disabled={isSavingUpi}
+                            className="admin-btn admin-btn-sm admin-btn-secondary"
+                          >
+                            {acc.active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetUpiCount(acc.id)}
+                            disabled={isSavingUpi}
+                            className="admin-btn admin-btn-sm admin-btn-secondary"
+                            title="Reset P2P usage counter to 0"
+                          >
+                            Reset
+                          </button>
+                          {upiAccounts.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUpiAccount(acc.id)}
+                              disabled={isSavingUpi}
+                              className="admin-btn admin-btn-sm admin-btn-danger"
+                              title="Remove UPI Account"
+                            >
+                              <FiTrash2 />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="admin-section-header">
-              <h2>All Event Registrations ({filteredRegistrations.length})</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0 }}>Event Registrations ({filteredRegistrations.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => setPaymentFilter(paymentFilter === 'pending' ? 'all' : 'pending')}
+                  className="admin-btn admin-btn-sm"
+                  style={{
+                    background: paymentFilter === 'pending' ? '#f59e0b' : 'rgba(245, 158, 11, 0.14)',
+                    color: paymentFilter === 'pending' ? '#09090b' : '#fbbf24',
+                    border: '1px solid rgba(245, 158, 11, 0.4)',
+                    fontFamily: 'var(--font-mono)',
+                    fontWeight: 700
+                  }}
+                >
+                  Pending UPI ({pendingPayCount})
+                </button>
+                <select
+                  value={paymentFilter}
+                  onChange={e => setPaymentFilter(e.target.value)}
+                  className="admin-select"
+                  style={{ minWidth: '140px' }}
+                >
+                  <option value="all">All Payments</option>
+                  <option value="pending">Pending ({pendingPayCount})</option>
+                  <option value="verified">Verified</option>
+                  <option value="failed">Rejected</option>
+                </select>
+              </div>
               <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <input
                   type="text"
-                  placeholder="Search registrations..."
+                  placeholder="Search name, code, UTR, note..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   className="admin-search-box"
@@ -3703,45 +3998,108 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <table className="admin-data-table">
                   <thead>
                     <tr>
-                      <th>Participant Code</th>
-                      <th>Attendee Name</th>
-                      <th>Event Code</th>
-                      <th>Event Name</th>
-                      <th>Status</th>
-                      <th>Registration Date</th>
+                      <th>Participant</th>
+                      <th>Event / Merch</th>
+                      <th>Note Code &amp; UTR</th>
+                      <th>Paid To / Amount</th>
+                      <th>Payment</th>
+                      <th>Date</th>
                       <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRegistrations.map(r => (
+                    {filteredRegistrations.map(r => {
+                      const payMeta = parseUpiPaymentMeta(r.payment_reference);
+                      const payStat = r.payment_status || 'verified';
+                      const isPendingPay = payStat === 'pending';
+                      return (
                       <tr key={r.id}>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 'bold', color: '#ffffff' }}>
-                          {r.participants?.participant_code || r.participant_code || '—'}
+                        <td>
+                          <div style={{ color: '#ffffff', fontWeight: '600' }}>{r.participants?.name || r.name || '—'}</div>
+                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#71717a' }}>
+                            {r.participants?.participant_code || r.participant_code || '—'}
+                          </div>
                         </td>
-                        <td style={{ color: '#ffffff', fontWeight: '600' }}>
-                          {r.participants?.name || r.name || '—'}
+                        <td>
+                          <div style={{ color: '#e4e4e7', fontWeight: 600 }}>{r.events?.name || r.event_name || '—'}</div>
+                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#71717a' }}>
+                            {r.events?.event_code || r.event_id || '—'}
+                          </div>
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', color: '#ffffff' }}>
-                          {r.events?.event_code || r.event_id || '—'}
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                          {payMeta.isUpiStruct ? (
+                            <div>
+                              <div style={{ color: '#7dd3fc', fontWeight: 700 }}>{payMeta.code || '—'}</div>
+                              <div style={{ color: '#e4e4e7' }}>UTR: {payMeta.utr || '—'}</div>
+                            </div>
+                          ) : (
+                            <span style={{ color: '#a1a1aa' }}>{r.payment_reference || (Number(r.payment_amount) > 0 ? r.payment_method : 'Free')}</span>
+                          )}
                         </td>
-                        <td>{r.events?.name || r.event_name || '—'}</td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}>
+                          <div style={{ color: '#ffffff', fontWeight: 700 }}>
+                            {Number(r.payment_amount) > 0 ? `₹${Number(r.payment_amount).toLocaleString('en-IN')}` : 'FREE'}
+                          </div>
+                          {payMeta.toUpi && (
+                            <div style={{ color: '#71717a', fontSize: '0.7rem' }}>{payMeta.toUpi}</div>
+                          )}
+                        </td>
                         <td>
                           <span style={{
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            background: 'rgba(255, 255, 255, 0.12)',
-                            color: '#ffffff',
-                            border: '1px solid rgba(255, 255, 255, 0.15)'
+                            padding: '0.2rem 0.55rem',
+                            borderRadius: '6px',
+                            fontSize: '0.7rem',
+                            fontFamily: 'var(--font-mono)',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            background: isPendingPay
+                              ? 'rgba(245, 158, 11, 0.16)'
+                              : payStat === 'failed'
+                                ? 'rgba(239, 68, 68, 0.16)'
+                                : 'rgba(16, 185, 129, 0.16)',
+                            color: isPendingPay ? '#fbbf24' : payStat === 'failed' ? '#f87171' : '#34d399',
+                            border: `1px solid ${isPendingPay ? 'rgba(245, 158, 11, 0.4)' : payStat === 'failed' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`
                           }}>
-                            {r.status?.toUpperCase() || 'REGISTERED'}
+                            {payStat}
                           </span>
                         </td>
-                        <td style={{ color: '#a1a1aa', fontSize: '0.8rem' }}>
+                        <td style={{ color: '#a1a1aa', fontSize: '0.78rem' }}>
                           {r.registered_at ? new Date(r.registered_at).toLocaleDateString() : '—'}
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                            {(adminRole === 'admin' || adminRole === 'registration') && isPendingPay && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={verifyingRegId === r.id}
+                                  onClick={() => handleUpdatePaymentStatus(r, 'verified')}
+                                  className="admin-btn admin-btn-sm"
+                                  style={{
+                                    background: 'rgba(16, 185, 129, 0.2)',
+                                    border: '1px solid rgba(16, 185, 129, 0.45)',
+                                    color: '#34d399'
+                                  }}
+                                  title="Verify & Approve UPI Payment"
+                                >
+                                  <FiCheck />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={verifyingRegId === r.id}
+                                  onClick={() => handleUpdatePaymentStatus(r, 'failed')}
+                                  className="admin-btn admin-btn-sm"
+                                  style={{
+                                    background: 'rgba(239, 68, 68, 0.18)',
+                                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                                    color: '#f87171'
+                                  }}
+                                  title="Reject Invalid Payment"
+                                >
+                                  <FiX />
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => {
@@ -3776,13 +4134,14 @@ See you at *SRISHTI 2.7*! 🚀`;
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    );})}
                   </tbody>
                 </table>
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ========================================================================= */}
         {/* TAB 7: STAFF & ASSIGNMENTS (Admin only) */}
