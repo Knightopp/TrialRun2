@@ -38,6 +38,11 @@ const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 const InfoPages = lazy(() => import('./components/InfoPages'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
+import StickerSpinModal from './components/StickerSpinModal';
+import {
+  captureInboundReferralFromUrl,
+  completeInboundReferralConversion
+} from './utils/stickerStore';
 import {
   UPI_CONFIG_EVENT_CODE,
   DEFAULT_UPI_ACCOUNTS,
@@ -599,6 +604,12 @@ export default function App() {
     };
   }, []);
 
+  const [catchSpinModalOpen, setCatchSpinModalOpen] = useState(false);
+
+  useEffect(() => {
+    captureInboundReferralFromUrl();
+  }, [location.search]);
+
   // Track all events registered by the current user session
   const [userRegistrations, setUserRegistrations] = useState(() => {
     try {
@@ -823,8 +834,7 @@ export default function App() {
   }, [activeEventData?.dbId, activeEventData?.id]);
 
   useEffect(() => {
-    setRazorpayProof(null);
-    setRazorpayError(null);
+    setUpiUtrInput('');
   }, [formEmail]);
 
   useEffect(() => {
@@ -844,13 +854,13 @@ export default function App() {
     }
   }, [activeEventData]);
 
-  // Clear transient payment errors when entering payment step
+  // Refresh unique UPI code if entering payment step empty
   useEffect(() => {
     const paymentStepIndex = formTeamSize + 3;
-    if (requiresPayment && activeStep === paymentStepIndex) {
-      setRazorpayError(null);
+    if (requiresPayment && activeStep === paymentStepIndex && !upiUniqueCode && activeEventData?.id) {
+      setUpiUniqueCode(generateUniqueUpiCode(activeEventData.id));
     }
-  }, [activeStep, formTeamSize, requiresPayment]);
+  }, [activeStep, formTeamSize, requiresPayment, upiUniqueCode, activeEventData?.id]);
 
   const handleSendOtp = useCallback(async () => {
     const cleanEmail = formEmail.trim().toLowerCase();
@@ -966,13 +976,9 @@ export default function App() {
       return otpVerified;
     }
 
-    // Payment step (paid events require verified Razorpay order + payment + signature)
+    // Payment step (paid events require valid 12-digit UPI UTR)
     if (requiresPayment && step === formTeamSize + 3) {
-      return Boolean(
-        razorpayProof?.razorpay_payment_id &&
-        razorpayProof?.razorpay_order_id &&
-        razorpayProof?.razorpay_signature
-      );
+      return /^\d{12}$/.test(upiUtrInput.replace(/\D/g, '').trim());
     }
 
     return true;
@@ -1061,7 +1067,6 @@ export default function App() {
     }
 
     if (activeEventData && isEventAlreadyRegistered(activeEventData)) {
-      setIsRegistering(false);
       setFormStatus('idle');
       showNotice({
         title: 'Already Registered',
@@ -1141,7 +1146,6 @@ export default function App() {
             onAction: () => navigate('/profile'),
             dismissText: 'Close'
           });
-          setIsRegistering(false);
           setFormStatus('idle');
           return;
         }
@@ -1200,6 +1204,10 @@ export default function App() {
       } catch (_) { }
 
       setParticipantCode(participantPassCode);
+      completeInboundReferralConversion({
+        newParticipantCode: participantPassCode,
+        newEmail: cleanEmail
+      });
 
       // ONLY FOR VERIFIED / FREE EVENTS:
       // Generate confirmed entry pass, generate card PNG, send pass email
@@ -1567,7 +1575,7 @@ See you at *SRISHTI 2.7*! 🚀`;
 
       {/* Fun DodgeField Section - Hidden on mobile per user request */}
       {!isMobile && (
-        <section className="dodge-challenge-section" style={{ padding: '8rem 0 10rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a' }}>
+        <section id="dodge-challenge" className="dodge-challenge-section" style={{ padding: '8rem 0 10rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0a0a0a' }}>
           <h3 style={{ color: '#555', marginBottom: '1.5rem', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '2px', fontFamily: '"Inter", sans-serif' }}>
             Bonus Challenge
           </h3>
@@ -1597,9 +1605,9 @@ See you at *SRISHTI 2.7*! 🚀`;
                   returnBounce={0.1}
                   axis="both"
                   wall="clamp"
-                  patience={9999}
+                  patience={8}
                   taunts={['Catch me']}
-                  onCatch={() => alert('Caught it!')}
+                  onCatch={() => setCatchSpinModalOpen(true)}
                 />
               </div>
             </BorderGlow>
@@ -3646,6 +3654,15 @@ See you at *SRISHTI 2.7*! 🚀`;
           type={legalModalType}
         />
       </Suspense>
+
+      {/* Collectible Sticker Spin Modal (triggered by Catch Challenge) */}
+      <StickerSpinModal
+        isOpen={catchSpinModalOpen}
+        onClose={() => setCatchSpinModalOpen(false)}
+        onOpenProfile={() => navigate('/profile')}
+        participantCode={participantCode}
+        email={currentUserSession || formEmail || ''}
+      />
 
       {/* Modern In-App Srishti Notice & Alert Dialog */}
       <SrishtiNoticeModal

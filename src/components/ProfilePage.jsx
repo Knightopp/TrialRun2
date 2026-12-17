@@ -27,6 +27,7 @@ import {
 import { supabase } from '../supabaseClient';
 import { AsciiCurtainStage, useTransitionNavigate } from './AsciiPageTransition';
 import { IS_REGISTER_HOST_ONLY, MAIN_BASE_URL, getPublicProfileUrl } from '../utils/appHosts';
+import StickerVaultPanel from './StickerVaultPanel';
 
 const formatUnlockCountdown = (targetDate, nowMs) => {
   const diff = Math.max(0, targetDate.getTime() - nowMs);
@@ -3042,6 +3043,20 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </div>
               </div>
             )}
+
+            <StickerVaultPanel
+              registrations={registrations}
+              participantData={participantData}
+              session={session}
+              onGoCatchChallenge={() => {
+                if (IS_REGISTER_HOST_ONLY) {
+                  window.location.href = `${MAIN_BASE_URL}/#dodge-challenge`;
+                } else {
+                  transitionNavigate('/#dodge-challenge');
+                }
+              }}
+              onGoRegisterEvent={(slug) => transitionNavigate(slug ? `/register/${slug}` : '/register')}
+            />
           </div>
         ) : step === 'onboarding' ? (
           <div className="srishti-cascade-layer srishti-layer-2" style={{
