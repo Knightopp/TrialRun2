@@ -29,6 +29,7 @@ interface WebRegisterPayload {
   upi_utr?: string;
   upi_ref_code?: string;
   upi_vpa?: string;
+  payment_screenshot?: string;
   razorpay_order_id?: string;
   razorpay_payment_id?: string;
   razorpay_signature?: string;
@@ -128,9 +129,9 @@ serve(async (req: Request) => {
     let body: WebRegisterPayload;
     try {
       const rawBody = await req.text();
-      if (rawBody.length > 64_000) {
+      if (rawBody.length > 280_000) {
         return new Response(
-          JSON.stringify({ success: false, error: "Registration request is too large." }),
+          JSON.stringify({ success: false, error: "Registration request is too large. Please upload a smaller screenshot." }),
           { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -163,6 +164,7 @@ serve(async (req: Request) => {
       upi_utr,
       upi_ref_code,
       upi_vpa,
+      payment_screenshot,
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
@@ -223,9 +225,10 @@ serve(async (req: Request) => {
     const cleanDept = department ? String(department).trim().slice(0, 100) : "N/A";
     const cleanYear = year ? String(year).trim().slice(0, 50) : "N/A";
     const cleanPaymentMethod = typeof payment_method === "string" ? payment_method.trim().toLowerCase() : "";
-    const cleanUpiUtr = typeof upi_utr === "string" ? upi_utr.replace(/\D/g, "").trim() : "";
+    const cleanUpiUtr = typeof upi_utr === "string" ? upi_utr.replace(/[^A-Za-z0-9]/g, "").trim().slice(0, 32) : "";
     const cleanUpiCode = typeof upi_ref_code === "string" ? upi_ref_code.replace(/[^A-Za-z0-9-]/g, "").trim().slice(0, 32) : "";
     const cleanUpiVpa = typeof upi_vpa === "string" ? upi_vpa.trim().toLowerCase().slice(0, 100) : "";
+    const cleanPaymentScreenshot = typeof payment_screenshot === "string" ? payment_screenshot.trim() : "";
     const cleanRzpOrderId = typeof razorpay_order_id === "string" ? razorpay_order_id.trim() : "";
     const cleanRzpPaymentId = typeof razorpay_payment_id === "string" ? razorpay_payment_id.trim() : "";
     const cleanRzpSignature = typeof razorpay_signature === "string" ? razorpay_signature.trim() : "";
@@ -426,38 +429,74 @@ serve(async (req: Request) => {
     let finalPaymentMethod = expectedFee === 0 ? "waived" : "razorpay";
 
     if (expectedFee > 0) {
-      if (cleanPaymentMethod === "upi" || cleanUpiUtr) {
-        if (!/^\d{12}$/.test(cleanUpiUtr)) {
+      if (cleanPaymentMethod === "upi" || cleanPaymentScreenshot || cleanUpiUtr) {
+        const hasValidProof =
+          cleanPaymentScreenshot.startsWith("data:image/") ||
+          cleanPaymentScreenshot.startsWith("https://");
+
+        if (!hasValidProof) {
           return new Response(
             JSON.stringify({
               success: false,
-              error: "Please enter the valid 12-digit UPI Reference / UTR number from your payment receipt."
+              error: "Please upload your payment screenshot before completing registration."
             }),
             { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
 
-        // Anti-cloning: ensure this 12-digit UTR hasn't already been submitted anywhere
-        const { data: existingUtrMatch } = await supabase
-          .from("registrations")
-          .select("id")
-          .or(`payment_reference.eq.${cleanUpiUtr},payment_reference.ilike.%UTR:${cleanUpiUtr}%`)
-          .maybeSingle();
+        // Anti-cloning: if optional UTR is supplied, ensure it hasn't been used elsewhere
+        if (cleanUpiUtr.length >= 6) {
+          const { data: existingUtrMatch } = await supabase
+            .from("registrations")
+            .select("id")
+            .or(`payment_reference.eq.${cleanUpiUtr},payment_reference.ilike.%UTR:${cleanUpiUtr}%`)
+            .maybeSingle();
 
-        if (existingUtrMatch) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              code: "PAYMENT_ALREADY_USED",
-              error: "This 12-digit UPI UTR number has already been submitted for another registration."
-            }),
-            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
+          if (existingUtrMatch) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: "PAYMENT_ALREADY_USED",
+                error: "This UPI UTR number has already been submitted for another registration."
+              }),
+              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
         }
 
         const resolvedCode = cleanUpiCode || `SRI-${String(event.event_code || "EVT").replace(/^SRI\d*-/i, "").slice(0, 5)}`;
         const resolvedVpa = cleanUpiVpa || "abhiramcs2007@okicici";
-        verifiedPaymentRef = `UTR:${cleanUpiUtr} | CODE:${resolvedCode} | TO:${resolvedVpa}`;
+
+        // Store screenshot in fest-media bucket when base64 data URL is submitted
+        let proofUrl = cleanPaymentScreenshot.startsWith("https://") ? cleanPaymentScreenshot : "";
+        if (!proofUrl && cleanPaymentScreenshot.startsWith("data:image/")) {
+          try {
+            const match = cleanPaymentScreenshot.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            if (match) {
+              const mime = match[1].toLowerCase();
+              const b64 = match[2];
+              const bin = atob(b64);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+              const path = `payment-proofs/${resolvedCode}_${Date.now()}.${ext}`;
+              const { error: upErr } = await supabase.storage
+                .from("fest-media")
+                .upload(path, bytes, { contentType: mime, upsert: false });
+              if (!upErr) {
+                const { data: pubData } = supabase.storage.from("fest-media").getPublicUrl(path);
+                if (pubData?.publicUrl) proofUrl = pubData.publicUrl;
+              }
+            }
+          } catch (uploadErr) {
+            console.warn("Could not upload screenshot to Storage:", uploadErr);
+          }
+        }
+        if (!proofUrl && cleanPaymentScreenshot.length <= 45_000) {
+          proofUrl = cleanPaymentScreenshot;
+        }
+
+        verifiedPaymentRef = `UTR:${cleanUpiUtr || "OPTIONAL"} | CODE:${resolvedCode} | TO:${resolvedVpa}${proofUrl ? ` | PROOF:${proofUrl}` : ""}`;
         finalPaymentStatus = "pending";
         finalPaymentMethod = "upi";
 

@@ -145,15 +145,17 @@ export function buildUpiPaymentUri({ upiId, holderName, amount, uniqueCode, even
 
 export function parseUpiPaymentMeta(paymentReference = '') {
   const raw = String(paymentReference || '').trim();
-  if (!raw) return { raw: '', utr: '', code: '', toUpi: '', isUpiStruct: false };
+  if (!raw) return { raw: '', utr: '', code: '', toUpi: '', proof: '', isUpiStruct: false };
   const utrMatch = raw.match(/UTR:([A-Za-z0-9]+)/i);
   const codeMatch = raw.match(/CODE:([A-Za-z0-9-]+)/i);
   const toMatch = raw.match(/TO:([^\s|]+)/i);
+  const proofMatch = raw.match(/PROOF:([^\s|]+)/i);
   return {
     raw,
     utr: utrMatch ? utrMatch[1] : '',
     code: codeMatch ? codeMatch[1] : '',
     toUpi: toMatch ? toMatch[1].toLowerCase() : '',
-    isUpiStruct: Boolean(utrMatch || codeMatch || toMatch)
+    proof: proofMatch ? proofMatch[1] : '',
+    isUpiStruct: Boolean(utrMatch || codeMatch || toMatch || proofMatch)
   };
 }

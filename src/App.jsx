@@ -813,9 +813,48 @@ export default function App() {
   const [upiAccounts, setUpiAccounts] = useState(DEFAULT_UPI_ACCOUNTS);
   const [upiUniqueCode, setUpiUniqueCode] = useState('');
   const [upiUtrInput, setUpiUtrInput] = useState('');
+  const [paymentScreenshot, setPaymentScreenshot] = useState('');
+  const [isCompressingScreenshot, setIsCompressingScreenshot] = useState(false);
   const [upiCopiedTag, setUpiCopiedTag] = useState('');
   const [submittedPaymentMeta, setSubmittedPaymentMeta] = useState(null);
   const [isPaymentPending, setIsPaymentPending] = useState(false);
+
+  const handlePaymentScreenshotUpload = (file) => {
+    if (!file) return;
+    if (!String(file.type || '').startsWith('image/')) {
+      showNotice({ title: 'Image Required', message: 'Please select a valid screenshot image.', type: 'warning' });
+      return;
+    }
+    setIsCompressingScreenshot(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 760;
+          const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext('2d');
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.62);
+          setPaymentScreenshot(compressed);
+        } catch (_) {
+          setPaymentScreenshot(typeof reader.result === 'string' ? reader.result : '');
+        } finally {
+          setIsCompressingScreenshot(false);
+        }
+      };
+      img.onerror = () => {
+        setIsCompressingScreenshot(false);
+        showNotice({ title: 'Invalid Image', message: 'Could not read that screenshot file.', type: 'warning' });
+      };
+      img.src = typeof reader.result === 'string' ? reader.result : '';
+    };
+    reader.onerror = () => setIsCompressingScreenshot(false);
+    reader.readAsDataURL(file);
+  };
 
   const selectedUpiInfo = React.useMemo(
     () => selectActiveUpiAccount(upiAccounts),
@@ -868,6 +907,7 @@ export default function App() {
 
   useEffect(() => {
     setUpiUtrInput('');
+    setPaymentScreenshot('');
     setUpiCopiedTag('');
     setSubmittedPaymentMeta(null);
     setUpiUniqueCode(activeEventData?.id ? generateUniqueUpiCode(activeEventData.id) : '');
@@ -882,6 +922,7 @@ export default function App() {
 
   useEffect(() => {
     setUpiUtrInput('');
+    setPaymentScreenshot('');
   }, [formEmail]);
 
   useEffect(() => {
@@ -1023,9 +1064,9 @@ export default function App() {
       return otpVerified;
     }
 
-    // Payment step (paid events require valid 12-digit UPI UTR)
+    // Payment step (paid events require compulsory payment screenshot; UTR is optional)
     if (requiresPayment && step === formTeamSize + 3) {
-      return /^\d{12}$/.test(upiUtrInput.replace(/\D/g, '').trim());
+      return Boolean(paymentScreenshot) && !isCompressingScreenshot;
     }
 
     return true;
@@ -1126,12 +1167,12 @@ export default function App() {
       return;
     }
 
-    const cleanUtr = upiUtrInput.replace(/\D/g, '').trim();
+    const cleanUtr = upiUtrInput.replace(/[^A-Za-z0-9]/g, '').trim();
     const resolvedRefCode = upiUniqueCode || generateUniqueUpiCode(activeEventData?.id || 'EVT');
-    if (requiresPayment && !/^\d{12}$/.test(cleanUtr)) {
+    if (requiresPayment && !paymentScreenshot) {
       showNotice({
-        title: 'Valid 12-Digit UTR Required',
-        message: 'Please scan/pay via UPI and enter the exact 12-digit UPI Reference / UTR ID from your payment receipt before completing.',
+        title: 'Screenshot Required',
+        message: 'Please upload your UPI payment screenshot before completing.',
         type: 'warning'
       });
       setFormStatus('idle');
@@ -1168,9 +1209,10 @@ export default function App() {
           : `SRI27-${activeEventData.id.toUpperCase()}`,
         team_members: members,
         payment_method: requiresPayment ? 'upi' : 'waived',
-        upi_utr: requiresPayment ? cleanUtr : undefined,
+        upi_utr: requiresPayment && cleanUtr ? cleanUtr : undefined,
         upi_ref_code: requiresPayment ? resolvedRefCode : undefined,
         upi_vpa: requiresPayment ? activeUpiAccount.upiId : undefined,
+        payment_screenshot: requiresPayment ? paymentScreenshot : undefined,
         otp: otpCode.trim() || undefined
       };
 
@@ -1233,7 +1275,7 @@ export default function App() {
         status: 'registered',
         payment_status: paymentStatus,
         payment_reference: requiresPayment
-          ? (edgeData.data.payment_reference || `UTR:${cleanUtr} | CODE:${resolvedRefCode} | TO:${activeUpiAccount.upiId}`)
+          ? (edgeData.data.payment_reference || `UTR:${cleanUtr || 'OPTIONAL'} | CODE:${resolvedRefCode} | TO:${activeUpiAccount.upiId}`)
           : null,
         events: {
           name: activeEventData.label,
@@ -2878,162 +2920,212 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   setTimeout(() => setUpiCopiedTag(''), 1800);
                                 } catch (_) {}
                               };
-                              const cleanUtrCount = upiUtrInput.replace(/\D/g, '').length;
+                                return (
+                                  <Step>
+                                    <div style={{ maxHeight: isMobile ? 'none' : '58vh', overflowY: 'auto', paddingRight: '0.25rem', textAlign: 'center' }} className="reg-form-fields">
+                                      <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.15rem', margin: '0 0 0.85rem' }}>
+                                        PAY ₹{eventRegistrationFee.toFixed(0)}
+                                      </h4>
 
-                              return (
-                                <Step>
-                                  <div style={{ maxHeight: isMobile ? 'none' : '58vh', overflowY: 'auto', paddingRight: '0.25rem', textAlign: 'center' }} className="reg-form-fields">
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.18em', color: '#7dd3fc', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
-                                      UPI SCAN &amp; PAY // EXACT AMOUNT LOCKED
-                                    </div>
-                                    <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.18rem', margin: '0 0 0.85rem' }}>
-                                      PAY ₹{eventRegistrationFee.toFixed(0)} VIA UPI
-                                    </h4>
-
-                                    {/* Dynamic Amounted QR + Payee Card */}
-                                    <div style={{
-                                      background: '#ffffff',
-                                      color: '#09090b',
-                                      borderRadius: '16px',
-                                      padding: '1rem',
-                                      maxWidth: '280px',
-                                      margin: '0 auto 0.9rem',
-                                      boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)'
-                                    }}>
-                                      <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', color: '#3f3f46', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
-                                        {activeUpiAccount.holderName}
-                                      </div>
-                                      <div style={{ display: 'inline-block', padding: '0.45rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e4e4e7' }}>
-                                        <QRCodeSVG
-                                          value={upiPayUri}
-                                          size={168}
-                                          level="M"
-                                          bgColor="#ffffff"
-                                          fgColor="#09090b"
-                                        />
-                                      </div>
+                                      {/* Clean QR Card */}
                                       <div style={{
-                                        marginTop: '0.55rem',
-                                        fontFamily: 'var(--font-mono)',
-                                        fontSize: '0.76rem',
-                                        fontWeight: 700,
+                                        background: '#ffffff',
                                         color: '#09090b',
-                                        wordBreak: 'break-all'
+                                        borderRadius: '16px',
+                                        padding: '0.9rem',
+                                        maxWidth: '250px',
+                                        margin: '0 auto 0.75rem',
+                                        boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)'
                                       }}>
-                                        {activeUpiAccount.upiId}
-                                      </div>
-                                      <div style={{
-                                        marginTop: '0.3rem',
-                                        display: 'inline-block',
-                                        padding: '0.18rem 0.55rem',
-                                        borderRadius: '6px',
-                                        background: '#09090b',
-                                        color: '#ffffff',
-                                        fontFamily: 'var(--font-mono)',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 700,
-                                        letterSpacing: '0.06em'
-                                      }}>
-                                        NOTE: {currentRefCode}
-                                      </div>
-                                    </div>
-
-                                    {/* Copy & App Launch Controls */}
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'center', marginBottom: '0.9rem' }}>
-                                      <button
-                                        type="button"
-                                        onClick={() => copyValue('upi', activeUpiAccount.upiId)}
-                                        style={{
-                                          background: 'rgba(255,255,255,0.08)',
-                                          border: '1px solid rgba(255,255,255,0.2)',
-                                          color: '#e4e4e7',
-                                          borderRadius: '8px',
-                                          padding: '0.45rem 0.75rem',
-                                          fontSize: '0.72rem',
+                                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#3f3f46', marginBottom: '0.45rem', textTransform: 'uppercase' }}>
+                                          {activeUpiAccount.holderName}
+                                        </div>
+                                        <div style={{ display: 'inline-block', padding: '0.4rem', background: '#ffffff', borderRadius: '10px', border: '1px solid #e4e4e7' }}>
+                                          <QRCodeSVG
+                                            value={upiPayUri}
+                                            size={156}
+                                            level="M"
+                                            bgColor="#ffffff"
+                                            fgColor="#09090b"
+                                          />
+                                        </div>
+                                        <div style={{
+                                          marginTop: '0.45rem',
                                           fontFamily: 'var(--font-mono)',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        {upiCopiedTag === 'upi' ? '✓ Copied UPI ID' : 'Copy UPI ID'}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => copyValue('code', currentRefCode)}
-                                        style={{
-                                          background: 'rgba(255,255,255,0.08)',
-                                          border: '1px solid rgba(255,255,255,0.2)',
-                                          color: '#e4e4e7',
-                                          borderRadius: '8px',
-                                          padding: '0.45rem 0.75rem',
-                                          fontSize: '0.72rem',
-                                          fontFamily: 'var(--font-mono)',
-                                          cursor: 'pointer'
-                                        }}
-                                      >
-                                        {upiCopiedTag === 'code' ? '✓ Copied Note ID' : `Copy ${currentRefCode}`}
-                                      </button>
-                                      <a
-                                        href={upiPayUri}
-                                        style={{
-                                          background: '#ffffff',
+                                          fontSize: '0.74rem',
+                                          fontWeight: 700,
                                           color: '#09090b',
-                                          borderRadius: '8px',
-                                          padding: '0.45rem 0.85rem',
-                                          fontSize: '0.72rem',
-                                          fontFamily: 'var(--font-mono)',
-                                          fontWeight: 800,
-                                          textDecoration: 'none'
-                                        }}
-                                      >
-                                        Open UPI App →
-                                      </a>
-                                    </div>
-
-                                    {/* 12-Digit UTR Input */}
-                                    <div style={{
-                                      maxWidth: '380px',
-                                      margin: '0 auto',
-                                      textAlign: 'left',
-                                      background: 'rgba(255,255,255,0.04)',
-                                      border: '1px solid rgba(255,255,255,0.14)',
-                                      borderRadius: '12px',
-                                      padding: '0.85rem 1rem'
-                                    }}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                                        <label className="field-caption" style={{ color: '#e4e4e7', margin: 0 }}>
-                                          12-DIGIT UPI REF / UTR NUMBER *
-                                        </label>
-                                        <span style={{
+                                          wordBreak: 'break-all'
+                                        }}>
+                                          {activeUpiAccount.upiId}
+                                        </div>
+                                        <div style={{
+                                          marginTop: '0.25rem',
+                                          display: 'inline-block',
+                                          padding: '0.16rem 0.5rem',
+                                          borderRadius: '6px',
+                                          background: '#09090b',
+                                          color: '#ffffff',
                                           fontFamily: 'var(--font-mono)',
                                           fontSize: '0.68rem',
-                                          color: cleanUtrCount === 12 ? '#34d399' : '#94a3b8'
+                                          fontWeight: 700
                                         }}>
-                                          {cleanUtrCount}/12
-                                        </span>
+                                          {currentRefCode}
+                                        </div>
                                       </div>
-                                      <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        maxLength={12}
-                                        required
-                                        className="app-input"
-                                        placeholder="e.g. 435219847231"
-                                        value={upiUtrInput}
-                                        onChange={(e) => setUpiUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                                        style={{
-                                          fontFamily: 'var(--font-mono)',
-                                          letterSpacing: '0.12em',
-                                          fontWeight: 700,
-                                          textAlign: 'center'
-                                        }}
-                                      />
-                                      <p style={{ margin: '0.45rem 0 0', fontSize: '0.73rem', color: '#94a3b8', lineHeight: 1.4 }}>
-                                        Scan QR to pay ₹{eventRegistrationFee.toFixed(0)} (keep note <strong>{currentRefCode}</strong>), enter the 12-digit UTR from your app, then click <strong>Complete</strong> below.
-                                      </p>
+
+                                      {/* Quick Action Row */}
+                                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyValue('upi', activeUpiAccount.upiId)}
+                                          style={{
+                                            background: 'rgba(255,255,255,0.08)',
+                                            border: '1px solid rgba(255,255,255,0.2)',
+                                            color: '#e4e4e7',
+                                            borderRadius: '8px',
+                                            padding: '0.45rem 0.85rem',
+                                            fontSize: '0.72rem',
+                                            fontFamily: 'var(--font-mono)',
+                                            cursor: 'pointer'
+                                          }}
+                                        >
+                                          {upiCopiedTag === 'upi' ? '✓ Copied UPI' : 'Copy UPI'}
+                                        </button>
+                                        <a
+                                          href={upiPayUri}
+                                          style={{
+                                            background: '#ffffff',
+                                            color: '#09090b',
+                                            borderRadius: '8px',
+                                            padding: '0.45rem 0.9rem',
+                                            fontSize: '0.72rem',
+                                            fontFamily: 'var(--font-mono)',
+                                            fontWeight: 800,
+                                            textDecoration: 'none'
+                                          }}
+                                        >
+                                          Open UPI App →
+                                        </a>
+                                      </div>
+
+                                      {/* Compulsory Screenshot + Optional UTR */}
+                                      <div style={{
+                                        maxWidth: '380px',
+                                        margin: '0 auto',
+                                        textAlign: 'left',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.75rem'
+                                      }}>
+                                        <div style={{
+                                          background: 'rgba(255,255,255,0.04)',
+                                          border: paymentScreenshot ? '1px solid rgba(255,255,255,0.35)' : '1px dashed rgba(255,255,255,0.24)',
+                                          borderRadius: '12px',
+                                          padding: '0.8rem 0.95rem'
+                                        }}>
+                                          <label className="field-caption" style={{ color: '#ffffff', margin: '0 0 0.45rem', display: 'block' }}>
+                                            PAYMENT SCREENSHOT *
+                                          </label>
+                                          {paymentScreenshot ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                              <img
+                                                src={paymentScreenshot}
+                                                alt="Payment receipt"
+                                                style={{ width: '54px', height: '54px', objectFit: 'cover', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.2)' }}
+                                              />
+                                              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                                                <label style={{
+                                                  padding: '0.38rem 0.7rem',
+                                                  borderRadius: '8px',
+                                                  border: '1px solid rgba(255,255,255,0.2)',
+                                                  color: '#fafafa',
+                                                  fontSize: '0.72rem',
+                                                  cursor: 'pointer'
+                                                }}>
+                                                  Change
+                                                  <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    style={{ display: 'none' }}
+                                                    onChange={(e) => {
+                                                      const f = e.target.files?.[0];
+                                                      if (f) handlePaymentScreenshotUpload(f);
+                                                    }}
+                                                  />
+                                                </label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setPaymentScreenshot('')}
+                                                  style={{
+                                                    padding: '0.38rem 0.7rem',
+                                                    borderRadius: '8px',
+                                                    border: '1px solid rgba(255,255,255,0.16)',
+                                                    background: 'transparent',
+                                                    color: '#a1a1aa',
+                                                    fontSize: '0.72rem',
+                                                    cursor: 'pointer'
+                                                  }}
+                                                >
+                                                  Remove
+                                                </button>
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <label style={{
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              justifyContent: 'center',
+                                              padding: '0.75rem',
+                                              borderRadius: '8px',
+                                              background: 'rgba(255,255,255,0.05)',
+                                              color: '#e4e4e7',
+                                              fontSize: '0.78rem',
+                                              fontWeight: 600,
+                                              cursor: 'pointer'
+                                            }}>
+                                              {isCompressingScreenshot ? 'Processing...' : 'Upload Payment Screenshot'}
+                                              <input
+                                                type="file"
+                                                accept="image/*"
+                                                style={{ display: 'none' }}
+                                                onChange={(e) => {
+                                                  const f = e.target.files?.[0];
+                                                  if (f) handlePaymentScreenshotUpload(f);
+                                                }}
+                                              />
+                                            </label>
+                                          )}
+                                        </div>
+
+                                        <div style={{
+                                          background: 'rgba(255,255,255,0.03)',
+                                          border: '1px solid rgba(255,255,255,0.12)',
+                                          borderRadius: '12px',
+                                          padding: '0.75rem 0.95rem'
+                                        }}>
+                                          <label className="field-caption" style={{ color: '#a1a1aa', margin: '0 0 0.35rem', display: 'block' }}>
+                                            UTR NUMBER (OPTIONAL)
+                                          </label>
+                                          <input
+                                            type="text"
+                                            inputMode="text"
+                                            maxLength={24}
+                                            className="app-input"
+                                            placeholder="Optional UTR / Ref ID"
+                                            value={upiUtrInput}
+                                            onChange={(e) => setUpiUtrInput(e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 24))}
+                                            style={{
+                                              fontFamily: 'var(--font-mono)',
+                                              letterSpacing: '0.08em',
+                                              fontWeight: 600
+                                            }}
+                                          />
+                                        </div>
+                                      </div>
                                     </div>
-                                  </div>
-                                </Step>
-                              );
+                                  </Step>
+                                );
                             })()}
                           </Stepper>
                         )

@@ -4034,7 +4034,23 @@ See you at *SRISHTI 2.7*! 🚀`;
                           {payMeta.isUpiStruct ? (
                             <div>
                               <div style={{ color: '#7dd3fc', fontWeight: 700 }}>{payMeta.code || '—'}</div>
-                              <div style={{ color: '#e4e4e7' }}>UTR: {payMeta.utr || '—'}</div>
+                              <div style={{ color: '#e4e4e7' }}>UTR: {payMeta.utr && payMeta.utr !== 'OPTIONAL' ? payMeta.utr : 'Optional'}</div>
+                              {payMeta.proof && (
+                                <a
+                                  href={payMeta.proof}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: 'inline-block',
+                                    marginTop: '0.25rem',
+                                    fontSize: '0.68rem',
+                                    color: '#34d399',
+                                    textDecoration: 'underline'
+                                  }}
+                                >
+                                  View Screenshot ↗
+                                </a>
+                              )}
                             </div>
                           ) : (
                             <span style={{ color: '#a1a1aa' }}>{r.payment_reference || (Number(r.payment_amount) > 0 ? r.payment_method : 'Free')}</span>
