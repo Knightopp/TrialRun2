@@ -21,12 +21,19 @@ export default function SponsorMarquee() {
   useEffect(() => {
     let mounted = true;
     fetchSponsors().then((data) => {
-      if (mounted && Array.isArray(data) && data.length > 0) {
+      if (mounted && Array.isArray(data)) {
         setSponsors(data);
       }
     });
+    const onSponsorsUpdated = (e) => {
+      if (mounted && Array.isArray(e.detail)) {
+        setSponsors(e.detail);
+      }
+    };
+    window.addEventListener('srishti_sponsors_updated', onSponsorsUpdated);
     return () => {
       mounted = false;
+      window.removeEventListener('srishti_sponsors_updated', onSponsorsUpdated);
     };
   }, []);
 

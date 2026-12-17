@@ -18,7 +18,7 @@ const CertificateGenerator = lazy(() => import('./CertificateGenerator'));
 import AdminImageDropzone from './AdminImageDropzone';
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
 import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
-import { fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
+import { SPONSORS_CONFIG_EVENT_CODE, fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
 import { fetchGalleryItems, createGalleryItem, updateGalleryItem, deleteGalleryItem } from '../utils/mediaStore';
 import {
   UPI_CONFIG_EVENT_CODE,
@@ -339,6 +339,7 @@ See you at *SRISHTI 2.7*! 🚀`;
             ev.event_code !== 'COPPER_SYS_CONFIG' &&
             ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
             ev.event_code !== UPI_CONFIG_EVENT_CODE &&
+            ev.event_code !== SPONSORS_CONFIG_EVENT_CODE &&
             ev.category !== 'SYSTEM'
         );
         loadedEvents = visibleEvents

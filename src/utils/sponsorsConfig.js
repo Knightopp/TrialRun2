@@ -1,5 +1,7 @@
 import { supabase } from '../supabaseClient';
 
+export const SPONSORS_CONFIG_EVENT_CODE = 'SPONSORS_LIST_CONFIG';
+
 export const DEFAULT_SPONSORS = [
   {
     id: 'sp-1',
@@ -47,7 +49,39 @@ export const DEFAULT_SPONSORS = [
 
 const LOCAL_STORAGE_KEY = 'srishti27_sponsors_list';
 
+function sanitizeSponsors(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((sp) => sp && String(sp.name || '').trim())
+    .map((sp, idx) => ({
+      id: String(sp.id || `sp-${Date.now()}-${idx}`),
+      name: String(sp.name || '').trim(),
+      tier: String(sp.tier || 'PARTNER').trim(),
+      logo: String(sp.logo || '').trim(),
+      website: String(sp.website || '').trim()
+    }));
+}
+
 export async function fetchSponsors() {
+  // 1. Primary Global Source: shared config row in Supabase public.events
+  try {
+    const { data, error } = await supabase
+      .from('events')
+      .select('id, rules_text')
+      .eq('event_code', SPONSORS_CONFIG_EVENT_CODE)
+      .maybeSingle();
+
+    if (!error && data && typeof data.rules_text === 'string') {
+      const parsed = JSON.parse(data.rules_text);
+      const clean = sanitizeSponsors(parsed);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(clean));
+      } catch (_) {}
+      return clean;
+    }
+  } catch (_) {}
+
+  // 2. Legacy table fallback if ever created
   try {
     const { data, error } = await supabase
       .from('sponsors')
@@ -55,18 +89,21 @@ export async function fetchSponsors() {
       .order('created_at', { ascending: true });
 
     if (!error && Array.isArray(data) && data.length > 0) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
-      return data;
+      const clean = sanitizeSponsors(data);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(clean));
+      } catch (_) {}
+      return clean;
     }
   } catch (_) {}
 
-  // Fallback to localStorage or default sponsors
+  // 3. Offline / local cache fallback before defaults
   try {
     const cached = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+      if (Array.isArray(parsed)) {
+        return sanitizeSponsors(parsed);
       }
     }
   } catch (_) {}
@@ -75,23 +112,56 @@ export async function fetchSponsors() {
 }
 
 export async function saveSponsorsToStore(sponsorsList) {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sponsorsList));
-  } catch (_) {}
+  const clean = sanitizeSponsors(sponsorsList);
+  const jsonPayload = JSON.stringify(clean);
+
+  const { data: existing, error: lookupErr } = await supabase
+    .from('events')
+    .select('id')
+    .eq('event_code', SPONSORS_CONFIG_EVENT_CODE)
+    .maybeSingle();
+
+  if (lookupErr) throw lookupErr;
+
+  if (existing?.id) {
+    const { error } = await supabase
+      .from('events')
+      .update({
+        name: 'Official Sponsors List Config',
+        category: 'SYSTEM',
+        rules_text: jsonPayload,
+        status: 'cancelled'
+      })
+      .eq('id', existing.id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase
+      .from('events')
+      .insert([
+        {
+          event_code: SPONSORS_CONFIG_EVENT_CODE,
+          name: 'Official Sponsors List Config',
+          category: 'SYSTEM',
+          date: '2027-01-08',
+          start_time: '00:00:00',
+          end_time: '23:59:00',
+          venue: 'SYSTEM',
+          status: 'cancelled',
+          registration_type: 'individual',
+          max_team_size: 1,
+          registration_fee: 0,
+          rules_text: jsonPayload
+        }
+      ]);
+    if (error) throw error;
+  }
 
   try {
-    // Attempt upserting to Supabase if table exists
-    for (const sp of sponsorsList) {
-      await supabase.from('sponsors').upsert({
-        id: sp.id,
-        name: sp.name,
-        tier: sp.tier || 'PARTNER',
-        logo: sp.logo,
-        website: sp.website || '',
-        updated_at: new Date().toISOString()
-      });
-    }
+    localStorage.setItem(LOCAL_STORAGE_KEY, jsonPayload);
+    window.dispatchEvent(new CustomEvent('srishti_sponsors_updated', { detail: clean }));
   } catch (_) {}
+
+  return clean;
 }
 
 export async function addSponsorToStore(newSponsor) {
@@ -101,20 +171,11 @@ export async function addSponsorToStore(newSponsor) {
     id: newSponsor.id || `sp-${Date.now()}`
   };
   const updated = [...current, sponsorWithId];
-  await saveSponsorsToStore(updated);
-  return updated;
+  return await saveSponsorsToStore(updated);
 }
 
 export async function deleteSponsorFromStore(sponsorId) {
   const current = await fetchSponsors();
-  const updated = current.filter(s => s.id !== sponsorId);
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
-  } catch (_) {}
-
-  try {
-    await supabase.from('sponsors').delete().eq('id', sponsorId);
-  } catch (_) {}
-
-  return updated;
+  const updated = current.filter((s) => s.id !== sponsorId);
+  return await saveSponsorsToStore(updated);
 }

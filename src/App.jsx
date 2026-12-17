@@ -46,6 +46,7 @@ import {
   generateUniqueUpiCode,
   buildUpiPaymentUri
 } from './utils/upiConfig';
+import { SPONSORS_CONFIG_EVENT_CODE } from './utils/sponsorsConfig';
 import { DEFAULT_GALLERY_ITEMS, fetchGalleryItems } from './utils/mediaStore';
 import {
   IS_MAIN_HOST_ONLY,
@@ -382,6 +383,7 @@ export default function App() {
               ev.event_code !== 'COPPER_SYS_CONFIG' &&
               ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
               ev.event_code !== UPI_CONFIG_EVENT_CODE &&
+              ev.event_code !== SPONSORS_CONFIG_EVENT_CODE &&
               String(ev.status || '').toLowerCase() !== 'cancelled'
           );
           const merged = visibleDbEvents.map(ev => {
