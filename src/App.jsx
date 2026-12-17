@@ -871,12 +871,14 @@ export default function App() {
   // Participant OTP verification state
   const [otpCode, setOtpCode] = useState('');
   const [otpVerified, setOtpVerified] = useState(false);
+  const [hasVerifiedSessionEmail, setHasVerifiedSessionEmail] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState(null);
   const [otpMessage, setOtpMessage] = useState(null);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const showOtpStep = !hasVerifiedSessionEmail;
 
   useEffect(() => {
     let timer;
@@ -895,8 +897,10 @@ export default function App() {
         const currentEmail = formEmail.trim().toLowerCase();
         if (sessionEmail && currentEmail && sessionEmail === currentEmail) {
           setOtpVerified(true);
+          setHasVerifiedSessionEmail(true);
         } else {
           setOtpVerified(false);
+          setHasVerifiedSessionEmail(false);
           setOtpSent(false);
           setOtpCode('');
         }
@@ -944,11 +948,11 @@ export default function App() {
 
   // Refresh unique UPI code if entering payment step empty
   useEffect(() => {
-    const paymentStepIndex = formTeamSize + 3;
+    const paymentStepIndex = formTeamSize + (showOtpStep ? 3 : 2);
     if (requiresPayment && activeStep === paymentStepIndex && !upiUniqueCode && activeEventData?.id) {
       setUpiUniqueCode(generateUniqueUpiCode(activeEventData.id));
     }
-  }, [activeStep, formTeamSize, requiresPayment, upiUniqueCode, activeEventData?.id]);
+  }, [activeStep, formTeamSize, showOtpStep, requiresPayment, upiUniqueCode, activeEventData?.id]);
 
   const handleSendOtp = useCallback(async () => {
     const cleanEmail = formEmail.trim().toLowerCase();
@@ -1034,6 +1038,7 @@ export default function App() {
 
   // Automatically trigger OTP dispatch when arriving at the OTP step
   useEffect(() => {
+    if (!showOtpStep) return;
     const otpStepIndex = formTeamSize + 2;
     if (activeStep === otpStepIndex && !otpSent && !otpVerified && formEmail) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1041,7 +1046,7 @@ export default function App() {
         handleSendOtp();
       }
     }
-  }, [activeStep, formTeamSize, otpSent, otpVerified, formEmail, handleSendOtp]);
+  }, [showOtpStep, activeStep, formTeamSize, otpSent, otpVerified, formEmail, handleSendOtp]);
 
   const isStepValid = (step) => {
     if (activeEventData && isEventAlreadyRegistered(activeEventData)) return false;
@@ -1059,13 +1064,14 @@ export default function App() {
       return member.name.trim() !== '' && member.email.trim() !== '' && member.phone.trim() !== '';
     }
 
-    // OTP verification step
-    if (step === formTeamSize + 2) {
+    // OTP verification step (only shown when delegate email differs from signed-in session)
+    if (showOtpStep && step === formTeamSize + 2) {
       return otpVerified;
     }
 
     // Payment step (paid events require compulsory payment screenshot; UTR is optional)
-    if (requiresPayment && step === formTeamSize + 3) {
+    const paymentStepIndex = formTeamSize + (showOtpStep ? 3 : 2);
+    if (requiresPayment && step === paymentStepIndex) {
       return Boolean(paymentScreenshot) && !isCompressingScreenshot;
     }
 
@@ -2764,9 +2770,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 </Step>
                               );
                             })}
-                            {/* Step: OTP Verification (Always required for both free and paid events) */}
-                            <Step>
-                              <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+                            {/* Step: OTP Verification (Skipped automatically if already signed in via matching profile email) */}
+                            {showOtpStep && (
+                              <Step>
+                                <div style={{ textAlign: 'center', padding: '1rem 0' }}>
                                 <h4 style={{ fontFamily: 'var(--font-akira)', color: '#fff', fontSize: '1.4rem', marginBottom: '0.75rem' }}>
                                   Email Verification
                                 </h4>
@@ -2901,7 +2908,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   </div>
                                 )}
                               </div>
-                            </Step>
+                              </Step>
+                            )}
 
                             {/* Step: Dynamic Multi-Account UPI Payment & UTR Verification (Paid events/merch only) */}
                             {requiresPayment && (() => {
