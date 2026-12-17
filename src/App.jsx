@@ -1490,31 +1490,11 @@ See you at *SRISHTI 2.7*! 🚀`;
         <div className="hero-top-left-bracket"></div>
         <div className="hero-top-right-bracket"></div>
 
-        {/* Left top festival metadata */}
+        {/* Top-left editorial eyebrow */}
         <div className="hero-meta-left">
           <span className="meta-sub-tag">
-            NATIONAL LEVEL<br />TECHNO CULTURAL FEST
+            NATIONAL LEVEL TECHNO-CULTURAL FEST
           </span>
-          <div className="meta-line"></div>
-          <div className="meta-pillars">
-            <span>INNOVATION</span>
-            <span>CULTURE</span>
-            <span>COMMUNITY</span>
-          </div>
-          <div className="meta-line" style={{ width: '20px' }}></div>
-        </div>
-
-        {/* Right side futuristic target aim badge */}
-        <div className="hero-aim-right">
-          <div className="target-circle">
-            <div className="target-dot"></div>
-          </div>
-          <div className="target-word-stack">
-            <span>ART</span>
-            <span>TECH</span>
-            <span>PEOPLE</span>
-            <span>BEYOND</span>
-          </div>
         </div>
 
         {/* Center Main Title */}
@@ -1539,17 +1519,15 @@ See you at *SRISHTI 2.7*! 🚀`;
             />
           </div>
 
-          {/* Subtitle bar matching reference: WHERE IDEAS MEET CULTURE — 2.7 */}
           <div className="hero-tagline-bar">
-            <span>WHERE IDEAS MEET CULTURE —</span>
-            <span className="hero-tagline-edition">2.7</span>
+            <span>WHERE IDEAS MEET CULTURE</span>
           </div>
 
-          {/* Date & Venue: JAN 8 | ST THOMAS COLLEGE THRISSUR */}
+          {/* Date & Venue: JAN 8 | ST THOMAS COLLEGE, THRISSUR */}
           <div className="hero-date-venue">
             <div className="date-box">
-              <span className="date-month" style={{ fontSize: '1.2rem', color: '#38bdf8' }}>JAN</span>
-              <span className="date-year" style={{ fontSize: '1.8rem', fontWeight: 'bold' }}>8</span>
+              <span className="date-month">JAN</span>
+              <span className="date-year">8</span>
             </div>
             <div className="date-venue-divider"></div>
             <div className="venue-box">
@@ -1559,7 +1537,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         </div>
 
-        {/* Bottom Stats HUD bar matching reference */}
+        {/* Bottom Stats HUD bar */}
         <div className="hero-stats-hud">
           <div className="stats-glass-frame">
             <div className="hud-corner tl"></div>
@@ -1578,7 +1556,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
               <div className="stat-info">
                 <span className="stat-value">1 DAY</span>
-                <span className="stat-desc">SINGLE-DAY TECH &amp; CULTURE</span>
+                <span className="stat-desc">SINGLE-DAY FEST</span>
               </div>
             </div>
 
@@ -1594,10 +1572,10 @@ See you at *SRISHTI 2.7*! 🚀`;
                 </svg>
               </div>
               <div className="stat-info">
-                <span className="stat-value">
+                <span className="stat-value stat-value-accent">
                   {totalPrizePool > 0 ? (
                     <>
-                      <span style={{ fontFamily: 'var(--font-display, sans-serif)', fontWeight: 700, marginRight: '0.1em' }}>₹</span>
+                      <span style={{ fontFamily: 'var(--font-display, sans-serif)', fontWeight: 700, marginRight: '0.08em' }}>₹</span>
                       {totalPrizePool.toLocaleString('en-IN')}
                     </>
                   ) : (
@@ -1605,7 +1583,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                   )}
                 </span>
                 <span className="stat-desc">
-                  {totalPrizePool > 0 ? 'TOTAL PRIZE POOL' : 'PRIZE POOL ADDING SOON'}
+                  {totalPrizePool > 0 ? 'TOTAL PRIZE POOL' : 'PRIZE POOL SOON'}
                 </span>
               </div>
             </div>
@@ -1622,7 +1600,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
               <div className="stat-info">
                 <span className="stat-value">{liveEvents.length || 6}</span>
-                <span className="stat-desc">FLAGSHIP COMPETITIONS</span>
+                <span className="stat-desc">COMPETITIONS</span>
               </div>
             </div>
 
@@ -1635,7 +1613,7 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
               <div className="stat-info">
                 <span className="stat-value">200+</span>
-                <span className="stat-desc">PARTICIPANTS &amp; DELEGATES</span>
+                <span className="stat-desc">PARTICIPANTS</span>
               </div>
             </div>
           </div>
