@@ -41,9 +41,12 @@ import './AdminDashboard.css';
 export default function AdminDashboard() {
   const { transitionNavigate: navigate } = useTransitionNavigate();
 
-  // Authentication states
-  const [identifier, setIdentifier] = useState(''); // username or email
-  const [password, setPassword] = useState('');
+  // Authentication states (Email + OTP only)
+  const [identifier, setIdentifier] = useState(''); // administrator email
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpNotice, setOtpNotice] = useState(null);
   const [step, setStep] = useState('login'); // 'login', 'dashboard'
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
@@ -549,18 +552,111 @@ See you at *SRISHTI 2.7*! 🚀`;
     }
   }, [fetchAllData, showToast]);
 
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    if (!identifier.trim() || !password) return;
-    setAuthLoading(true);
-    setAuthError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: identifier.trim(), password });
-    if (error) {
-      setAuthLoading(false);
-      setAuthError('Email or password is incorrect.');
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setOtpCooldown(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
+
+  const handleSendAdminOtp = async (e) => {
+    if (e) e.preventDefault();
+    const cleanEmail = identifier.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Please enter a valid administrator email address.');
       return;
     }
-    // The auth state listener below verifies the newly signed-in identity.
+    if (otpCooldown > 0 && otpSent) return;
+
+    setAuthLoading(true);
+    setAuthError(null);
+    setOtpNotice(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('participant-profile', {
+        body: { action: 'send-otp', email: cleanEmail }
+      });
+
+      if (error || !data?.success) {
+        let errMsg = data?.error || error?.message || 'Could not send OTP.';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const bodyErr = await error.context.json();
+            if (bodyErr?.error) errMsg = bodyErr.error;
+          } catch (_) {}
+        }
+        setAuthError(errMsg);
+        return;
+      }
+
+      setOtpSent(true);
+      setOtpCode('');
+      setOtpCooldown(60);
+      setOtpNotice(`4-digit OTP sent to ${cleanEmail}`);
+    } catch (err) {
+      setAuthError(err.message || 'Could not send verification code.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyAdminOtp = async (eOrCode) => {
+    if (eOrCode && typeof eOrCode.preventDefault === 'function') {
+      eOrCode.preventDefault();
+    }
+    const code = (typeof eOrCode === 'string' ? eOrCode : otpCode).replace(/\D/g, '').trim();
+    const cleanEmail = identifier.trim().toLowerCase();
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthError('Please enter a valid administrator email address.');
+      return;
+    }
+    if (code.length !== 4 && code.length !== 6) {
+      setAuthError('Please enter the 4-digit OTP sent to your email.');
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError(null);
+    setOtpNotice(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('participant-profile', {
+        body: { action: 'verify-otp', email: cleanEmail, otp: code }
+      });
+
+      if (error || !data?.success || !data?.token_hash) {
+        let errMsg = data?.error || error?.message || 'Invalid or expired OTP code.';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const bodyErr = await error.context.json();
+            if (bodyErr?.error) errMsg = bodyErr.error;
+          } catch (_) {}
+        }
+        setAuthError(errMsg);
+        setAuthLoading(false);
+        return;
+      }
+
+      const { error: verifyErr } = await supabase.auth.verifyOtp({
+        token_hash: data.token_hash,
+        type: 'email'
+      });
+
+      if (verifyErr) {
+        setAuthError(verifyErr.message || 'Could not verify administrator session.');
+        setAuthLoading(false);
+        return;
+      }
+
+      // The auth state listener below authenticates the verified session and loads admin data.
+      setOtpSent(false);
+      setOtpCode('');
+    } catch (err) {
+      setAuthError(err.message || 'Verification failed. Please try again.');
+      setAuthLoading(false);
+    }
   };
 
   const handleLogout = useCallback(async () => {
@@ -569,6 +665,9 @@ See you at *SRISHTI 2.7*! 🚀`;
     setCurrentStaff(null);
     setAdminRole(null);
     setAssignedEvents([]);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpNotice(null);
   }, []);
 
   useEffect(() => {
@@ -1864,45 +1963,122 @@ See you at *SRISHTI 2.7*! 🚀`;
             </div>
           )}
 
-          <form onSubmit={handleLoginSubmit}>
-            <div className="admin-form-group">
-              <label>Administrator Email</label>
-              <div style={{ position: 'relative' }}>
-                <FiMail style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#71717a' }} />
+          {otpNotice && (
+            <div style={{
+              padding: '0.85rem 1rem',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
+              borderRadius: '10px',
+              color: '#34d399',
+              fontSize: '0.85rem',
+              marginBottom: '1.25rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem'
+            }}>
+              <FiCheckCircle />
+              <span>{otpNotice}</span>
+            </div>
+          )}
+
+          {!otpSent ? (
+            <form onSubmit={handleSendAdminOtp}>
+              <div className="admin-form-group">
+                <label>Administrator Email (Gmail)</label>
+                <div style={{ position: 'relative' }}>
+                  <FiMail style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#71717a' }} />
+                  <input
+                    type="email"
+                    value={identifier}
+                    onChange={e => setIdentifier(e.target.value)}
+                    required
+                    placeholder="admin@gmail.com"
+                    className="admin-form-control"
+                    style={{ paddingLeft: '2.5rem' }}
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="admin-btn admin-btn-primary"
+                style={{ width: '100%', padding: '0.85rem', marginTop: '0.5rem' }}
+              >
+                {authLoading ? 'Sending OTP...' : 'Send OTP Code'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyAdminOtp}>
+              <div className="admin-form-group">
+                <label>4-Digit OTP sent to {identifier.trim().toLowerCase()}</label>
                 <input
-              type="email"
-                  value={identifier}
-                  onChange={e => setIdentifier(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={otpCode}
+                  onChange={e => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                    setOtpCode(digits);
+                    if (digits.length === 4) {
+                      handleVerifyAdminOtp(digits);
+                    }
+                  }}
                   required
-                  placeholder="admin@example.com"
+                  placeholder="1234"
                   className="admin-form-control"
-                  style={{ paddingLeft: '2.5rem' }}
+                  style={{
+                    textAlign: 'center',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '1.5rem',
+                    letterSpacing: '0.4em',
+                    fontWeight: 800
+                  }}
                   autoFocus
                 />
               </div>
-            </div>
 
-            <div className="admin-form-group">
-              <label>Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="admin-form-control"
-              />
-            </div>
+              <button
+                type="submit"
+                disabled={authLoading || otpCode.length < 4}
+                className="admin-btn admin-btn-primary"
+                style={{ width: '100%', padding: '0.85rem', marginTop: '0.5rem' }}
+              >
+                {authLoading ? 'Verifying...' : 'Verify & Sign In'}
+              </button>
 
-            <button
-              type="submit"
-              disabled={authLoading}
-              className="admin-btn admin-btn-primary"
-              style={{ width: '100%', padding: '0.85rem', marginTop: '0.5rem' }}
-            >
-              {authLoading ? 'Verifying...' : 'Sign in'}
-            </button>
-          </form>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', fontSize: '0.8rem' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtpCode('');
+                    setAuthError(null);
+                    setOtpNotice(null);
+                  }}
+                  style={{ background: 'none', border: 'none', color: '#a1a1aa', cursor: 'pointer', padding: 0 }}
+                >
+                  Change Email
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendAdminOtp}
+                  disabled={otpCooldown > 0 || authLoading}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: otpCooldown > 0 ? '#71717a' : '#ffffff',
+                    cursor: otpCooldown > 0 ? 'not-allowed' : 'pointer',
+                    padding: 0,
+                    fontFamily: 'var(--font-mono)'
+                  }}
+                >
+                  {otpCooldown > 0 ? `Resend in ${otpCooldown}s` : 'Resend OTP'}
+                </button>
+              </div>
+            </form>
+          )}
 
           <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
             <button
