@@ -17,7 +17,13 @@ const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
 const CertificateGenerator = lazy(() => import('./CertificateGenerator'));
 import AdminImageDropzone from './AdminImageDropzone';
 import { getAuditLogs, clearAuditLogs, exportLogsAsCsv, exportLogsAsJson, logActivity, parseLocationTelemetryPayload } from '../utils/auditLogger';
-import { getEventCoordinators, saveEventCoordinators } from '../utils/eventCoordinators';
+import {
+  COORDINATORS_CONFIG_EVENT_CODE,
+  getEventCoordinators,
+  saveEventCoordinators,
+  fetchGlobalCoordinatorsMap,
+  saveGlobalCoordinatorsMapToCloud
+} from '../utils/eventCoordinators';
 import { SPONSORS_CONFIG_EVENT_CODE, fetchSponsors, addSponsorToStore, deleteSponsorFromStore } from '../utils/sponsorsConfig';
 import { fetchGalleryItems, createGalleryItem, updateGalleryItem, deleteGalleryItem } from '../utils/mediaStore';
 import {
@@ -338,6 +344,7 @@ See you at *SRISHTI 2.7*! 🚀`;
           (ev) =>
             ev.event_code !== 'COPPER_SYS_CONFIG' &&
             ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+            ev.event_code !== COORDINATORS_CONFIG_EVENT_CODE &&
             ev.event_code !== UPI_CONFIG_EVENT_CODE &&
             ev.event_code !== SPONSORS_CONFIG_EVENT_CODE &&
             ev.category !== 'SYSTEM' &&
@@ -462,6 +469,10 @@ See you at *SRISHTI 2.7*! 🚀`;
       try {
         const gData = await fetchGalleryItems();
         if (Array.isArray(gData)) setGalleryItems(gData);
+      } catch (_) {}
+
+      try {
+        await fetchGlobalCoordinatorsMap();
       } catch (_) {}
 
       try {
@@ -1393,10 +1404,11 @@ See you at *SRISHTI 2.7*! 🚀`;
         rules_text: (eventFormData.rules_text || '').trim() || null,
       };
 
-      // Save coordinators locally and broadcast live update
+      // Save coordinators locally, broadcast live update, and persist globally
       const targetCode = eventCode || activeItem?.event_code || activeItem?.id;
       if (targetCode && eventFormData.coordinators) {
         saveEventCoordinators(targetCode, eventFormData.coordinators);
+        saveGlobalCoordinatorsMapToCloud().catch(() => {});
       }
 
       if (modalType === 'addEvent' || !activeItem) {
@@ -1458,6 +1470,7 @@ See you at *SRISHTI 2.7*! 🚀`;
     try {
       const targetCode = activeItem.event_code || activeItem.id;
       const cleanCoords = saveEventCoordinators(targetCode, coordinatorsDraft);
+      await saveGlobalCoordinatorsMapToCloud().catch(() => {});
 
       // Attempt to update Supabase if db record exists
       if (activeItem.id) {

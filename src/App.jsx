@@ -31,7 +31,11 @@ const CopperPrankEngine = lazy(() => import('./components/CopperPrankEngine'));
 import { generateEntryPassEmailHtml } from './utils/entryPassEmail';
 import { generateCardImagePng } from './utils/cardImageGenerator';
 const SpotlightTour = lazy(() => import('./components/SpotlightTour'));
-import { getEventCoordinators } from './utils/eventCoordinators';
+import {
+  COORDINATORS_CONFIG_EVENT_CODE,
+  fetchGlobalCoordinatorsMap,
+  getEventCoordinators
+} from './utils/eventCoordinators';
 const SponsorMarquee = lazy(() => import('./components/SponsorMarquee'));
 const FAQSection = lazy(() => import('./components/FAQSection'));
 const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
@@ -110,50 +114,53 @@ let FEST_EVENTS = [
   {
     id: 'SRI27-CODE',
     event_code: 'SRI27-CODE',
-    label: 'CODEX',
-    category: 'Coding',
+    label: 'CODERUSH',
+    category: 'Coding & Debugging',
     group: 'Team Events',
     type: 'team',
+    minTeamSize: 2,
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=900&auto=format&fit=crop',
-    details: 'Algorithmic logic and error debugging challenge against the clock.',
+    image: '/assets/posters/coderush.jpg',
+    details: 'Algorithmic coding and debugging challenge against the clock (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
-    fee: 0,
-    prizePool: 'Prize Pool Updating'
+    fee: 150,
+    prizePool: '₹5,000'
   },
   {
     id: 'SRI27-HUNT',
     event_code: 'SRI27-HUNT',
-    label: 'HIEST & SEEK',
-    category: 'FUN',
+    label: 'HEIST & SEEK',
+    category: 'Treasure Hunt',
     group: 'Team Events',
     type: 'team',
-    maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=900&auto=format&fit=crop',
-    details: 'Unravel cryptic campus riddles and hidden technical challenges in squads of 4.',
+    minTeamSize: 4,
+    maxTeamSize: 5,
+    image: '/assets/posters/heist-and-seek.jpg',
+    details: 'Unravel cryptic campus riddles and hidden technical clues (Team of 4 or 5).',
     venue: 'College Campus',
     date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
-    fee: 350,
-    prizePool: 'Prize Pool Updating'
+    fee: 250,
+    prizePool: '₹7,000'
   },
   {
     id: 'SRI27-QUIZ',
     event_code: 'SRI27-QUIZ',
     label: 'INQUIZITIVE',
-    category: 'TECHNICAL',
-    group: 'Solo Events',
-    type: 'individual',
-    maxTeamSize: 1,
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=900&auto=format&fit=crop',
-    details: 'Premier IT & General Tech Quiz battle of sharpest minds.',
+    category: 'Quiz Competition',
+    group: 'Team Events',
+    type: 'team',
+    minTeamSize: 2,
+    maxTeamSize: 2,
+    image: '/assets/posters/inquizitive.jpg',
+    details: 'Premier IT & General Tech Quiz battle of sharpest minds (Team of 2).',
     venue: 'Seminar Hall',
     date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
-    fee: 0,
-    prizePool: 'Prize Pool Updating'
+    fee: 100,
+    prizePool: '₹5,000'
   },
   {
     id: 'SRI27-RELAY',
@@ -162,14 +169,15 @@ let FEST_EVENTS = [
     category: 'Coding',
     group: 'Team Events',
     type: 'team',
+    minTeamSize: 2,
     maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
-    details: 'Fast-paced team tag-team programming relay challenge.',
+    image: '/assets/posters/relay-coding.jpg',
+    details: 'Fast-paced tag-team programming relay challenge (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
-    fee: 0,
-    prizePool: 'Prize Pool Updating'
+    fee: 150,
+    prizePool: '₹5,000'
   },
   {
     id: 'SRI17-TRACE',
@@ -177,31 +185,19 @@ let FEST_EVENTS = [
     label: 'TRACEBOT',
     category: 'Robotics',
     group: 'Team Events',
-    type: 'team',
+    type: 'both',
+    minTeamSize: 1,
     maxTeamSize: 4,
-    image: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=900&auto=format&fit=crop',
-    details: 'Autonomous line-following robotics race on intricate tracks (Teams up to 4).',
+    image: '/assets/posters/tracebot.jpg',
+    rulesImage: '/assets/posters/tracebot-rules.jpg',
+    rulesText:
+      '• Autonomous line-following robot; no Bluetooth, WiFi, or remote control.\n• Robot must fit within 22 x 22 x 22 cm; max voltage 12V anywhere in the robot.\n• Batteries must be sealed & firmly fixed (Li-Po, Li-Ion, NiCd, etc.).\n• Ready-made kits or Lego-based robots are not allowed.\n• Track uses black lines on white flex banner with possible inversions, sharp turns, gaps & crossovers.\n• Two runs maximum; high-grip tires allowed if they leave no residue.',
+    details: 'Autonomous line-following robotics race on intricate tracks.',
     venue: 'CS Lab',
     date: 'Jan 8, 2027',
     time: '10:00 AM - 12:00 PM',
-    fee: 300,
-    prizePool: 'Prize Pool Updating'
-  },
-  {
-    id: 'SRI27-WALTZ',
-    event_code: 'SRI27-WALTZ',
-    label: 'WALTZ',
-    category: 'Web & App',
-    group: 'Team Events',
-    type: 'team',
-    maxTeamSize: 2,
-    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=900&auto=format&fit=crop',
-    details: 'Creative web & app development showcase competition.',
-    venue: 'Main Auditorium',
-    date: 'Jan 8, 2027',
-    time: '10:00 AM - 12:00 PM',
-    fee: 0,
-    prizePool: 'Prize Pool Updating'
+    fee: 250,
+    prizePool: '₹15,000'
   }
 ];
 
@@ -257,6 +253,8 @@ export default function App() {
     }
   }, [crossHostRedirectUrl]);
 
+  const previewPanelRef = useRef(null);
+  const [coordinatorsRev, setCoordinatorsRev] = useState(0);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalType, setLegalModalType] = useState('privacy'); // 'privacy' | 'terms' | 'conduct'
 
@@ -337,6 +335,7 @@ export default function App() {
   useEffect(() => {
     const fetchLiveEvents = async () => {
       try {
+        fetchGlobalCoordinatorsMap().then(() => setCoordinatorsRev(r => r + 1)).catch(() => {});
         const { data: dbEvents, error } = await supabase
           .from('events')
           .select('*')
@@ -345,14 +344,17 @@ export default function App() {
         if (error) throw error;
 
         if (Array.isArray(dbEvents)) {
+          const isStockPlaceholderUrl = (u) => !u || String(u).includes('images.unsplash.com');
           const visibleDbEvents = dbEvents.filter(
             (ev) =>
               ev.category !== 'SYSTEM' &&
               String(ev.category || '').trim().toUpperCase() !== 'MERCH' &&
               ev.event_code !== 'SRI27-TEE' &&
               ev.event_code !== 'SRI27-PLUSH' &&
+              ev.event_code !== 'SRI27-WALTZ' &&
               ev.event_code !== 'COPPER_SYS_CONFIG' &&
               ev.event_code !== 'CERT_TEMPLATE_CONFIG' &&
+              ev.event_code !== COORDINATORS_CONFIG_EVENT_CODE &&
               ev.event_code !== UPI_CONFIG_EVENT_CODE &&
               ev.event_code !== SPONSORS_CONFIG_EVENT_CODE &&
               String(ev.status || '').toLowerCase() !== 'cancelled'
@@ -364,7 +366,7 @@ export default function App() {
               d.id === ev.id ||
               d.event_code?.toLowerCase() === ev.event_code?.toLowerCase()
             );
-            const rawType = String(ev.registration_type || '').trim().toLowerCase();
+            const rawType = fallback?.type || String(ev.registration_type || '').trim().toLowerCase();
             const isBoth = rawType === 'both';
             const isTeam = !isBoth && (
               rawType === 'team' ||
@@ -376,25 +378,43 @@ export default function App() {
             );
             const resolvedType = isBoth ? 'both' : isTeam ? 'team' : 'individual';
             const resolvedGroup = isBoth ? 'Solo & Team Events' : isTeam ? 'Team Events' : 'Solo Events';
-            const resolvedMaxSize = (isBoth || isTeam)
-              ? Math.max(2, Number(ev.max_team_size) || fallback?.maxTeamSize || 4)
-              : 1;
+            const resolvedMinSize = fallback?.minTeamSize || (resolvedType === 'team' ? 2 : 1);
+            const resolvedMaxSize = fallback?.maxTeamSize || ((isBoth || isTeam)
+              ? Math.max(2, Number(ev.max_team_size) || 4)
+              : 1);
+
+            const rawName = String(ev.name || '').trim();
+            const upperName = rawName.toUpperCase();
+            const normalizedLabel =
+              upperName === 'CODEX' || upperName === 'CODING & DEBUGGING'
+                ? 'CODERUSH'
+                : upperName === 'HIEST & SEEK'
+                  ? 'HEIST & SEEK'
+                  : (rawName || fallback?.label || ev.event_code);
+
+            const dbPrize = String(ev.prize_pool || '').trim();
+            const resolvedPrizeRaw =
+              dbPrize && !/updating/i.test(dbPrize) ? dbPrize : (fallback?.prizePool || 'Prize Pool Updating');
+            const resolvedFee =
+              Number(ev.registration_fee) > 0 ? Number(ev.registration_fee) : (fallback?.fee ?? 0);
+
             return {
               id: ev.event_code || ev.id,
               dbId: ev.id,
               event_code: ev.event_code,
-              label: ev.name,
-              category: ev.category || fallback?.category || 'TECHNICAL',
+              label: normalizedLabel,
+              category: fallback?.category || ev.category || 'TECHNICAL',
               group: resolvedGroup,
-              image: ev.banner_url || fallback?.image || 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=900&auto=format&fit=crop',
-              rulesImage: ev.rules_image_url || DEFAULT_RULES_IMAGE,
-              rulesText: ev.rules_text || '',
-              prizePool: formatPrizeLabel(ev.prize_pool || fallback?.prizePool || 'Prize Pool Updating'),
-              details: ev.venue ? `Venue: ${ev.venue}. Fee: ₹${ev.registration_fee || 0}` : (fallback?.details || 'Fest event'),
+              image: !isStockPlaceholderUrl(ev.banner_url) ? ev.banner_url : (fallback?.image || '/assets/posters/coderush.jpg'),
+              rulesImage: !isStockPlaceholderUrl(ev.rules_image_url) ? ev.rules_image_url : (fallback?.rulesImage || DEFAULT_RULES_IMAGE),
+              rulesText: ev.rules_text || fallback?.rulesText || '',
+              prizePool: formatPrizeLabel(resolvedPrizeRaw),
+              details: fallback?.details || (ev.venue ? `Venue: ${ev.venue}. Fee: ₹${resolvedFee}` : 'Fest event'),
               date: ev.date || fallback?.date || '2027-01-08',
               time: ev.start_time ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5)) : (fallback?.time || '10:00 AM'),
-              fee: ev.registration_fee || 0,
+              fee: resolvedFee,
               type: resolvedType,
+              minTeamSize: resolvedMinSize,
               maxTeamSize: resolvedMaxSize,
               coordinators: ev.coordinators || fallback?.coordinators || null
             };
@@ -411,8 +431,9 @@ export default function App() {
     fetchLiveEvents();
 
     const handleCoordinatorsUpdate = (e) => {
+      setCoordinatorsRev(r => r + 1);
       const updatedCode = e.detail?.eventCode;
-      if (updatedCode) {
+      if (updatedCode && e.detail?.coordinators) {
         setLiveEvents(prev => prev.map(ev => {
           const match = (ev.event_code || ev.id || '').toUpperCase() === updatedCode;
           if (match) {
@@ -937,11 +958,11 @@ export default function App() {
         activeEventData.group === 'Solo Events' ||
         activeEventData.maxTeamSize === 1
       ) {
-        setFormTeamSize(1);
+        setFormTeamSize(activeEventData.minTeamSize || 1);
       } else if (activeEventData.id?.toLowerCase().includes('hackathon')) {
         setFormTeamSize(3);
       } else {
-        setFormTeamSize(Math.min(2, activeEventData.maxTeamSize || 2));
+        setFormTeamSize(activeEventData.minTeamSize || Math.min(2, activeEventData.maxTeamSize || 2));
       }
     }
   }, [activeEventData]);
@@ -2385,7 +2406,14 @@ See you at *SRISHTI 2.7*! 🚀`;
                           </div>
                           <button
                             type="button"
-                            onClick={() => navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true })}
+                            onClick={() => {
+                              navigate(isViewingRules ? `/register/${activeEventData.id}` : `/register/${activeEventData.id}?view=rules`, { replace: true });
+                              if (isMobile) {
+                                setTimeout(() => {
+                                  previewPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }, 80);
+                              }
+                            }}
                             style={{
                               fontFamily: 'var(--font-mono)',
                               fontSize: '0.68rem',
@@ -2657,28 +2685,23 @@ See you at *SRISHTI 2.7*! 🚀`;
                               <div className="form-group-item">
                                 <label className="field-caption" style={{ color: '#cbd5e1' }}>Participation Type</label>
                                 <select className="app-select" value={formTeamSize} onChange={(e) => setFormTeamSize(Number(e.target.value))}>
-                                  {activeEventData?.type === 'both' ? (
-                                    <>
-                                      <option value={1}>Solo Delegate (1 Person)</option>
-                                      {Array.from(
-                                        { length: Math.max(1, (activeEventData?.maxTeamSize || 4) - 1) },
-                                        (_, i) => i + 2
-                                      ).map(size => (
-                                        <option key={size} value={size}>Team of {size}</option>
-                                      ))}
-                                    </>
-                                  ) : activeEventData?.type === 'individual' || activeEventData?.group === 'Solo Events' || activeEventData?.maxTeamSize === 1 ? (
-                                    <option value={1}>Solo Delegate (1 Person)</option>
-                                  ) : (
-                                    <>
-                                      {Array.from(
-                                        { length: Math.max(1, (activeEventData?.maxTeamSize || 4) - 1) },
-                                        (_, i) => i + 2
-                                      ).map(size => (
-                                        <option key={size} value={size}>Team of {size}</option>
-                                      ))}
-                                    </>
-                                  )}
+                                  {(() => {
+                                    const isSoloOnly = activeEventData?.type === 'individual' || activeEventData?.group === 'Solo Events' || activeEventData?.maxTeamSize === 1;
+                                    if (isSoloOnly) {
+                                      return <option value={1}>Solo Delegate (1 Person)</option>;
+                                    }
+                                    const minS = activeEventData?.type === 'both' ? 1 : (activeEventData?.minTeamSize || 2);
+                                    const maxS = Math.max(minS, activeEventData?.maxTeamSize || 4);
+                                    const opts = [];
+                                    for (let s = minS; s <= maxS; s++) {
+                                      opts.push(
+                                        <option key={s} value={s}>
+                                          {s === 1 ? 'Solo Delegate (1 Person)' : `Team of ${s}`}
+                                        </option>
+                                      );
+                                    }
+                                    return opts;
+                                  })()}
                                 </select>
                               </div>
                             </Step>
@@ -3405,23 +3428,105 @@ See you at *SRISHTI 2.7*! 🚀`;
                     </div>
                   </div>
 
-                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: isMobile ? '280px' : 'auto' }}>
-                    <div style={{ width: '100%', maxWidth: '750px', height: isMobile ? '100%' : '85vh', maxHeight: '850px', position: 'relative' }}>
-                      <SafeVisual>
-                        <Suspense fallback={null}>
-                          <MorphSlider
-                            key={`${activeEventData.id}-${isViewingRules ? 'rules' : 'poster'}`}
-                            items={sliderItems}
-                            startIndex={isViewingRules ? 1 : 0}
-                            transition="melt"
-                            intensity={0.55}
-                            aberration={0.35}
-                            drift={0.4}
-                            autoplay={false}
-                          />
-                        </Suspense>
-                      </SafeVisual>
-                    </div>
+                  <div
+                    ref={previewPanelRef}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '100%'
+                    }}
+                  >
+                    {isMobile ? (
+                      <div style={{ width: '100%', maxWidth: '420px', margin: '0 auto' }}>
+                        {/* Mobile Poster / Rules Switcher Pills */}
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/register/${activeEventData.id}`, { replace: true })}
+                            style={{
+                              padding: '0.4rem 0.95rem',
+                              borderRadius: '999px',
+                              border: !isViewingRules ? '1px solid #ffffff' : '1px solid rgba(255,255,255,0.2)',
+                              background: !isViewingRules ? '#ffffff' : 'rgba(255,255,255,0.04)',
+                              color: !isViewingRules ? '#09090b' : '#d4d4d8',
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            POSTER
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/register/${activeEventData.id}?view=rules`, { replace: true })}
+                            style={{
+                              padding: '0.4rem 0.95rem',
+                              borderRadius: '999px',
+                              border: isViewingRules ? '1px solid #ffffff' : '1px solid rgba(255,255,255,0.2)',
+                              background: isViewingRules ? '#ffffff' : 'rgba(255,255,255,0.04)',
+                              color: isViewingRules ? '#09090b' : '#d4d4d8',
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            RULES
+                          </button>
+                        </div>
+
+                        <div
+                          style={{
+                            width: '100%',
+                            aspectRatio: '4 / 5',
+                            borderRadius: '18px',
+                            overflow: 'hidden',
+                            background: '#050814',
+                            border: '1px solid rgba(255,255,255,0.16)',
+                            boxShadow: '0 20px 44px rgba(0,0,0,0.65)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          {isViewingRules && (!activeEventData.rulesImage || activeEventData.rulesImage === DEFAULT_RULES_IMAGE) ? (
+                            <div style={{ padding: '1.5rem', textAlign: 'left', color: '#e4e4e7', fontSize: '0.86rem', lineHeight: 1.65, overflowY: 'auto', maxHeight: '100%', whiteSpace: 'pre-wrap' }}>
+                              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', letterSpacing: '0.16em', color: '#7dd3fc', marginBottom: '0.6rem', textTransform: 'uppercase' }}>
+                                {activeEventData.label} — GUIDELINES
+                              </div>
+                              {activeEventData.rulesText || 'Official rules will be briefed by event coordinators at the venue on January 8, 2027.'}
+                            </div>
+                          ) : (
+                            <img
+                              src={isViewingRules ? (activeEventData.rulesImage || activeEventData.image) : activeEventData.image}
+                              alt={`${activeEventData.label} ${isViewingRules ? 'Rules' : 'Poster'}`}
+                              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ width: '100%', maxWidth: '750px', height: '82vh', maxHeight: '850px', position: 'relative' }}>
+                        <SafeVisual>
+                          <Suspense fallback={null}>
+                            <MorphSlider
+                              key={`${activeEventData.id}-${isViewingRules ? 'rules' : 'poster'}`}
+                              items={sliderItems}
+                              startIndex={isViewingRules ? 1 : 0}
+                              transition="melt"
+                              intensity={0.55}
+                              aberration={0.35}
+                              drift={0.4}
+                              autoplay={false}
+                            />
+                          </Suspense>
+                        </SafeVisual>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -3738,42 +3843,45 @@ See you at *SRISHTI 2.7*! 🚀`;
               }
             }
           ] : []}
-          socialItems={selectedEventDetails ? [
-            {
-              label: (
-                <span style={{
-                  display: 'block',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.68rem',
-                  letterSpacing: '0.18em',
-                  color: '#71717a',
-                  textTransform: 'uppercase',
-                  marginBottom: '0.25rem'
-                }}>
-                  EVENT COORDINATORS
-                </span>
-              ),
-              link: '#'
-            },
-            ...(getEventCoordinators(selectedEventDetails) || []).map(c => ({
-              label: (
-                <span style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.86rem',
-                  color: '#18181b',
-                  letterSpacing: '0.03em'
-                }}>
-                  <span style={{ fontWeight: 600 }}>{c.name}</span>
-                  {c.phone && <span style={{ color: '#52525b' }}>{c.phone}</span>}
-                </span>
-              ),
-              link: c.phone ? `tel:${String(c.phone).replace(/[^0-9+]/g, '')}` : '#'
-            }))
-          ] : []}
+          socialItems={selectedEventDetails ? (() => {
+            void coordinatorsRev;
+            return [
+              {
+                label: (
+                  <span style={{
+                    display: 'block',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.68rem',
+                    letterSpacing: '0.18em',
+                    color: '#71717a',
+                    textTransform: 'uppercase',
+                    marginBottom: '0.25rem'
+                  }}>
+                    EVENT COORDINATORS
+                  </span>
+                ),
+                link: '#'
+              },
+              ...(getEventCoordinators(selectedEventDetails) || []).map(c => ({
+                label: (
+                  <span style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.86rem',
+                    color: '#18181b',
+                    letterSpacing: '0.03em'
+                  }}>
+                    <span style={{ fontWeight: 600 }}>{c.name}</span>
+                    {c.phone && <span style={{ color: '#52525b' }}>{c.phone}</span>}
+                  </span>
+                ),
+                link: c.phone ? `tel:${String(c.phone).replace(/[^0-9+]/g, '')}` : '#'
+              }))
+            ];
+          })() : []}
           colors={['#18181b', '#27272a']}
           menuButtonColor="#fff"
           openMenuButtonColor="#000"

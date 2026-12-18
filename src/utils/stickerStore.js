@@ -9,10 +9,10 @@ export const STICKER_UPDATE_EVENT = 'srishti:stickers-updated';
 export const EVENT_STICKERS = [
   {
     id: 'evt-codex',
-    title: 'Codex',
+    title: 'Coderush',
     subtitle: 'Coding & Debugging',
     image: '/assets/stickers/evt-codex.png',
-    matchTokens: ['SRI27-CODE', 'CODEX', 'CODING & DEBUGGING', 'CODING'],
+    matchTokens: ['SRI27-CODE', 'CODERUSH', 'CODEX', 'CODING & DEBUGGING', 'CODING'],
     excludeTokens: ['RELAY'],
     eventSlug: 'code'
   },
@@ -45,7 +45,7 @@ export const EVENT_STICKERS = [
   },
   {
     id: 'evt-hunt',
-    title: 'Hiest & Seek',
+    title: 'Heist & Seek',
     subtitle: 'Treasure Hunt',
     image: '/assets/stickers/evt-hunt.png',
     matchTokens: ['SRI27-HUNT', 'HIEST', 'HEIST', 'TREASURE HUNT', 'TREASURE'],
