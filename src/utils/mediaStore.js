@@ -3,9 +3,9 @@ import { supabase } from '../supabaseClient';
 export const FEST_MEDIA_BUCKET = 'fest-media';
 
 export const DEFAULT_GALLERY_ITEMS = [
-  { id: 'default-1', title: 'Main Stage', img: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?q=80&w=600&auto=format&fit=crop', height: 400, display_order: 1 },
-  { id: 'default-2', title: 'Coding Arena', img: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?q=80&w=600&auto=format&fit=crop', height: 250, display_order: 2 },
-  { id: 'default-3', title: 'Cultural Night', img: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=600&auto=format&fit=crop', height: 600, display_order: 3 },
+  { id: 'default-1', title: 'Fest Mascot', img: '/assets/gallery/gallery-1.jpg', height: 460, display_order: 1 },
+  { id: 'default-2', title: 'Pro Night Stage', img: '/assets/gallery/gallery-2.jpg', height: 460, display_order: 2 },
+  { id: 'default-3', title: 'Srishti Crowd', img: '/assets/gallery/gallery-3.jpg', height: 340, display_order: 3 },
   { id: 'default-4', title: 'Robotics Track', img: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=600&auto=format&fit=crop', height: 350, display_order: 4 },
   { id: 'default-5', title: 'Campus Hunt', img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=600&auto=format&fit=crop', height: 450, display_order: 5 },
   { id: 'default-6', title: 'Circuit Lab', img: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=600&auto=format&fit=crop', height: 300, display_order: 6 },

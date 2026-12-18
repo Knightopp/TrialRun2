@@ -492,7 +492,21 @@ export default function App() {
     fetchGalleryItems()
       .then((rows) => {
         if (Array.isArray(rows) && rows.length > 0) {
-          setLiveGalleryItems(rows.map((r) => ({ id: r.id, img: r.img, height: r.height || 380, title: r.title || '' })));
+          const replacements = DEFAULT_GALLERY_ITEMS.slice(0, 3);
+          setLiveGalleryItems(
+            rows.map((r, idx) => {
+              const isUnsplash = String(r?.img || '').includes('images.unsplash.com');
+              if (idx < 3 && isUnsplash && replacements[idx]) {
+                return {
+                  id: r.id,
+                  img: replacements[idx].img,
+                  height: replacements[idx].height,
+                  title: replacements[idx].title
+                };
+              }
+              return { id: r.id, img: r.img, height: r.height || 380, title: r.title || '' };
+            })
+          );
         }
       })
       .catch(() => { });
