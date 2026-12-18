@@ -398,13 +398,14 @@ export default function LaunchPage() {
     // Scene, camera, renderer
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
+    scene.fog = new THREE.FogExp2(0x000000, 0.11);
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    const camera = new THREE.PerspectiveCamera(31, width / height, 0.1, 40);
-    const baseCamPos = new THREE.Vector3(2.85, 2.55, 3.35);
+    const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 45);
+    const baseCamPos = new THREE.Vector3(4.15, 3.6, 4.85);
     camera.position.copy(baseCamPos);
-    camera.lookAt(0, 0.56, 0);
+    camera.lookAt(0, 0.48, 0);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -413,7 +414,7 @@ export default function LaunchPage() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.24;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -421,31 +422,160 @@ export default function LaunchPage() {
     const envTexture = createStudioEnvironment(renderer);
     scene.environment = envTexture;
 
-    // Subtle dark stage ground catching real shadows + blue spill light
+    // Radial alpha mask so floor reflects glow beneath the switch and dissolves cleanly into pure #000000 void
+    const floorAlphaCanvas = document.createElement('canvas');
+    floorAlphaCanvas.width = 512;
+    floorAlphaCanvas.height = 512;
+    const fCtx = floorAlphaCanvas.getContext('2d');
+    const fGrad = fCtx.createRadialGradient(256, 256, 30, 256, 256, 248);
+    fGrad.addColorStop(0, '#ffffff');
+    fGrad.addColorStop(0.42, '#999999');
+    fGrad.addColorStop(0.75, '#222222');
+    fGrad.addColorStop(1, '#000000');
+    fCtx.fillStyle = fGrad;
+    fCtx.fillRect(0, 0, 512, 512);
+    const floorAlphaTex = new THREE.CanvasTexture(floorAlphaCanvas);
+
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x030407,
-      roughness: 0.52,
-      metalness: 0.12
+      color: 0x050810,
+      roughness: 0.32,
+      metalness: 0.45,
+      transparent: true,
+      alphaMap: floorAlphaTex
     });
-    const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(14, 64), floorMat);
+    const floorGeo = new THREE.CircleGeometry(6.8, 72);
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.y = 0;
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
     // Radial floor glow pool under switch
-    const poolTex = createRadialGlowTexture('rgba(34, 155, 255, 0.65)', 'rgba(18, 95, 225, 0.28)');
+    const poolTex = createRadialGlowTexture('rgba(56, 189, 248, 0.78)', 'rgba(20, 108, 255, 0.34)');
     const floorPoolMat = new THREE.MeshBasicMaterial({
       map: poolTex,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.85,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), floorPoolMat);
+    const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), floorPoolMat);
     floorPool.rotation.x = -Math.PI / 2;
-    floorPool.position.set(0.18, 0.004, 0.22);
+    floorPool.position.set(0.12, 0.004, 0.14);
     scene.add(floorPool);
+
+    // Architectural concentric orbital rings & cardinal ticks surrounding the switch
+    const surroundGroup = new THREE.Group();
+    surroundGroup.position.y = 0.01;
+    scene.add(surroundGroup);
+
+    const ringSpecs = [
+      { inner: 1.76, outer: 1.785, baseOpacity: 0.28, color: 0x56c2ff },
+      { inner: 2.38, outer: 2.398, baseOpacity: 0.17, color: 0x38bdf8 },
+      { inner: 3.12, outer: 3.136, baseOpacity: 0.1, color: 0x1d7bff }
+    ];
+    const orbitRingMats = ringSpecs.map((spec) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: spec.color,
+        transparent: true,
+        opacity: spec.baseOpacity,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(spec.inner, spec.outer, 96), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      surroundGroup.add(mesh);
+      return { mat, baseOpacity: spec.baseOpacity };
+    });
+
+    // Slowly rotating orbital scanner arcs around the switch
+    const arcGroupA = new THREE.Group();
+    const arcGroupB = new THREE.Group();
+    surroundGroup.add(arcGroupA, arcGroupB);
+
+    const arcMatA = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const arcMatB = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.RingGeometry(2.05, 2.085, 40, 1, i * ((Math.PI * 2) / 3), Math.PI * 0.36),
+        arcMatA
+      );
+      seg.rotation.x = -Math.PI / 2;
+      arcGroupA.add(seg);
+    }
+    for (let i = 0; i < 4; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.RingGeometry(2.74, 2.768, 32, 1, i * (Math.PI / 2) + 0.2, Math.PI * 0.18),
+        arcMatB
+      );
+      seg.rotation.x = -Math.PI / 2;
+      arcGroupB.add(seg);
+    }
+
+    // Fine cardinal crosshair ticks around outer ring
+    const tickMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((ang) => {
+      const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.24), tickMat);
+      tick.rotation.x = -Math.PI / 2;
+      tick.rotation.z = -ang;
+      tick.position.set(Math.sin(ang) * 3.12, 0.002, Math.cos(ang) * 3.12);
+      surroundGroup.add(tick);
+    });
+
+    // Atmospheric drifting cyan micro-motes halo around the switch
+    const moteCount = 110;
+    const motePositions = new Float32Array(moteCount * 3);
+    const moteMeta = [];
+    for (let i = 0; i < moteCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 1.15 + Math.random() * 2.85;
+      const y = 0.06 + Math.random() * 2.35;
+      motePositions[i * 3] = Math.cos(angle) * radius;
+      motePositions[i * 3 + 1] = y;
+      motePositions[i * 3 + 2] = Math.sin(angle) * radius;
+      moteMeta.push({
+        angle,
+        radius,
+        y,
+        speed: 0.12 + Math.random() * 0.22,
+        orbitSpeed: (Math.random() - 0.5) * 0.18
+      });
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
+    const moteTex = createRadialGlowTexture('rgba(224, 247, 255, 1)', 'rgba(56, 189, 248, 0.75)');
+    const moteMat = new THREE.PointsMaterial({
+      size: 0.09,
+      map: moteTex,
+      transparent: true,
+      opacity: 0.58,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const motePoints = new THREE.Points(moteGeo, moteMat);
+    scene.add(motePoints);
 
     // Expanding ground shockwave ring on launch
     const ringGeo = new THREE.RingGeometry(0.95, 1.04, 96);
@@ -462,32 +592,26 @@ export default function LaunchPage() {
     shockRing.position.y = 0.015;
     scene.add(shockRing);
 
-    // Studio key, rim, and inner switch LED lights
-    const ambientLight = new THREE.AmbientLight(0x0b1220, 0.65);
+    // Studio key, focused spot, rim, and inner switch LED lights
+    const ambientLight = new THREE.AmbientLight(0x060b14, 0.22);
     scene.add(ambientLight);
 
-    const rimLightA = new THREE.DirectionalLight(0xcbe5ff, 1.65);
-    rimLightA.position.set(-4, 6.5, -3.5);
-    rimLightA.castShadow = true;
-    rimLightA.shadow.mapSize.set(1024, 1024);
-    rimLightA.shadow.camera.near = 1;
-    rimLightA.shadow.camera.far = 18;
-    rimLightA.shadow.camera.left = -3;
-    rimLightA.shadow.camera.right = 3;
-    rimLightA.shadow.camera.top = 3;
-    rimLightA.shadow.camera.bottom = -3;
-    scene.add(rimLightA);
+    const overheadSpot = new THREE.SpotLight(0xd0e9ff, 10.5, 14, Math.PI / 5.5, 0.92, 1.6);
+    overheadSpot.position.set(-2.4, 5.8, -1.8);
+    overheadSpot.castShadow = true;
+    overheadSpot.shadow.mapSize.set(1024, 1024);
+    scene.add(overheadSpot);
 
-    const rimLightB = new THREE.DirectionalLight(0x52a8ff, 0.85);
-    rimLightB.position.set(4.5, 3.2, 3.2);
+    const rimLightB = new THREE.DirectionalLight(0x3ea2ff, 0.65);
+    rimLightB.position.set(4.5, 2.8, 3.2);
     scene.add(rimLightB);
 
-    const switchCoreLight = new THREE.PointLight(0x1f9bff, 7.5, 6.5, 1.65);
+    const switchCoreLight = new THREE.PointLight(0x1f9bff, 8.2, 7.0, 1.6);
     switchCoreLight.position.set(0, 0.62, 0);
     scene.add(switchCoreLight);
 
-    const switchFloorLight = new THREE.PointLight(0x1478ff, 2.2, 5.5, 1.8);
-    switchFloorLight.position.set(0.2, 0.35, 0.25);
+    const switchFloorLight = new THREE.PointLight(0x1478ff, 3.2, 6.2, 1.75);
+    switchFloorLight.position.set(0.18, 0.36, 0.2);
     scene.add(switchFloorLight);
 
     // Root assembly for clickable mechanical switch + plate
@@ -860,9 +984,9 @@ export default function LaunchPage() {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
-      // Scale framing slightly closer on narrow mobile screens
-      const mobileFactor = w < 640 ? 1.25 : 1.0;
-      baseCamPos.set(2.85 * mobileFactor, 2.55 * mobileFactor, 3.35 * mobileFactor);
+      // Scale framing gracefully so switch stays compact and surrounded by atmospheric halo
+      const mobileFactor = w < 640 ? 1.24 : 1.0;
+      baseCamPos.set(4.15 * mobileFactor, 3.6 * mobileFactor, 4.85 * mobileFactor);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
@@ -918,9 +1042,39 @@ export default function LaunchPage() {
       const haloScale = 1.55 + glow * 0.26;
       coreHalo.scale.set(haloScale, haloScale * 0.8, 1);
 
-      floorPoolMat.opacity = Math.min(1, 0.42 + glow * 0.28);
-      const poolSize = 4.4 + glow * 0.45;
-      floorPool.scale.set(poolSize / 4.6, poolSize / 4.6, 1);
+      floorPoolMat.opacity = Math.min(1, 0.48 + glow * 0.3);
+      const poolSize = 5.4 + glow * 0.55;
+      floorPool.scale.set(poolSize / 5.6, poolSize / 5.6, 1);
+
+      // Animate orbital floor rings, scanner arcs & rising cyan energy motes
+      const spinMult = state.isLaunching ? 4.5 : state.isPressed ? 2.4 : state.isHovered ? 1.65 : 1.0;
+      arcGroupA.rotation.y += dt * 0.24 * spinMult;
+      arcGroupB.rotation.y -= dt * 0.16 * spinMult;
+      orbitRingMats.forEach(({ mat, baseOpacity }, idx) => {
+        const pulse = 0.85 + 0.15 * Math.sin(tSec * 2.2 + idx * 1.1);
+        mat.opacity = Math.min(0.95, baseOpacity * pulse * (0.7 + glow * 0.45));
+      });
+      arcMatA.opacity = Math.min(0.95, 0.28 + glow * 0.18);
+      arcMatB.opacity = Math.min(0.85, 0.18 + glow * 0.14);
+      tickMat.opacity = Math.min(0.85, 0.22 + glow * 0.14);
+
+      const posAttr = moteGeo.attributes.position;
+      const moteArr = posAttr.array;
+      for (let i = 0; i < moteCount; i++) {
+        const meta = moteMeta[i];
+        meta.y += dt * meta.speed * (state.isLaunching ? 3.8 : 1.0);
+        meta.angle += dt * meta.orbitSpeed * spinMult;
+        if (state.isLaunching) meta.radius += dt * 1.9;
+        if (meta.y > 2.45 || meta.radius > 4.6) {
+          meta.y = 0.06;
+          meta.radius = 1.15 + Math.random() * 2.5;
+        }
+        moteArr[i * 3] = Math.cos(meta.angle) * meta.radius;
+        moteArr[i * 3 + 1] = meta.y;
+        moteArr[i * 3 + 2] = Math.sin(meta.angle) * meta.radius;
+      }
+      posAttr.needsUpdate = true;
+      moteMat.opacity = Math.min(1, 0.42 + glow * 0.2);
 
       // Shockwave ring on click release
       if (state.shockwaveTime >= 0) {
@@ -946,7 +1100,7 @@ export default function LaunchPage() {
       camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 6);
       camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 6);
       camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 6);
-      camera.lookAt(0, 0.56 - state.travel * 0.05, 0);
+      camera.lookAt(0, 0.48 - state.travel * 0.05, 0);
 
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(animate);
@@ -973,6 +1127,10 @@ export default function LaunchPage() {
       topEmissiveMap.dispose();
       poolTex.dispose();
       haloTex.dispose();
+      floorAlphaTex.dispose();
+      moteTex.dispose();
+      floorGeo.dispose();
+      moteGeo.dispose();
       sideGeometry.dispose();
       topGeometry.dispose();
       plateGeo.dispose();
