@@ -38,6 +38,28 @@ import './AdminDashboard.css';
 
 // Live fest events are fetched directly from Supabase events table
 
+function parseTeamMembersList(raw) {
+  if (!raw) return [];
+  let list = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch (_) {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((m) => m && (m.name || m.email || m.phone || m.roll))
+    .map((m, idx) => ({
+      member_index: Number(m.member_index) || idx + 2,
+      name: String(m.name || '').trim(),
+      email: String(m.email || '').trim(),
+      phone: String(m.phone || '').trim(),
+      roll: String(m.roll || '').trim()
+    }));
+}
+
 export default function AdminDashboard() {
   const { transitionNavigate: navigate } = useTransitionNavigate();
 
@@ -1875,12 +1897,15 @@ See you at *SRISHTI 2.7*! 🚀`;
       const pCode = r.participants?.participant_code || r.participant_code || '';
       const evName = r.events?.name || r.event_name || '';
       const payRef = r.payment_reference || '';
+      const teammates = parseTeamMembersList(r.team_members);
+      const teamText = teammates.map(m => `${m.name} ${m.email} ${m.phone} ${m.roll}`).join(' ').toLowerCase();
 
       const matchesSearch = !q ||
         pName.toLowerCase().includes(q) ||
         pCode.toLowerCase().includes(q) ||
         evName.toLowerCase().includes(q) ||
-        payRef.toLowerCase().includes(q);
+        payRef.toLowerCase().includes(q) ||
+        teamText.includes(q);
 
       return matchesEvent && matchesStatus && matchesPayment && matchesSearch;
     });
@@ -3566,7 +3591,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       </span>
                     </div>
 
-                    <h3 className="admin-event-card-title">{ev.name || ev.label}</h3>
+                    <h3 className="admin-event-card-title" style={{ textTransform: 'uppercase' }}>{ev.name || ev.label}</h3>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: '#71717a', marginBottom: '0.75rem' }}>
                       Code: {ev.event_code || ev.id}
                     </div>
@@ -4192,6 +4217,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                   <thead>
                     <tr>
                       <th>Participant</th>
+                      <th>Team</th>
                       <th>Event</th>
                       <th>Note Code &amp; UTR</th>
                       <th>Paid To / Amount</th>
@@ -4205,6 +4231,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                       const payMeta = parseUpiPaymentMeta(r.payment_reference);
                       const payStat = r.payment_status || 'verified';
                       const isPendingPay = payStat === 'pending';
+                      const teammates = parseTeamMembersList(r.team_members);
                       return (
                       <tr key={r.id}>
                         <td>
@@ -4213,8 +4240,37 @@ See you at *SRISHTI 2.7*! 🚀`;
                             {r.participants?.participant_code || r.participant_code || '—'}
                           </div>
                         </td>
+                        <td style={{ fontSize: '0.75rem' }}>
+                          {teammates.length > 0 ? (
+                            <div>
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '0.12rem 0.45rem',
+                                borderRadius: '6px',
+                                background: 'rgba(56, 189, 248, 0.14)',
+                                border: '1px solid rgba(56, 189, 248, 0.3)',
+                                color: '#7dd3fc',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.66rem',
+                                fontWeight: 700,
+                                marginBottom: '0.25rem'
+                              }}>
+                                TEAM OF {teammates.length + 1}
+                              </span>
+                              <div style={{ color: '#d4d4d8', lineHeight: 1.35, maxWidth: '185px' }}>
+                                {teammates.map((m, idx) => (
+                                  <div key={idx} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    +{idx + 2} {m.name || m.email || 'Member'}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <span style={{ color: '#71717a', fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}>SOLO</span>
+                          )}
+                        </td>
                         <td>
-                          <div style={{ color: '#e4e4e7', fontWeight: 600 }}>{r.events?.name || r.event_name || '—'}</div>
+                          <div style={{ color: '#e4e4e7', fontWeight: 600, textTransform: 'uppercase' }}>{r.events?.name || r.event_name || '—'}</div>
                           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#71717a' }}>
                             {r.events?.event_code || r.event_id || '—'}
                           </div>
@@ -4309,6 +4365,17 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 </button>
                               </>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveItem(r);
+                                setModalType('viewRegistrationDetails');
+                              }}
+                              className="admin-btn admin-btn-sm admin-btn-secondary"
+                              title="View Full Team & Payment Details"
+                            >
+                              <FiEye />
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -6057,6 +6124,102 @@ See you at *SRISHTI 2.7*! 🚀`;
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: REGISTRATION, TEAMMATES & PAYMENT PROOF DETAILS */}
+      {/* ========================================================================= */}
+      {modalType === 'viewRegistrationDetails' && activeItem && (() => {
+        const reg = activeItem;
+        const teammates = parseTeamMembersList(reg.team_members);
+        const payMeta = parseUpiPaymentMeta(reg.payment_reference);
+        const lead = reg.participants || participants.find(p => p.id === reg.participant_id) || {};
+        return (
+          <div className="admin-modal-backdrop">
+            <div className="admin-modal-card" style={{ maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto' }}>
+              <div className="admin-modal-header">
+                <h3>
+                  <FiUsers style={{ color: '#38bdf8' }} /> <span style={{ textTransform: 'uppercase' }}>{reg.events?.name || reg.event_name || 'Registration'}</span> — Squad Details
+                </h3>
+                <button onClick={() => setModalType(null)} className="admin-modal-close"><FiX /></button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {/* Team Lead Card */}
+                <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', padding: '0.95rem 1.1rem' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.14em', color: '#7dd3fc', marginBottom: '0.4rem' }}>
+                    TEAM LEAD / PRIMARY PARTICIPANT
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: '#ffffff' }}>
+                    {lead.name || reg.name || '—'} <span style={{ color: '#71717a', fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>({lead.participant_code || reg.participant_code || '—'})</span>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.4rem', fontSize: '0.8rem', color: '#a1a1aa' }}>
+                    <span>Email: <strong style={{ color: '#e4e4e7' }}>{lead.email || '—'}</strong></span>
+                    <span>Phone: <strong style={{ color: '#e4e4e7' }}>{lead.phone || reg.phone || '—'}</strong></span>
+                    <span>College: <strong style={{ color: '#e4e4e7' }}>{lead.college || '—'}</strong></span>
+                    {lead.department && <span>Dept/Roll: <strong style={{ color: '#e4e4e7' }}>{lead.department}</strong></span>}
+                  </div>
+                </div>
+
+                {/* Teammates List */}
+                <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '0.95rem 1.1rem' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.14em', color: '#e4e4e7', marginBottom: '0.6rem' }}>
+                    TEAMMATES ({teammates.length})
+                  </div>
+                  {teammates.length === 0 ? (
+                    <div style={{ color: '#71717a', fontSize: '0.82rem' }}>Individual / Solo entry — no additional teammates recorded.</div>
+                  ) : (
+                    <div style={{ display: 'grid', gap: '0.65rem' }}>
+                      {teammates.map((m, idx) => (
+                        <div key={idx} style={{ padding: '0.75rem 0.9rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                          <div style={{ fontWeight: 700, color: '#ffffff', fontSize: '0.9rem', marginBottom: '0.25rem' }}>
+                            Member {m.member_index || idx + 2}: {m.name || 'Unnamed'}
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.78rem', color: '#a1a1aa' }}>
+                            <span>Email: <strong style={{ color: '#e4e4e7' }}>{m.email || '—'}</strong></span>
+                            <span>Phone: <strong style={{ color: '#e4e4e7' }}>{m.phone || '—'}</strong></span>
+                            {m.roll && <span>Roll / ID: <strong style={{ color: '#e4e4e7' }}>{m.roll}</strong></span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Payment Proof Card */}
+                <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', padding: '0.95rem 1.1rem' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', letterSpacing: '0.14em', color: '#a1a1aa', marginBottom: '0.5rem' }}>
+                    PAYMENT DETAILS
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.8rem', color: '#d4d4d8' }}>
+                    <span>Amount: <strong>{Number(reg.payment_amount) > 0 ? `₹${reg.payment_amount}` : 'FREE'}</strong></span>
+                    <span>Status: <strong style={{ textTransform: 'uppercase' }}>{reg.payment_status || 'verified'}</strong></span>
+                    {payMeta.code && <span>Note: <strong>{payMeta.code}</strong></span>}
+                    {payMeta.utr && <span>UTR: <strong>{payMeta.utr}</strong></span>}
+                    {payMeta.toUpi && <span>Paid To: <strong>{payMeta.toUpi}</strong></span>}
+                  </div>
+                  {payMeta.proof && (
+                    <div style={{ marginTop: '0.75rem' }}>
+                      <a href={payMeta.proof} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block' }}>
+                        <img
+                          src={payMeta.proof}
+                          alt="Payment proof screenshot"
+                          style={{ maxWidth: '100%', maxHeight: '220px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.16)' }}
+                        />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="admin-modal-footer" style={{ marginTop: '1.25rem' }}>
+                <button type="button" onClick={() => setModalType(null)} className="admin-btn admin-btn-primary">
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* MODAL: ADD OR EDIT PARTICIPANT (PEOPLE MANAGEMENT) */}

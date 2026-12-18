@@ -165,8 +165,8 @@ let FEST_EVENTS = [
   {
     id: 'SRI27-RELAY',
     event_code: 'SRI27-RELAY',
-    label: 'RELAY CODING',
-    category: 'Coding',
+    label: 'CODEX',
+    category: 'Relay Coding',
     group: 'Team Events',
     type: 'team',
     minTeamSize: 2,
@@ -385,12 +385,13 @@ export default function App() {
 
             const rawName = String(ev.name || '').trim();
             const upperName = rawName.toUpperCase();
+            const codeUpper = String(ev.event_code || '').trim().toUpperCase();
             const normalizedLabel =
-              upperName === 'CODEX' || upperName === 'CODING & DEBUGGING'
-                ? 'CODERUSH'
-                : upperName === 'HIEST & SEEK'
-                  ? 'HEIST & SEEK'
-                  : (rawName || fallback?.label || ev.event_code);
+              upperName === 'HIEST & SEEK'
+                ? 'HEIST & SEEK'
+                : (codeUpper === 'SRI27-CODE' && upperName === 'CODING & DEBUGGING')
+                  ? 'CODERUSH'
+                  : (upperName || fallback?.label || codeUpper);
 
             const dbPrize = String(ev.prize_pool || '').trim();
             const resolvedPrizeRaw =
@@ -712,6 +713,7 @@ export default function App() {
   };
   const isEventAlreadyRegistered = (ev) => {
     if (!ev || !currentUserSession || !userRegistrations || userRegistrations.length === 0) return false;
+    const isUuid = (val) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
     const evDbId = String(ev.dbId || '').trim().toLowerCase();
     const evId = String(ev.id || '').trim().toLowerCase();
     const evCode = String(ev.event_code || ev.code || '').trim().toLowerCase();
@@ -727,10 +729,12 @@ export default function App() {
       const rCode = String(r.event_code || r.events?.event_code || '').trim().toLowerCase();
       const rName = String(r.event_name || r.events?.name || '').trim().toLowerCase();
 
+      if (evDbId && rId && isUuid(evDbId) && isUuid(rId)) return evDbId === rId;
+      if (evCode && rCode) return evCode === rCode;
       if (evDbId && rId && evDbId === rId) return true;
       if (evId && (evId === rId || evId === rCode)) return true;
-      if (evCode && (evCode === rCode || evCode === rId)) return true;
-      if (evName && rName && evName === rName) return true;
+      if (evCode && rId && evCode === rId) return true;
+      if (!rCode && !isUuid(rId) && evName && rName && evName === rName) return true;
       return false;
     });
   };
@@ -1245,9 +1249,9 @@ export default function App() {
         department: formRoll.trim() || 'General',
         year: '2026',
         event_id: activeEventData?.dbId || undefined,
-        event_code: activeEventData.id.startsWith('SRI27-')
+        event_code: activeEventData?.event_code || (activeEventData.id.startsWith('SRI')
           ? activeEventData.id
-          : `SRI27-${activeEventData.id.toUpperCase()}`,
+          : `SRI27-${activeEventData.id.toUpperCase()}`),
         team_members: members,
         payment_method: requiresPayment ? 'upi' : 'waived',
         upi_utr: requiresPayment && cleanUtr ? cleanUtr : undefined,
@@ -1309,18 +1313,22 @@ export default function App() {
         if (Array.isArray(cached)) userAllRegs = cached;
       } catch (_) { }
 
+      const canonicalCode = activeEventData.event_code || activeEventData.id;
+      const canonicalLabel = String(activeEventData.label || '').trim().toUpperCase();
       const addedReg = {
-        event_id: resolvedEventId,
-        event_code: activeEventData.id,
-        event_name: activeEventData.label,
+        event_id: resolvedEventId || canonicalCode,
+        event_code: canonicalCode,
+        event_name: canonicalLabel,
         status: 'registered',
         payment_status: paymentStatus,
         payment_reference: requiresPayment
           ? (edgeData.data.payment_reference || `UTR:${cleanUtr || 'OPTIONAL'} | CODE:${resolvedRefCode} | TO:${activeUpiAccount.upiId}`)
           : null,
+        team_members: members,
         events: {
-          name: activeEventData.label,
-          event_code: activeEventData.id,
+          id: resolvedEventId || undefined,
+          name: canonicalLabel,
+          event_code: canonicalCode,
           venue: activeEventData.venue || 'Campus Venue',
           date: activeEventData.date || '2027-01-08',
           start_time: activeEventData.time || '10:00 AM'
@@ -3257,10 +3265,25 @@ See you at *SRISHTI 2.7*! 🚀`;
                                   <span style={{ color: '#64748b' }}>Paid To UPI:</span>
                                   <span style={{ color: '#e4e4e7' }}>{submittedPaymentMeta?.toUpi || activeUpiAccount.upiId}</span>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: formTeamSize > 1 ? '0.65rem' : 0 }}>
                                   <span style={{ color: '#64748b' }}>Status:</span>
-                                  <span style={{ color: '#fbbf24', fontWeight: 'bold' }}>Awaiting Coordinator Approval</span>
+                                  <span style={{ color: '#fbbf24', fontWeight: 'bold' }}>Waiting for Payment Verification</span>
                                 </div>
+                                {formTeamSize > 1 && (
+                                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.65rem', marginTop: '0.25rem' }}>
+                                    <div style={{ color: '#7dd3fc', fontSize: '0.72rem', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                                      Team Roster ({formTeamSize} Members)
+                                    </div>
+                                    <div style={{ color: '#e4e4e7', fontSize: '0.76rem', marginBottom: '0.25rem' }}>
+                                      1. {formName} (Lead)
+                                    </div>
+                                    {Array.from({ length: formTeamSize - 1 }, (_, idx) => teamMembers[idx + 2]).filter(Boolean).map((m, idx) => (
+                                      <div key={idx} style={{ color: '#a1a1aa', fontSize: '0.74rem', marginTop: '0.2rem' }}>
+                                        {idx + 2}. {m.name || 'Teammate'} {m.phone ? `• ${m.phone}` : ''} {m.email ? `• ${m.email}` : ''}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
 
                               <p style={{ color: '#64748b', fontSize: '0.8rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>

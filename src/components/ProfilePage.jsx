@@ -4,7 +4,7 @@ import {
   FiLock, FiRotateCcw, FiRefreshCw, FiCheckCircle, FiAlertCircle,
   FiShield, FiMapPin, FiClock, FiArrowRight, FiEdit2, FiChevronRight,
   FiCreditCard, FiAward, FiX, FiCode, FiCpu, FiCompass,
-  FiMusic, FiZap, FiTerminal, FiCheck, FiShare2, FiMaximize2, FiHome
+  FiMusic, FiZap, FiTerminal, FiCheck, FiShare2, FiMaximize2, FiHome, FiUsers
 } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { useLocation } from 'react-router-dom';
@@ -342,7 +342,8 @@ export default function ProfilePage() {
 
     registrations.forEach((reg, idx) => {
       const evId = reg.event_id || reg.events?.id || `reg-${idx}`;
-      const eventName = reg.events?.name || reg.event_name || reg.event_id || 'SRISHTI 2.7 Event';
+      const rawEvName = String(reg.events?.name || reg.event_name || reg.event_id || 'SRISHTI 2.7 EVENT').trim().toUpperCase();
+      const eventName = rawEvName === 'HIEST & SEEK' ? 'HEIST & SEEK' : rawEvName;
       const eventCode = reg.events?.event_code || reg.event_code || eventName;
       const isVerified =
         reg.payment_status === 'verified' ||
@@ -373,7 +374,8 @@ export default function ProfilePage() {
 
     Object.entries(eventAttendance).forEach(([evId, log]) => {
       if (byKey.has(String(evId))) return;
-      const eventName = log.events?.name || 'SRISHTI 2.7 Event';
+      const rawEvName = String(log.events?.name || 'SRISHTI 2.7 EVENT').trim().toUpperCase();
+      const eventName = rawEvName === 'HIEST & SEEK' ? 'HEIST & SEEK' : rawEvName;
       const eventCode = log.events?.event_code || eventName;
       const winnerEntry = winnersLookup[makeWinnerLookupKey(pCode, eventCode)] || null;
       const isWinner = Boolean(winnerEntry);
@@ -1995,7 +1997,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                           textTransform: 'uppercase',
                                           whiteSpace: 'nowrap'
                                         }}>
-                                          CODEX
+                                          OPEN PASS
                                         </span>
                                       )}
                                       {eventsList.length > 3 && (
@@ -2453,7 +2455,8 @@ See you at *SRISHTI 2.7*! 🚀`;
                         }} />
 
                         {sortedRegistrations.map((reg, idx) => {
-                          const eventName = reg.events?.name || reg.event_name || reg.event_id || 'Codex';
+                          const rawEventName = String(reg.events?.name || reg.event_name || reg.event_id || 'EVENT').trim().toUpperCase();
+                          const eventName = rawEventName === 'HIEST & SEEK' ? 'HEIST & SEEK' : rawEventName;
                           const venueName = reg.events?.venue || 'Campus Venue';
                           const regKey = String(reg.event_id || reg.events?.id || `reg-${idx}`);
                           const isCertSelected = selectedCertKey === regKey;
@@ -2483,6 +2486,18 @@ See you at *SRISHTI 2.7*! 🚀`;
                               eventTime = t;
                             }
                           }
+
+                          let teamMembersList = [];
+                          try {
+                            const rawMembers = typeof reg.team_members === 'string'
+                              ? JSON.parse(reg.team_members)
+                              : reg.team_members;
+                            if (Array.isArray(rawMembers)) {
+                              teamMembersList = rawMembers.filter(
+                                m => m && (m.name || m.phone || m.email || m.roll)
+                              );
+                            }
+                          } catch (_) {}
 
                           return (
                             <div
@@ -2602,6 +2617,65 @@ See you at *SRISHTI 2.7*! 🚀`;
                                         <FiMapPin size={11} /> {venueName}
                                       </span>
                                     </div>
+
+                                    {teamMembersList.length > 0 && (
+                                      <div style={{
+                                        marginTop: '0.65rem',
+                                        paddingTop: '0.6rem',
+                                        borderTop: '1px dashed rgba(255, 255, 255, 0.1)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.35rem'
+                                      }}>
+                                        <div className="profile-mono-meta" style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '0.35rem',
+                                          fontSize: '0.6rem',
+                                          color: '#a1a1aa',
+                                          letterSpacing: '0.08em'
+                                        }}>
+                                          <FiUsers size={10} />
+                                          TEAMMATES ({teamMembersList.length})
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                          {teamMembersList.map((tm, tmIdx) => (
+                                            <div
+                                              key={`${reg.id || idx}-tm-${tmIdx}`}
+                                              style={{
+                                                display: 'flex',
+                                                flexWrap: 'wrap',
+                                                alignItems: 'center',
+                                                gap: '0.35rem 0.6rem',
+                                                padding: '0.35rem 0.55rem',
+                                                borderRadius: '8px',
+                                                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                                                border: '1px solid rgba(255, 255, 255, 0.07)'
+                                              }}
+                                            >
+                                              <span style={{ color: '#ffffff', fontSize: '0.72rem', fontWeight: '600' }}>
+                                                {tm.name || `Member ${tmIdx + 1}`}
+                                              </span>
+                                              {tm.phone && (
+                                                <span className="profile-mono-meta" style={{ color: '#d4d4d8', fontSize: '0.64rem' }}>
+                                                  {tm.phone}
+                                                </span>
+                                              )}
+                                              {tm.email && (
+                                                <span className="profile-mono-meta" style={{ color: '#a1a1aa', fontSize: '0.62rem', wordBreak: 'break-all' }}>
+                                                  {tm.email}
+                                                </span>
+                                              )}
+                                              {tm.roll && (
+                                                <span className="profile-mono-meta" style={{ color: '#71717a', fontSize: '0.6rem' }}>
+                                                  ID: {tm.roll}
+                                                </span>
+                                              )}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
                                 </div>
 

@@ -9,16 +9,16 @@ export const STICKER_UPDATE_EVENT = 'srishti:stickers-updated';
 export const EVENT_STICKERS = [
   {
     id: 'evt-codex',
-    title: 'Coderush',
+    title: 'CODERUSH',
     subtitle: 'Coding & Debugging',
     image: '/assets/stickers/evt-codex.png',
-    matchTokens: ['SRI27-CODE', 'CODERUSH', 'CODEX', 'CODING & DEBUGGING', 'CODING'],
-    excludeTokens: ['RELAY'],
+    matchTokens: ['SRI27-CODE', 'CODERUSH', 'CODING & DEBUGGING', 'CODING'],
+    excludeTokens: ['RELAY', 'CODEX'],
     eventSlug: 'code'
   },
   {
     id: 'evt-quiz',
-    title: 'Inquizitive',
+    title: 'INQUIZITIVE',
     subtitle: 'IT Quiz',
     image: '/assets/stickers/evt-quiz.png',
     matchTokens: ['SRI27-QUIZ', 'INQUIZITIVE', 'IT QUIZ', 'QUIZ'],
@@ -27,16 +27,16 @@ export const EVENT_STICKERS = [
   },
   {
     id: 'evt-relay',
-    title: 'Relay Coding',
-    subtitle: 'Tag-Team Code',
+    title: 'CODEX',
+    subtitle: 'Relay Coding',
     image: '/assets/stickers/evt-relay.png',
-    matchTokens: ['SRI27-RELAY', 'RELAY CODING', 'RELAY'],
+    matchTokens: ['SRI27-RELAY', 'CODEX', 'RELAY CODING', 'RELAY'],
     excludeTokens: [],
     eventSlug: 'relay'
   },
   {
     id: 'evt-tracebot',
-    title: 'Tracebot',
+    title: 'TRACEBOT',
     subtitle: 'Line Robotics',
     image: '/assets/stickers/evt-tracebot.png',
     matchTokens: ['SRI17-TRACE', 'SRI27-TRACE', 'TRACEBOT', 'TRACE'],
@@ -45,7 +45,7 @@ export const EVENT_STICKERS = [
   },
   {
     id: 'evt-hunt',
-    title: 'Heist & Seek',
+    title: 'HEIST & SEEK',
     subtitle: 'Treasure Hunt',
     image: '/assets/stickers/evt-hunt.png',
     matchTokens: ['SRI27-HUNT', 'HIEST', 'HEIST', 'TREASURE HUNT', 'TREASURE'],
