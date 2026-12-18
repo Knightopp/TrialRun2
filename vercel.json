@@ -1,10 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/launch",
-      "destination": "/launch.html"
-    },
-    {
       "source": "/((?!api/|launch\\.html$).*)",
       "destination": "/index.html"
     }

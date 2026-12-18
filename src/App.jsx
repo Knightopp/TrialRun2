@@ -28,6 +28,7 @@ const ProfilePage = lazy(() => import('./components/ProfilePage'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const CopperDashboard = lazy(() => import('./components/CopperDashboard'));
 const CopperPrankEngine = lazy(() => import('./components/CopperPrankEngine'));
+const LaunchPage = lazy(() => import('./components/LaunchPage'));
 import { generateEntryPassEmailHtml } from './utils/entryPassEmail';
 import { generateCardImagePng } from './utils/cardImageGenerator';
 const SpotlightTour = lazy(() => import('./components/SpotlightTour'));
@@ -236,6 +237,7 @@ export default function App() {
   const isProfilePage = location.pathname.startsWith('/profile');
   const isAdminPage = location.pathname.startsWith('/admin');
   const isCopperPage = location.pathname.startsWith('/copper');
+  const isLaunchPage = location.pathname.startsWith('/launch');
 
   const crossHostRedirectUrl = React.useMemo(() => {
     if (IS_MAIN_HOST_ONLY && REGISTER_BASE_URL && (isRegisterPage || isProfilePage)) {
@@ -1473,7 +1475,7 @@ See you at *SRISHTI 2.7*! 🚀`;
     window.scrollTo(0, 0);
     setEventsLoaded(true);
 
-    if (IS_REGISTER_HOST_ONLY || isProfilePage || isAdminPage || isCopperPage || isRegisterPage) {
+    if (IS_REGISTER_HOST_ONLY || isProfilePage || isAdminPage || isCopperPage || isRegisterPage || isLaunchPage) {
       document.body.style.overflow = 'auto';
       return undefined;
     }
@@ -2215,6 +2217,14 @@ See you at *SRISHTI 2.7*! 🚀`;
 
   if (crossHostRedirectUrl) {
     return routeFallback;
+  }
+
+  if (isLaunchPage) {
+    return (
+      <Suspense fallback={<div style={{ minHeight: '100vh', background: '#000000' }} />}>
+        <LaunchPage />
+      </Suspense>
+    );
   }
 
   if (isCopperPage) {
