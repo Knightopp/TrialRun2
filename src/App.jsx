@@ -3202,16 +3202,16 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 display: 'inline-block',
                                 padding: '0.35rem 0.85rem',
                                 borderRadius: '20px',
-                                background: 'rgba(245, 158, 11, 0.15)',
-                                border: '1px solid rgba(245, 158, 11, 0.35)',
-                                color: '#fbbf24',
-                                fontSize: '0.75rem',
+                                background: 'rgba(255, 255, 255, 0.08)',
+                                border: '1px solid rgba(255, 255, 255, 0.2)',
+                                color: '#e4e4e7',
+                                fontSize: '0.72rem',
                                 fontWeight: 'bold',
                                 fontFamily: 'var(--font-mono)',
-                                letterSpacing: '0.08em',
+                                letterSpacing: '0.1em',
                                 marginBottom: '0.75rem'
                               }}>
-                                PAYMENT PENDING VERIFICATION
+                                WAITING FOR PAYMENT VERIFICATION
                               </div>
 
                               <h3 style={{
@@ -3220,12 +3220,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                                 color: '#ffffff',
                                 margin: '0 0 0.5rem 0'
                               }}>
-                                Registration Submitted
+                                Registration Completed
                               </h3>
 
-                              <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-                                Your payment details have been submitted successfully.<br />
-                                Your registration is pending payment verification by the FEST coordinator.
+                              <p style={{ color: '#a1a1aa', fontSize: '0.88rem', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+                                Your registration is completed and waiting for payment verification.
                               </p>
 
                               <div style={{

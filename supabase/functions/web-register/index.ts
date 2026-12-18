@@ -30,37 +30,7 @@ interface WebRegisterPayload {
   upi_ref_code?: string;
   upi_vpa?: string;
   payment_screenshot?: string;
-  razorpay_order_id?: string;
-  razorpay_payment_id?: string;
-  razorpay_signature?: string;
   otp?: string;
-}
-
-async function verifyRazorpaySignature(
-  secret: string,
-  orderId: string,
-  paymentId: string,
-  providedSignature: string
-): Promise<boolean> {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sigBytes = await crypto.subtle.sign("HMAC", key, enc.encode(`${orderId}|${paymentId}`));
-  const expectedHex = Array.from(new Uint8Array(sigBytes))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  const actualHex = providedSignature.trim().toLowerCase();
-  if (expectedHex.length !== actualHex.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expectedHex.length; i++) {
-    diff |= expectedHex.charCodeAt(i) ^ actualHex.charCodeAt(i);
-  }
-  return diff === 0;
 }
 
 function getServiceKey(): string | null {
@@ -165,9 +135,6 @@ serve(async (req: Request) => {
       upi_ref_code,
       upi_vpa,
       payment_screenshot,
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
       otp
     } = body;
 
@@ -229,9 +196,6 @@ serve(async (req: Request) => {
     const cleanUpiCode = typeof upi_ref_code === "string" ? upi_ref_code.replace(/[^A-Za-z0-9-]/g, "").trim().slice(0, 32) : "";
     const cleanUpiVpa = typeof upi_vpa === "string" ? upi_vpa.trim().toLowerCase().slice(0, 100) : "";
     const cleanPaymentScreenshot = typeof payment_screenshot === "string" ? payment_screenshot.trim() : "";
-    const cleanRzpOrderId = typeof razorpay_order_id === "string" ? razorpay_order_id.trim() : "";
-    const cleanRzpPaymentId = typeof razorpay_payment_id === "string" ? razorpay_payment_id.trim() : "";
-    const cleanRzpSignature = typeof razorpay_signature === "string" ? razorpay_signature.trim() : "";
 
     if (!event_id && !event_code) {
       return new Response(
@@ -418,243 +382,107 @@ serve(async (req: Request) => {
       }
     }
 
-    // 9. Strict Payment Verification (UPI Pending Verification or Razorpay) & Anti-Cloning
-    // Security Rules:
-    // - DB event.registration_fee is the single source of truth.
-    // - Paid UPI submissions ALWAYS start as payment_status = 'pending' until coordinator confirms credit.
-    // - One UTR / payment_reference can NEVER be cloned/reused across users or events.
+    // 9. Manual UPI Payment Proof Validation (Screenshot compulsory, UTR optional) & Anti-Cloning
     const expectedFee = Math.max(0, Number(event.registration_fee || 0));
     let verifiedPaymentRef: string | null = null;
     let finalPaymentStatus: "verified" | "pending" = "verified";
-    let finalPaymentMethod = expectedFee === 0 ? "waived" : "razorpay";
+    let finalPaymentMethod = expectedFee === 0 ? "waived" : "upi";
 
     if (expectedFee > 0) {
-      if (cleanPaymentMethod === "upi" || cleanPaymentScreenshot || cleanUpiUtr) {
-        const hasValidProof =
-          cleanPaymentScreenshot.startsWith("data:image/") ||
-          cleanPaymentScreenshot.startsWith("https://");
+      const hasValidProof =
+        cleanPaymentScreenshot.startsWith("data:image/") ||
+        cleanPaymentScreenshot.startsWith("https://");
 
-        if (!hasValidProof) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Please upload your payment screenshot before completing registration."
-            }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        // Anti-cloning: if optional UTR is supplied, ensure it hasn't been used elsewhere
-        if (cleanUpiUtr.length >= 6) {
-          const { data: existingUtrMatch } = await supabase
-            .from("registrations")
-            .select("id")
-            .or(`payment_reference.eq.${cleanUpiUtr},payment_reference.ilike.%UTR:${cleanUpiUtr}%`)
-            .maybeSingle();
-
-          if (existingUtrMatch) {
-            return new Response(
-              JSON.stringify({
-                success: false,
-                code: "PAYMENT_ALREADY_USED",
-                error: "This UPI UTR number has already been submitted for another registration."
-              }),
-              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-            );
-          }
-        }
-
-        const resolvedCode = cleanUpiCode || `SRI-${String(event.event_code || "EVT").replace(/^SRI\d*-/i, "").slice(0, 5)}`;
-        const resolvedVpa = cleanUpiVpa || "abhiramcs2007@okicici";
-
-        // Store screenshot in fest-media bucket when base64 data URL is submitted
-        let proofUrl = cleanPaymentScreenshot.startsWith("https://") ? cleanPaymentScreenshot : "";
-        if (!proofUrl && cleanPaymentScreenshot.startsWith("data:image/")) {
-          try {
-            const match = cleanPaymentScreenshot.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-            if (match) {
-              const mime = match[1].toLowerCase();
-              const b64 = match[2];
-              const bin = atob(b64);
-              const bytes = new Uint8Array(bin.length);
-              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-              const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
-              const path = `payment-proofs/${resolvedCode}_${Date.now()}.${ext}`;
-              const { error: upErr } = await supabase.storage
-                .from("fest-media")
-                .upload(path, bytes, { contentType: mime, upsert: false });
-              if (!upErr) {
-                const { data: pubData } = supabase.storage.from("fest-media").getPublicUrl(path);
-                if (pubData?.publicUrl) proofUrl = pubData.publicUrl;
-              }
-            }
-          } catch (uploadErr) {
-            console.warn("Could not upload screenshot to Storage:", uploadErr);
-          }
-        }
-        if (!proofUrl && cleanPaymentScreenshot.length <= 45_000) {
-          proofUrl = cleanPaymentScreenshot;
-        }
-
-        verifiedPaymentRef = `UTR:${cleanUpiUtr || "OPTIONAL"} | CODE:${resolvedCode} | TO:${resolvedVpa}${proofUrl ? ` | PROOF:${proofUrl}` : ""}`;
-        finalPaymentStatus = "pending";
-        finalPaymentMethod = "upi";
-
-        // Increment usage counter on the selected UPI receiving account so checkout rotates at P2P limit (20)
-        try {
-          const { data: cfgRow } = await supabase
-            .from("events")
-            .select("id, rules_text")
-            .eq("event_code", "UPI_ACCOUNTS_CONFIG")
-            .maybeSingle();
-
-          if (cfgRow?.id && cfgRow?.rules_text) {
-            const accounts = JSON.parse(cfgRow.rules_text);
-            if (Array.isArray(accounts)) {
-              const updated = accounts.map((acc) =>
-                String(acc?.upiId || "").trim().toLowerCase() === resolvedVpa
-                  ? { ...acc, usedCount: Math.max(0, Number(acc.usedCount) || 0) + 1 }
-                  : acc
-              );
-              await supabase
-                .from("events")
-                .update({ rules_text: JSON.stringify(updated) })
-                .eq("id", cfgRow.id);
-            }
-          }
-        } catch (cfgErr) {
-          console.warn("Could not update UPI account counter:", cfgErr);
-        }
-      } else {
-        if (!cleanRzpOrderId || !cleanRzpPaymentId || !cleanRzpSignature) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Verified UPI UTR or Razorpay payment is required before registration can be submitted."
-            }),
-            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const razorpayKeyId = Deno.env.get("RAZORPAY_KEY_ID")?.trim();
-        const razorpayKeySecret = Deno.env.get("RAZORPAY_KEY_SECRET")?.trim();
-        if (!razorpayKeyId || !razorpayKeySecret) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Payment verification is not configured on the server." }),
-            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        // 9a. Cryptographic HMAC-SHA256 signature verification
-        const sigValid = await verifyRazorpaySignature(
-          razorpayKeySecret,
-          cleanRzpOrderId,
-          cleanRzpPaymentId,
-          cleanRzpSignature
+      if (!hasValidProof) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: "Please upload your payment screenshot before completing registration."
+          }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
-        if (!sigValid) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Invalid payment signature. Registration rejected." }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
+      }
 
-        // 9b. Anti-cloning / anti-replay check in DB
-        const { data: reusedReg } = await supabase
+      // Anti-cloning: if optional UTR is supplied, ensure it hasn't been used elsewhere
+      if (cleanUpiUtr.length >= 6) {
+        const { data: existingUtrMatch } = await supabase
           .from("registrations")
           .select("id")
-          .eq("payment_reference", cleanRzpPaymentId)
+          .or(`payment_reference.eq.${cleanUpiUtr},payment_reference.ilike.%UTR:${cleanUpiUtr}%`)
           .maybeSingle();
 
-        if (reusedReg) {
+        if (existingUtrMatch) {
           return new Response(
             JSON.stringify({
               success: false,
               code: "PAYMENT_ALREADY_USED",
-              error: "This Razorpay payment has already been used for another registration."
+              error: "This UPI UTR number has already been submitted for another registration."
             }),
             { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
           );
         }
+      }
 
-        // 9c. Direct server-to-server Razorpay Payment & Order lookup
-        const basicAuth = btoa(`${razorpayKeyId}:${razorpayKeySecret}`);
-        const [payRes, orderRes] = await Promise.all([
-          fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanRzpPaymentId)}`, {
-            headers: { "Authorization": `Basic ${basicAuth}` }
-          }),
-          fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(cleanRzpOrderId)}`, {
-            headers: { "Authorization": `Basic ${basicAuth}` }
-          })
-        ]);
+      const resolvedCode = cleanUpiCode || `SRI-${String(event.event_code || "EVT").replace(/^SRI\d*-/i, "").slice(0, 5)}`;
+      const resolvedVpa = cleanUpiVpa || "abhiramcs2007@okicici";
 
-        const payData = await payRes.json().catch(() => null);
-        const orderData = await orderRes.json().catch(() => null);
-
-        if (!payRes.ok || !orderRes.ok || !payData?.id || !orderData?.id) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Could not verify payment with Razorpay." }),
-            { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const expectedAmountPaise = Math.round(expectedFee * 100);
-        if (
-          payData.order_id !== cleanRzpOrderId ||
-          Number(payData.amount) !== expectedAmountPaise ||
-          Number(orderData.amount) !== expectedAmountPaise ||
-          String(payData.currency || "").toUpperCase() !== "INR"
-        ) {
-          return new Response(
-            JSON.stringify({ success: false, error: "Payment amount or order mismatch detected." }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        const orderEventId = String(orderData.notes?.event_id || "");
-        const orderEmail = String(orderData.notes?.participant_email || "").trim().toLowerCase();
-        if (orderEventId !== String(event.id) || orderEmail !== cleanEmail) {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: "Payment order does not match this event or participant account."
-            }),
-            { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        let finalPayStatus = String(payData.status || "").toLowerCase();
-        if (finalPayStatus === "authorized") {
-          const capRes = await fetch(
-            `https://api.razorpay.com/v1/payments/${encodeURIComponent(cleanRzpPaymentId)}/capture`,
-            {
-              method: "POST",
-              headers: {
-                "Authorization": `Basic ${basicAuth}`,
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({ amount: expectedAmountPaise, currency: "INR" })
+      // Store screenshot in fest-media bucket when base64 data URL is submitted
+      let proofUrl = cleanPaymentScreenshot.startsWith("https://") ? cleanPaymentScreenshot : "";
+      if (!proofUrl && cleanPaymentScreenshot.startsWith("data:image/")) {
+        try {
+          const match = cleanPaymentScreenshot.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (match) {
+            const mime = match[1].toLowerCase();
+            const b64 = match[2];
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+            const path = `payment-proofs/${resolvedCode}_${Date.now()}.${ext}`;
+            const { error: upErr } = await supabase.storage
+              .from("fest-media")
+              .upload(path, bytes, { contentType: mime, upsert: false });
+            if (!upErr) {
+              const { data: pubData } = supabase.storage.from("fest-media").getPublicUrl(path);
+              if (pubData?.publicUrl) proofUrl = pubData.publicUrl;
             }
-          );
-          const capData = await capRes.json().catch(() => null);
-          if (capRes.ok && capData?.status) {
-            finalPayStatus = String(capData.status).toLowerCase();
+          }
+        } catch (uploadErr) {
+          console.warn("Could not upload screenshot to Storage:", uploadErr);
+        }
+      }
+      if (!proofUrl && cleanPaymentScreenshot.length <= 45_000) {
+        proofUrl = cleanPaymentScreenshot;
+      }
+
+      verifiedPaymentRef = `UTR:${cleanUpiUtr || "OPTIONAL"} | CODE:${resolvedCode} | TO:${resolvedVpa}${proofUrl ? ` | PROOF:${proofUrl}` : ""}`;
+      finalPaymentStatus = "pending";
+      finalPaymentMethod = "upi";
+
+      // Increment usage counter on the selected UPI receiving account so checkout rotates at P2P limit (20)
+      try {
+        const { data: cfgRow } = await supabase
+          .from("events")
+          .select("id, rules_text")
+          .eq("event_code", "UPI_ACCOUNTS_CONFIG")
+          .maybeSingle();
+
+        if (cfgRow?.id && cfgRow?.rules_text) {
+          const accounts = JSON.parse(cfgRow.rules_text);
+          if (Array.isArray(accounts)) {
+            const updated = accounts.map((acc) =>
+              String(acc?.upiId || "").trim().toLowerCase() === resolvedVpa
+                ? { ...acc, usedCount: Math.max(0, Number(acc.usedCount) || 0) + 1 }
+                : acc
+            );
+            await supabase
+              .from("events")
+              .update({ rules_text: JSON.stringify(updated) })
+              .eq("id", cfgRow.id);
           }
         }
-
-        if (finalPayStatus !== "captured") {
-          return new Response(
-            JSON.stringify({
-              success: false,
-              error: `Payment is not captured (status: ${finalPayStatus || "unknown"}). No registration approved.`
-            }),
-            { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-          );
-        }
-
-        verifiedPaymentRef = cleanRzpPaymentId;
-        finalPaymentStatus = "verified";
-        finalPaymentMethod = "razorpay";
+      } catch (cfgErr) {
+        console.warn("Could not update UPI account counter:", cfgErr);
       }
     }
 
@@ -687,7 +515,7 @@ serve(async (req: Request) => {
             success: false,
             code: isPayReplay ? "PAYMENT_ALREADY_USED" : "DUPLICATE_REGISTRATION",
             error: isPayReplay
-              ? "This Razorpay payment has already been used for another registration."
+              ? "This payment reference has already been used for another registration."
               : `Participant is already registered for ${event.name}.`
           }),
           { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
