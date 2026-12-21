@@ -30,6 +30,7 @@ const CopperDashboard = lazy(() => import('./components/CopperDashboard'));
 const CopperPrankEngine = lazy(() => import('./components/CopperPrankEngine'));
 const LaunchPage = lazy(() => import('./components/LaunchPage'));
 import { generateEntryPassEmailHtml } from './utils/entryPassEmail';
+import { notifyAdmin } from './utils/adminNotify';
 import { generateCardImagePng } from './utils/cardImageGenerator';
 const SpotlightTour = lazy(() => import('./components/SpotlightTour'));
 import {
@@ -42,6 +43,7 @@ const FAQSection = lazy(() => import('./components/FAQSection'));
 const SrishtiFooter = lazy(() => import('./components/SrishtiFooter'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 const InfoPages = lazy(() => import('./components/InfoPages'));
+const TraceBotRulebook = lazy(() => import('./components/TraceBotRulebook'));
 import SrishtiNoticeModal from './components/SrishtiNoticeModal';
 import StickerSpinModal from './components/StickerSpinModal';
 import {
@@ -192,7 +194,7 @@ let FEST_EVENTS = [
     image: '/assets/posters/tracebot.jpg',
     rulesImage: '/assets/posters/tracebot-rules.jpg',
     rulesText:
-      '• Autonomous line-following robot; no Bluetooth, WiFi, or remote control.\n• Robot must fit within 22 x 22 x 22 cm; max voltage 12V anywhere in the robot.\n• Batteries must be sealed & firmly fixed (Li-Po, Li-Ion, NiCd, etc.).\n• Ready-made kits or Lego-based robots are not allowed.\n• Track uses black lines on white flex banner with possible inversions, sharp turns, gaps & crossovers.\n• Two runs maximum; high-grip tires allowed if they leave no residue.',
+      '• Objective: Build an autonomous robot to follow a black line on a white flex banner (and vice-versa with color inversions) in the shortest time.\n• Dimensions & Weight: Strictly within 22 × 22 × 22 cm at start; max 1 kg (incl. batteries).\n• Power & Batteries: Max 12V DC anywhere in the bot; batteries must be sealed & immobilized (Li-Ion, Li-Po, NiCd, etc.).\n• Autonomy & Construction: No Bluetooth/Wi-Fi/wireless control once run starts. No Lego or ready-made kits.\n• Track Features: Acute angles (<90°), crossovers, gaps, curves, color inversions, and white checkpoint markers. Separate Test Track always open; Main Track confidential until Track Reveal.\n• Two-Block System (4 hrs): Block 1 (first 2 hrs) = Run 1 exclusive (FCFS, missed = Void/DNF). Halftime reset & cleaning. Block 2 (last 2 hrs) = Run 2 exclusive.\n• Gameplay: Max 3 min/run. 1 pre-run Sensor Check (Start → CP1, hardware tuning only). Max 5 repositions/run (placed at last traversed checkpoint, timer does NOT stop). No calibration on Main Track.\n• Scoring: Best time of 2 runs (Tier 1: full completion; Tier 2: farthest checkpoint in shortest time; Tie-breaker: average time).\n• Arena Damage: High-traction tires allowed, but leaving residue or tearing the flex leads to disqualification.\n• Team Size: 2–4 members. Judge\'s verdict is final.',
     details: 'Autonomous line-following robotics race on intricate tracks.',
     venue: 'CS Lab',
     date: 'Jan 8, 2027',
@@ -518,6 +520,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('home');
   const [selectedEventTrack, setSelectedEventTrack] = useState('');
   const [selectedEventDetails, setSelectedEventDetails] = useState(null);
+  const [showTraceBotRulebook, setShowTraceBotRulebook] = useState(false);
 
   // Initial loader states (dedicated sub-routes and separate register host skip home splash slide)
   const [isAppLoading, setIsAppLoading] = useState(
@@ -528,6 +531,7 @@ export default function App() {
         location.pathname.startsWith('/profile') ||
         location.pathname.startsWith('/admin') ||
         location.pathname.startsWith('/copper') ||
+        location.pathname.startsWith('/rulebook') ||
         location.pathname.startsWith('/about') ||
         location.pathname.startsWith('/contact') ||
         location.pathname.startsWith('/refund-policy') ||
@@ -1069,6 +1073,11 @@ export default function App() {
         setOtpVerified(true);
         setOtpMessage('Email verified successfully! You can now continue.');
         localStorage.setItem('srishti_session', cleanEmail);
+        notifyAdmin('signin', {
+          email: cleanEmail,
+          name: formName?.trim() || '',
+          source: `Registration Form (${activeEventData?.label || 'Event'})`
+        });
       }
     } catch (err) {
       setOtpError(err.message || 'Error verifying code. Please try again.');
@@ -1296,6 +1305,27 @@ export default function App() {
       const paymentStatus = edgeData.data.payment_status;
       const isVerified = paymentStatus === 'verified';
       const registrationStatus = isVerified ? 'VERIFIED' : 'PAYMENT PENDING';
+
+      // Notify tsrknight@gmail.com via Vercel API (no Supabase Edge Function needed)
+      const refStr = String(edgeData.data.payment_reference || '');
+      const proofMatch = refStr.match(/PROOF:(https:\/\/[^\s|]+)/);
+      notifyAdmin('registration', {
+        name: pData?.name || formName.trim(),
+        participant_code: participantPassCode,
+        email: cleanEmail,
+        phone: pData?.phone || formPhone.trim(),
+        college: pData?.college || formCollege.trim(),
+        department: pData?.department || formDepartment.trim(),
+        year: pData?.year || formYear.trim(),
+        event_name: edgeData.data.event?.name || activeEventData.label,
+        event_code: edgeData.data.event?.event_code || activeEventData.event_code || activeEventData.id,
+        amount: edgeData.data.payment_amount ?? eventRegistrationFee,
+        payment_status: paymentStatus,
+        payment_method: requiresPayment ? 'upi' : 'waived',
+        payment_reference: refStr,
+        proof_url: proofMatch ? proofMatch[1] : '',
+        team_members: edgePayload.team_members || []
+      });
 
       // Save user profile locally
       if (pData) {
@@ -2461,6 +2491,26 @@ See you at *SRISHTI 2.7*! 🚀`;
                           >
                             {isViewingRules ? 'View Poster' : 'View Rules'}
                           </button>
+                          {String(activeEventData.label || activeEventData.event_code || activeEventData.id || '').toUpperCase().includes('TRACE') && (
+                            <button
+                              type="button"
+                              onClick={() => setShowTraceBotRulebook(true)}
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.68rem',
+                                letterSpacing: '0.12em',
+                                textTransform: 'uppercase',
+                                color: '#7dd3fc',
+                                background: 'rgba(56, 189, 248, 0.1)',
+                                border: '1px solid rgba(56, 189, 248, 0.35)',
+                                padding: '0.28rem 0.65rem',
+                                borderRadius: '6px',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Rulebook ↗
+                            </button>
+                          )}
                         </div>
                         <h3 style={{ fontFamily: 'var(--font-akira)', fontSize: '1.25rem', color: '#ffffff', lineHeight: 1.2 }}>
                           {activeEventData.label}
@@ -3690,6 +3740,14 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
             )
           } />
+          <Route path="/rulebook/tracebot" element={
+            <Suspense fallback={routeFallback}>
+              <TraceBotRulebook
+                isStandalone
+                onRegister={() => navigate('/register/SRI17-TRACE')}
+              />
+            </Suspense>
+          } />
           <Route path="/about" element={<Suspense fallback={routeFallback}><InfoPages page="about" events={liveEvents} /></Suspense>} />
           <Route path="/contact" element={<Suspense fallback={routeFallback}><InfoPages page="contact" events={liveEvents} /></Suspense>} />
           <Route path="/refund-policy" element={<Suspense fallback={routeFallback}><InfoPages page="refund" events={liveEvents} /></Suspense>} />
@@ -3887,7 +3945,35 @@ See you at *SRISHTI 2.7*! 🚀`;
                 setSelectedEventDetails(null);
                 navigate(`/register/${eventId}?view=rules`);
               }
-            }
+            },
+            ...(String(selectedEventDetails.label || selectedEventDetails.event_code || selectedEventDetails.id || '').toUpperCase().includes('TRACE') ? [{
+              label: (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.58rem 1.05rem',
+                  borderRadius: '999px',
+                  background: '#0ea5e9',
+                  color: '#ffffff',
+                  border: '1px solid rgba(14, 165, 233, 0.45)',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase'
+                }}>
+                  <span>Read Full Rulebook</span>
+                  <span style={{ fontSize: '0.95rem', lineHeight: 1 }}>↗</span>
+                </span>
+              ),
+              ariaLabel: 'Read Full TraceBot Rulebook',
+              onClick: (e) => {
+                e.preventDefault();
+                setSelectedEventDetails(null);
+                setShowTraceBotRulebook(true);
+              }
+            }] : [])
           ] : []}
           socialItems={selectedEventDetails ? (() => {
             void coordinatorsRev;
@@ -3997,6 +4083,19 @@ See you at *SRISHTI 2.7*! 🚀`;
         participantCode={participantCode}
         email={currentUserSession || formEmail || ''}
       />
+
+      {/* TraceBot Full Official Rulebook Modal */}
+      {showTraceBotRulebook && (
+        <Suspense fallback={null}>
+          <TraceBotRulebook
+            onClose={() => setShowTraceBotRulebook(false)}
+            onRegister={() => {
+              setShowTraceBotRulebook(false);
+              navigate('/register/SRI17-TRACE');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Modern In-App Srishti Notice & Alert Dialog */}
       <SrishtiNoticeModal

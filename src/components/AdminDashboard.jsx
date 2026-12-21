@@ -11,6 +11,7 @@ import {
 } from 'react-icons/fi';
 import { useTransitionNavigate } from './AsciiPageTransition';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
+import { notifyAdmin } from '../utils/adminNotify';
 import SideRays from './SideRays';
 import SafeVisual from './SafeVisual';
 const AdminAnalytics = lazy(() => import('./AdminAnalytics'));
@@ -673,6 +674,10 @@ See you at *SRISHTI 2.7*! 🚀`;
       }
 
       // The auth state listener below authenticates the verified session and loads admin data.
+      notifyAdmin('admin_signin', {
+        email: cleanEmail,
+        source: 'Admin Dashboard'
+      });
       setOtpSent(false);
       setOtpCode('');
     } catch (err) {

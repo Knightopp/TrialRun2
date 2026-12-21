@@ -15,6 +15,7 @@ import Stepper, { Step } from './Stepper';
 import TearTicket from './TearTicket';
 import { QRCodeSVG } from 'qrcode.react';
 import { generateEntryPassEmailHtml } from '../utils/entryPassEmail';
+import { notifyAdmin } from '../utils/adminNotify';
 import { generateCardImagePng, downloadPngFromDataUrl } from '../utils/cardImageGenerator';
 import { generateEventCertificatePng } from '../utils/certificateCardGenerator';
 import {
@@ -778,6 +779,11 @@ export default function ProfilePage() {
 
       // 3. Load participant profile and pass
       const found = await fetchUserData(savedEmail);
+      notifyAdmin('signin', {
+        email: savedEmail,
+        name: found?.name || '',
+        source: found ? 'Delegate Portal (Existing Participant)' : 'Delegate Portal (New User)'
+      });
       if (!found) {
         setStep('onboarding');
       } else {
