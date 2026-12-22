@@ -124,6 +124,9 @@ let FEST_EVENTS = [
     minTeamSize: 2,
     maxTeamSize: 2,
     image: '/assets/posters/coderush.jpg',
+    rulesImage: '/assets/posters/coderush-rules.jpg',
+    rulesText:
+      '• A team consists of 2 members.\n• Valid college ID is necessary.\n• Participants must reach the venue 15 mins before the starting time of the event.\n• Spot registration is available.\n• Round 1: All participants must have a smartphone with network connection. Top 10 teams with the highest score advance to Round 2 (ties broken by time).\n• Round 2: No mobile phones are allowed. Output format will be given and the code should align with the given output format. Top 5 teams advance to Round 3 (ties broken by time).\n• Round 3: No mobile phones are allowed. Each team will be given Python code with errors. Debugging should be done according to the given logic. Top 2 teams with the highest marks will be awarded (ties broken by time).',
     details: 'Algorithmic coding and debugging challenge against the clock (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
@@ -141,6 +144,9 @@ let FEST_EVENTS = [
     minTeamSize: 4,
     maxTeamSize: 5,
     image: '/assets/posters/heist-and-seek.jpg',
+    rulesImage: '/assets/posters/heist-and-seek-rules.jpg',
+    rulesText:
+      '• Open to all UG and PG students from all colleges.\n• Multiple teams from the same college are permitted.\n• Each team must consist of 4–5 members.\n• All participants must report to the venue at 9:00 AM.\n• Valid student ID is mandatory for all participants.\n• The competition consists of three rounds, with the top five teams qualifying for the final round.\n• Online registration is available; one team member may register on behalf of the team.\n• Spot registration is available.\n• Any form of misconduct will result in disqualification.\n• The decision of the jury panel will be final and binding.',
     details: 'Unravel cryptic campus riddles and hidden technical clues (Team of 4 or 5).',
     venue: 'College Campus',
     date: 'Jan 8, 2027',
@@ -158,6 +164,9 @@ let FEST_EVENTS = [
     minTeamSize: 2,
     maxTeamSize: 2,
     image: '/assets/posters/inquizitive.jpg',
+    rulesImage: '/assets/posters/inquizitive-rules.jpg',
+    rulesText:
+      '• First round will be conducted through MOODLE (or Google Forms), so smartphones are required in the first round.\n• No mobile phones allowed in the 2nd round.\n• Discussion only within teams.\n• Once answered, cannot be changed.\n• Quizmaster\'s decision is final.\n• Valid college ID cards are required for verification.',
     details: 'Premier IT & General Tech Quiz battle of sharpest minds (Team of 2).',
     venue: 'Seminar Hall',
     date: 'Jan 8, 2027',
@@ -175,6 +184,9 @@ let FEST_EVENTS = [
     minTeamSize: 2,
     maxTeamSize: 2,
     image: '/assets/posters/relay-coding.jpg',
+    rulesImage: '/assets/posters/codex-rules.jpg',
+    rulesText:
+      '• Each team must consist of exactly 2 participants.\n• Participants must use only the programming language and coding environment specified by the organisers.\n• The use of AI tools, online resources, mobile phones or external storage devices is strictly prohibited.\n• Communication with teammates or other participants outside the permitted discussion period is not allowed.\n• Participants must complete their assigned sections independently, without external assistance.\n• Participants are allowed to compile, execute and debug their code within their allotted time.\n• Only code saved and submitted before the timer expires will be considered for evaluation.\n• Marks will be awarded based on automated test-case results and time.\n• Additional marks may be awarded for early completion, subject to successful completion of the assigned task.\n• The top 1/4th of teams from Round 1 will qualify for Round 2.\n• Any violation of the rules may result in disqualification.\n• The decision of the judges and event coordinators will be final and binding.',
     details: 'Fast-paced tag-team programming relay challenge (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
