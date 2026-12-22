@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X, Printer, Trophy, Users, Clock, Zap, ShieldAlert, Phone, MapPin, CheckCircle2, AlertTriangle, Scale } from 'lucide-react';
+import { X, Download, Trophy, Users, Clock, Zap, ShieldAlert, Phone, MapPin, CheckCircle2, AlertTriangle, Scale } from 'lucide-react';
 
 const RULEBOOK_SECTIONS = [
   {
@@ -203,9 +203,9 @@ const RULEBOOK_SECTIONS = [
         text: '2 – 4 members per team.',
       },
       {
-        label: 'Prize Money Breakdown (per Rulebook)',
+        label: 'Prize Money Breakdown',
         text: '',
-        sub: ['First — ₹7,000', 'Second — ₹5,000'],
+        sub: ['First — ₹10,000', 'Second — ₹5,000'],
       },
     ],
   },
@@ -213,8 +213,9 @@ const RULEBOOK_SECTIONS = [
 
 const RULEBOOK_COORDINATORS = [
   { name: 'Eber Johns C D', phone: '9847586827' },
-  { name: 'Samuel P Leo', phone: '9847113128' },
   { name: 'Nitto Joshi', phone: '9895407517' },
+  { name: 'Samuel P Leo', phone: '9847113128' },
+  { name: 'Abhiram', phone: '9188811692' },
 ];
 
 export default function TraceBotRulebook({ onClose, onRegister, isStandalone = false }) {
@@ -303,7 +304,7 @@ export default function TraceBotRulebook({ onClose, onRegister, isStandalone = f
                 cursor: 'pointer',
               }}
             >
-              <Printer size={14} /> Print / PDF
+              <Download size={14} /> Download PDF / Print
             </button>
 
             {onClose && (
@@ -365,7 +366,7 @@ export default function TraceBotRulebook({ onClose, onRegister, isStandalone = f
         >
           {[
             { icon: Users, label: 'Team Size', value: '2 – 4 Members' },
-            { icon: Trophy, label: 'Prize Pool', value: '₹12,000 (1st ₹7k | 2nd ₹5k)' },
+            { icon: Trophy, label: 'Prize Pool', value: '₹15,000 (1st ₹10k | 2nd ₹5k)' },
             { icon: Clock, label: 'Run Duration', value: 'Max 3 Min / Run' },
             { icon: Zap, label: 'Bot Limits', value: '22³ cm · 1 kg · 12V DC' },
           ].map((stat) => {
@@ -623,7 +624,7 @@ export default function TraceBotRulebook({ onClose, onRegister, isStandalone = f
           </div>
           <div style={{ fontSize: '0.9rem', color: '#e4e4e7', marginBottom: '0.55rem' }}>
             Team Size: <strong>2 – 4</strong> &nbsp;|&nbsp; Prize Pool:{' '}
-            <strong>₹12,000</strong> (1st: ₹7,000 | 2nd: ₹5,000) &nbsp;|&nbsp; Registration Fee:{' '}
+            <strong>₹15,000</strong> (1st: ₹10,000 | 2nd: ₹5,000) &nbsp;|&nbsp; Registration Fee:{' '}
             <strong>₹200 per Team</strong>
           </div>
           <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
@@ -637,33 +638,12 @@ export default function TraceBotRulebook({ onClose, onRegister, isStandalone = f
           style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             gap: '0.75rem',
             flexWrap: 'wrap',
             paddingTop: '0.35rem',
           }}
         >
-          <button
-            type="button"
-            onClick={() => window.print()}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.68rem 1.15rem',
-              borderRadius: '10px',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              background: 'rgba(255, 255, 255, 0.05)',
-              color: '#f4f4f5',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <Printer size={15} /> Print / Save as PDF
-          </button>
-
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
             {onClose && (
               <button
