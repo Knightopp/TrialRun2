@@ -130,7 +130,7 @@ let FEST_EVENTS = [
     details: 'Algorithmic coding and debugging challenge against the clock (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
-    time: '10:00 AM - 12:00 PM',
+    time: '9:30 AM - 12:30 PM',
     fee: 150,
     prizePool: '₹5,000'
   },
@@ -150,7 +150,7 @@ let FEST_EVENTS = [
     details: 'Unravel cryptic campus riddles and hidden technical clues (Team of 4 or 5).',
     venue: 'College Campus',
     date: 'Jan 8, 2027',
-    time: '10:00 AM - 12:00 PM',
+    time: '9:30 AM - 1:30 PM',
     fee: 250,
     prizePool: '₹7,000'
   },
@@ -170,7 +170,7 @@ let FEST_EVENTS = [
     details: 'Premier IT & General Tech Quiz battle of sharpest minds (Team of 2).',
     venue: 'Seminar Hall',
     date: 'Jan 8, 2027',
-    time: '10:00 AM - 12:00 PM',
+    time: '9:30 AM - 3:00 PM',
     fee: 100,
     prizePool: '₹5,000'
   },
@@ -190,7 +190,7 @@ let FEST_EVENTS = [
     details: 'Fast-paced tag-team programming relay challenge (Team of 2).',
     venue: 'Computer Lab',
     date: 'Jan 8, 2027',
-    time: '10:00 AM - 12:00 PM',
+    time: '1:00 PM - 3:30 PM',
     fee: 150,
     prizePool: '₹5,000'
   },
@@ -415,6 +415,11 @@ export default function App() {
             const resolvedFee =
               Number(ev.registration_fee) > 0 ? Number(ev.registration_fee) : (fallback?.fee ?? 0);
 
+            const dbTime = ev.start_time
+              ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5))
+              : '';
+            const isStaleDefaultTime = !dbTime || dbTime === '10:00 - 12:00' || dbTime === '10:00';
+
             return {
               id: ev.event_code || ev.id,
               dbId: ev.id,
@@ -428,7 +433,7 @@ export default function App() {
               prizePool: formatPrizeLabel(resolvedPrizeRaw),
               details: fallback?.details || (ev.venue ? `Venue: ${ev.venue}. Fee: ₹${resolvedFee}` : 'Fest event'),
               date: ev.date || fallback?.date || '2027-01-08',
-              time: ev.start_time ? (ev.end_time ? `${ev.start_time.substring(0, 5)} - ${ev.end_time.substring(0, 5)}` : ev.start_time.substring(0, 5)) : (fallback?.time || '10:00 AM'),
+              time: isStaleDefaultTime ? (fallback?.time || dbTime || '10:00 AM') : dbTime,
               fee: resolvedFee,
               type: resolvedType,
               minTeamSize: resolvedMinSize,
@@ -2475,8 +2480,29 @@ See you at *SRISHTI 2.7*! 🚀`;
                     <div className="form-inner-pad" style={{ width: '100%', maxWidth: '520px', background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(12px)', borderRadius: '24px', padding: '2rem 1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem', padding: '0 1rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
-                            PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', letterSpacing: '0.18em', color: '#a1a1aa' }}>
+                              PRIZE POOL / <span style={{ color: '#ffffff', fontWeight: '700' }}>{formatPrizeLabel(activeEventData.prizePool)}</span>
+                            </div>
+                            {activeEventData.time && (
+                              <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.4rem',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.64rem',
+                                letterSpacing: '0.11em',
+                                textTransform: 'uppercase',
+                                color: '#cbd5e1',
+                                background: 'rgba(255, 255, 255, 0.06)',
+                                border: '1px solid rgba(255, 255, 255, 0.14)',
+                                padding: '0.2rem 0.55rem',
+                                borderRadius: '999px'
+                              }}>
+                                <span>TIME</span>
+                                <span style={{ color: '#38bdf8', fontWeight: 700 }}>{activeEventData.time}</span>
+                              </span>
+                            )}
                           </div>
                           <button
                             type="button"
@@ -3792,18 +3818,33 @@ See you at *SRISHTI 2.7*! 🚀`;
                     style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: '10px', pointerEvents: 'none', border: '1px solid rgba(9, 9, 11, 0.1)' }}
                   />
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', textAlign: 'left' }}>
-                    <span style={{
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', textAlign: 'left' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.35rem',
                       fontFamily: 'var(--font-mono)',
-                      fontSize: '0.68rem',
-                      letterSpacing: '0.18em',
+                      fontSize: '0.64rem',
+                      letterSpacing: '0.12em',
                       color: '#71717a',
-                      textTransform: 'uppercase'
+                      textTransform: 'uppercase',
+                      lineHeight: 1.3
                     }}>
-                      {selectedEventDetails.category || 'EVENT'} / {selectedEventDetails.type === 'both' ? 'SOLO OR TEAM' : selectedEventDetails.type === 'team' ? `TEAM UP TO ${selectedEventDetails.maxTeamSize || 4}` : 'SOLO ENTRY'}
-                    </span>
+                      <span>{selectedEventDetails.category || 'EVENT'}</span>
+                      <span style={{ opacity: 0.45 }}>/</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>
+                        {selectedEventDetails.type === 'both'
+                          ? 'SOLO OR TEAM'
+                          : selectedEventDetails.type === 'team'
+                            ? (selectedEventDetails.minTeamSize && selectedEventDetails.minTeamSize === selectedEventDetails.maxTeamSize
+                              ? `TEAM OF ${selectedEventDetails.maxTeamSize}`
+                              : `TEAM UP TO ${selectedEventDetails.maxTeamSize || 4}`)
+                            : 'SOLO ENTRY'}
+                      </span>
+                    </div>
                     <span style={{
-                      fontSize: 'clamp(1.5rem, 3.8vw, 2.05rem)',
+                      fontSize: 'clamp(1.45rem, 3.6vw, 2rem)',
                       lineHeight: '1.08',
                       textTransform: 'uppercase',
                       display: 'block',
@@ -3820,33 +3861,33 @@ See you at *SRISHTI 2.7*! 🚀`;
                   {/* Clean architectural metadata ledger (no pastel pills) */}
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                    gridTemplateColumns: 'minmax(0, 0.92fr) minmax(0, 1.36fr) minmax(0, 0.72fr)',
                     borderTop: '1px solid rgba(9, 9, 11, 0.14)',
                     borderBottom: '1px solid rgba(9, 9, 11, 0.14)',
-                    marginTop: '0.15rem',
+                    marginTop: '0.2rem',
                     textAlign: 'left'
                   }}>
-                    <div style={{ padding: '0.7rem 0.6rem 0.7rem 0', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                    <div style={{ padding: '0.7rem 0.55rem 0.7rem 0', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.22rem' }}>
                         DATE
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
                         {selectedEventDetails.date || '2027-01-08'}
                       </div>
                     </div>
-                    <div style={{ padding: '0.7rem 0.6rem', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                    <div style={{ padding: '0.7rem 0.55rem', borderRight: '1px solid rgba(9, 9, 11, 0.1)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.22rem' }}>
                         TIME
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
                         {selectedEventDetails.time || '10:00 AM'}
                       </div>
                     </div>
-                    <div style={{ padding: '0.7rem 0 0.7rem 0.6rem' }}>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.2rem' }}>
+                    <div style={{ padding: '0.7rem 0 0.7rem 0.55rem' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', letterSpacing: '0.16em', color: '#71717a', textTransform: 'uppercase', marginBottom: '0.22rem' }}>
                         PRIZE POOL
                       </div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', fontWeight: 700, color: '#09090b', whiteSpace: 'nowrap' }}>
                         {formatPrizeLabel(selectedEventDetails.prizePool).replace(/^prize\s*pool\s*[:\-–—/]?\s*/i, '') || 'Updating'}
                       </div>
                     </div>
