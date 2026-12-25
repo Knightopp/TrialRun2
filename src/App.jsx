@@ -3628,7 +3628,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                               transition="melt"
                               intensity={0.55}
                               aberration={0.35}
-                              drift={0.4}
+                              drift={0}
                               autoplay={false}
                             />
                           </Suspense>

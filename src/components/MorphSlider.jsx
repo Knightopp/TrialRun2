@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Renderer, Triangle, Program, Mesh, Texture } from 'ogl';
 import { gsap } from 'gsap';
 
@@ -96,17 +97,28 @@ mat2 rot(float a) {
   return mat2(c, -s, s, c);
 }
 
-vec2 coverUV(vec2 uv, vec2 res, vec2 img) {
+vec2 containUV(vec2 uv, vec2 res, vec2 img) {
   float rA = res.x / max(res.y, 1.0);
   float iA = img.x / max(img.y, 1.0);
   vec2 s = vec2(1.0);
   float ratio = rA / max(iA, 0.0001);
   if (ratio > 1.0) {
-    s.y = 1.0 / ratio;
-  } else {
     s.x = ratio;
+  } else {
+    s.y = 1.0 / ratio;
   }
   return (uv - 0.5) * s + 0.5;
+}
+
+vec3 sampleContained(sampler2D tex, vec2 uv, float ca, vec3 bg) {
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+    return bg;
+  }
+  return vec3(
+    texture2D(tex, clamp(uv + vec2(ca, 0.0), 0.0, 1.0)).r,
+    texture2D(tex, clamp(uv, 0.0, 1.0)).g,
+    texture2D(tex, clamp(uv - vec2(ca, 0.0), 0.0, 1.0)).b
+  );
 }
 
 void main() {
@@ -159,21 +171,13 @@ void main() {
     }
   }
 
-  vec2 sC = coverUV(uvC, uResolution, uCurrentSize);
-  vec2 sN = coverUV(uvN, uResolution, uNextSize);
+  vec2 sC = containUV(uvC, uResolution, uCurrentSize);
+  vec2 sN = containUV(uvN, uResolution, uNextSize);
 
   float ca = uReduce < 0.5 ? uAberration * env * 0.03 : 0.0;
 
-  vec3 colC = vec3(
-    texture2D(tCurrent, sC + vec2(ca, 0.0)).r,
-    texture2D(tCurrent, sC).g,
-    texture2D(tCurrent, sC - vec2(ca, 0.0)).b
-  );
-  vec3 colN = vec3(
-    texture2D(tNext, sN + vec2(ca, 0.0)).r,
-    texture2D(tNext, sN).g,
-    texture2D(tNext, sN - vec2(ca, 0.0)).b
-  );
+  vec3 colC = sampleContained(tCurrent, sC, ca, uOverlay);
+  vec3 colN = sampleContained(tNext, sN, ca, uOverlay);
 
   vec3 col = mix(colC, colN, m);
 
@@ -528,6 +532,8 @@ export default function MorphSlider({
   const [index, setIndex] = useState(startIndex);
   const [hovering, setHovering] = useState(false);
   const [hasWebGL, setHasWebGL] = useState(() => isWebGLSupported());
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(startIndex);
 
   const optsRef = useRef();
   optsRef.current = { transition, duration, ease, intensity, scale, aberration, drift, overlayColor, loop };
@@ -595,17 +601,48 @@ export default function MorphSlider({
     return () => clearTimeout(id);
   }, [autoplay, autoplayDelay, hovering, index, items.length]);
 
+  const openLightbox = useCallback(() => {
+    setLightboxIndex(index);
+    setLightboxOpen(true);
+  }, [index]);
+
+  const closeLightbox = useCallback(() => {
+    setLightboxOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const handleLightboxKey = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeLightbox();
+      } else if (e.key === 'ArrowRight' && items.length > 1) {
+        e.preventDefault();
+        setLightboxIndex(prev => (prev + 1) % items.length);
+      } else if (e.key === 'ArrowLeft' && items.length > 1) {
+        e.preventDefault();
+        setLightboxIndex(prev => (prev - 1 + items.length) % items.length);
+      }
+    };
+    window.addEventListener('keydown', handleLightboxKey);
+    return () => window.removeEventListener('keydown', handleLightboxKey);
+  }, [lightboxOpen, closeLightbox, items.length]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
     let startX = 0;
+    let startY = 0;
     let width = 1;
     let active = false;
+    let moved = false;
 
     const onDown = e => {
       const rect = el.getBoundingClientRect();
       width = rect.width || 1;
       startX = e.clientX;
+      startY = e.clientY;
+      moved = false;
       const px = (e.clientX - rect.left) / rect.width;
       const py = (e.clientY - rect.top) / rect.height;
       engineRef.current?.setPointer(px, 1 - py);
@@ -617,14 +654,23 @@ export default function MorphSlider({
       }
     };
     const onMove = e => {
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        moved = true;
+      }
       if (!active) return;
-      const ndx = (e.clientX - startX) / width;
+      const ndx = dx / width;
       engineRef.current?.drag(ndx);
     };
     const onUp = () => {
-      if (!active) return;
-      active = false;
-      engineRef.current?.endDrag();
+      if (active) {
+        active = false;
+        engineRef.current?.endDrag();
+      }
+      if (!moved) {
+        openLightbox();
+      }
     };
 
     el.addEventListener('pointerdown', onDown);
@@ -638,7 +684,7 @@ export default function MorphSlider({
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
     };
-  }, []);
+  }, [openLightbox]);
 
   const onKeyDown = useCallback(
     e => {
@@ -697,7 +743,7 @@ export default function MorphSlider({
                   inset: 0,
                   width: '100%',
                   height: '100%',
-                  objectFit: 'cover',
+                  objectFit: 'contain',
                   opacity: i === index ? 1 : 0,
                   transition: 'opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
                   pointerEvents: 'none'
@@ -776,6 +822,89 @@ export default function MorphSlider({
           ))}
         </div>
       )}
+
+      <button
+        type="button"
+        className="morph-slider-expand"
+        aria-label="Expand image"
+        title="Click to expand"
+        onClick={openLightbox}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path
+            d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+
+      {lightboxOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="morph-lightbox-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={items[lightboxIndex]?.caption || 'Expanded image'}
+            onClick={closeLightbox}
+          >
+            <button
+              type="button"
+              className="morph-lightbox-close"
+              aria-label="Close expanded view"
+              onClick={closeLightbox}
+            >
+              ✕
+            </button>
+
+            {items.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="morph-lightbox-nav morph-lightbox-prev"
+                  aria-label="Previous image"
+                  onClick={e => {
+                    e.stopPropagation();
+                    setLightboxIndex(prev => (prev - 1 + items.length) % items.length);
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="morph-lightbox-nav morph-lightbox-next"
+                  aria-label="Next image"
+                  onClick={e => {
+                    e.stopPropagation();
+                    setLightboxIndex(prev => (prev + 1) % items.length);
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </>
+            )}
+
+            <div className="morph-lightbox-content" onClick={e => e.stopPropagation()}>
+              <img
+                src={items[lightboxIndex]?.image}
+                alt={items[lightboxIndex]?.caption || `Slide ${lightboxIndex + 1}`}
+                className="morph-lightbox-img"
+              />
+              {items[lightboxIndex]?.caption && (
+                <div className="morph-lightbox-caption">{items[lightboxIndex].caption}</div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
