@@ -7,7 +7,7 @@ import {
   FiTrash2, FiDownload, FiEye, FiRefreshCw, FiShield, 
   FiCheck, FiX, FiActivity, FiPhone, FiMail, FiBookOpen, 
   FiAlertCircle, FiLayers, FiUserCheck, FiAward, FiMapPin, FiLock,
-  FiStar, FiUploadCloud, FiExternalLink, FiFileText, FiImage
+  FiStar, FiUploadCloud, FiExternalLink, FiFileText, FiImage, FiCopy
 } from 'react-icons/fi';
 import { useTransitionNavigate } from './AsciiPageTransition';
 import { generateCardImagePng } from '../utils/cardImageGenerator';
@@ -123,6 +123,12 @@ export default function AdminDashboard() {
   const [isSavingUpi, setIsSavingUpi] = useState(false);
   const [paymentFilter, setPaymentFilter] = useState('all'); // 'all', 'pending', 'verified', 'failed'
   const [verifyingRegId, setVerifyingRegId] = useState(null);
+
+  // Signed-in leads (auth.users + participants + OTP) & orphaned payment proofs
+  const [signedInLeads, setSignedInLeads] = useState([]);
+  const [orphanedProofs, setOrphanedProofs] = useState([]);
+  const [leadFilter, setLeadFilter] = useState('all'); // 'all', 'missing', 'otp_pending', 'registered'
+  const [leadsError, setLeadsError] = useState(null);
 
   // Search & filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -504,6 +510,26 @@ See you at *SRISHTI 2.7*! 🚀`;
       try {
         const upiData = await fetchUpiAccountsConfig();
         if (Array.isArray(upiData)) setUpiAccounts(upiData);
+      } catch (_) {}
+
+      // 10. Fetch Signed-In Leads (auth.users joined with participants/registrations/OTPs) & Payment Proofs
+      try {
+        const { data: leadsData, error: leadsErr } = await supabase.rpc('fn_admin_get_signed_in_leads');
+        if (!leadsErr && Array.isArray(leadsData)) {
+          setSignedInLeads(leadsData);
+          setLeadsError(null);
+        } else if (leadsErr) {
+          setLeadsError(leadsErr.message || 'Could not load signed-in leads');
+        }
+      } catch (err) {
+        setLeadsError(err?.message || 'Could not load signed-in leads');
+      }
+
+      try {
+        const { data: proofsData, error: proofsErr } = await supabase.rpc('fn_admin_get_orphaned_payment_proofs');
+        if (!proofsErr && Array.isArray(proofsData)) {
+          setOrphanedProofs(proofsData);
+        }
       } catch (_) {}
 
     } catch (err) {
@@ -2321,6 +2347,20 @@ See you at *SRISHTI 2.7*! 🚀`;
                 <FiCheckCircle />
                 <span>Registrations</span>
                 <span className="admin-tab-counter">{registrations.length}</span>
+              </button>
+            )}
+
+            {/* Leads & Sign-Ins (Admin & Registration Desk) */}
+            {(adminRole === 'admin' || adminRole === 'registration') && (
+              <button
+                onClick={() => { setActiveTab('leads'); setSearchQuery(''); }}
+                className={`admin-tab-item ${activeTab === 'leads' ? 'active' : ''}`}
+              >
+                <FiMail />
+                <span>Leads &amp; Sign-Ins</span>
+                <span className="admin-tab-counter">
+                  {signedInLeads.filter(l => l.lead_status !== 'registered').length}
+                </span>
               </button>
             )}
 
@@ -4421,6 +4461,418 @@ See you at *SRISHTI 2.7*! 🚀`;
               </div>
             </div>
           </div>
+          );
+        })()}
+
+        {/* ========================================================================= */}
+        {/* TAB 6B: SIGNED-IN LEADS, MISSING REGISTRATIONS & ORPHANED PROOFS */}
+        {/* ========================================================================= */}
+        {activeTab === 'leads' && (adminRole === 'admin' || adminRole === 'registration') && (() => {
+          const totalSignedIn = signedInLeads.length;
+          const missingCount = signedInLeads.filter(l => l.lead_status === 'signed_in_no_reg' || l.lead_status === 'profile_only').length;
+          const otpPendingCount = signedInLeads.filter(l => l.lead_status === 'otp_pending').length;
+          const unlinkedProofs = orphanedProofs.filter(p => !p.is_linked);
+
+          const filteredLeads = signedInLeads.filter(l => {
+            if (leadFilter === 'missing' && l.lead_status !== 'signed_in_no_reg' && l.lead_status !== 'profile_only') return false;
+            if (leadFilter === 'otp_pending' && l.lead_status !== 'otp_pending') return false;
+            if (leadFilter === 'registered' && l.lead_status !== 'registered') return false;
+            if (!searchQuery.trim()) return true;
+            const q = searchQuery.toLowerCase();
+            return (
+              String(l.email || '').toLowerCase().includes(q) ||
+              String(l.name || '').toLowerCase().includes(q) ||
+              String(l.phone || '').toLowerCase().includes(q) ||
+              String(l.college || '').toLowerCase().includes(q) ||
+              String(l.participant_code || '').toLowerCase().includes(q) ||
+              String(l.registered_events || '').toLowerCase().includes(q)
+            );
+          });
+
+          const copyText = (val, label) => {
+            if (!val) return;
+            navigator.clipboard?.writeText(val).then(() => {
+              showToast(`Copied ${label}: ${val}`, 'success');
+            }).catch(() => {
+              showToast(`Could not copy ${label}`, 'error');
+            });
+          };
+
+          const formatLeadDate = (iso) => {
+            if (!iso) return '—';
+            try {
+              return new Date(iso).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+              });
+            } catch {
+              return String(iso);
+            }
+          };
+
+          const getStatusBadge = (status) => {
+            if (status === 'registered') {
+              return { label: 'Registered', bg: 'rgba(16,185,129,0.16)', color: '#34d399', border: 'rgba(16,185,129,0.35)' };
+            }
+            if (status === 'profile_only') {
+              return { label: 'Profile Only', bg: 'rgba(56,189,248,0.16)', color: '#38bdf8', border: 'rgba(56,189,248,0.35)' };
+            }
+            if (status === 'otp_pending') {
+              return { label: 'OTP Pending', bg: 'rgba(245,158,11,0.16)', color: '#fbbf24', border: 'rgba(245,158,11,0.35)' };
+            }
+            return { label: 'Signed In · No Reg', bg: 'rgba(244,63,94,0.16)', color: '#fb7185', border: 'rgba(244,63,94,0.35)' };
+          };
+
+          const exportLeadsData = filteredLeads.map(l => ({
+            email: l.email || '',
+            status: l.lead_status || '',
+            name: l.name || '',
+            participant_code: l.participant_code || '',
+            phone: l.phone || '',
+            college: l.college || '',
+            department: l.department || '',
+            year: l.year || '',
+            registered_events: l.registered_events || '',
+            payment_status: l.latest_payment_status || '',
+            last_sign_in_at: l.last_sign_in_at || '',
+            auth_created_at: l.auth_created_at || '',
+            otp_last_sent_at: l.otp_last_sent_at || ''
+          }));
+
+          return (
+            <div>
+              {/* Summary KPIs */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.85rem', marginBottom: '1.15rem' }}>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-title">Total Signed-In Emails</span>
+                  <div className="admin-stat-value">{totalSignedIn}</div>
+                </div>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-title">Signed In · Missing Reg</span>
+                  <div className="admin-stat-value" style={{ color: '#fb7185' }}>{missingCount}</div>
+                </div>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-title">OTP Pending / Unverified</span>
+                  <div className="admin-stat-value" style={{ color: '#fbbf24' }}>{otpPendingCount}</div>
+                </div>
+                <div className="admin-stat-card">
+                  <span className="admin-stat-title">Orphaned Payment Proofs</span>
+                  <div className="admin-stat-value" style={{ color: '#38bdf8' }}>{unlinkedProofs.length}</div>
+                </div>
+              </div>
+
+              {/* Honest Data Recovery Note */}
+              <div style={{
+                background: 'rgba(245, 158, 11, 0.08)',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                borderRadius: '12px',
+                padding: '0.9rem 1.1rem',
+                marginBottom: '1.25rem',
+                color: '#fde68a',
+                fontSize: '0.84rem',
+                lineHeight: 1.55
+              }}>
+                <strong>Note on phone numbers &amp; colleges:</strong> Hard-deleted participants are no longer stored in Postgres, so only users who still have a row in <code>public.participants</code> show their phone, name, and college here. For deleted submissions, check the <strong>tsrknight@gmail.com</strong> inbox for <code>[SRISHTI 2.7] Registration:</code> alerts — and review the <strong>Orphaned Payment Proofs</strong> below.
+              </div>
+
+              {leadsError && (
+                <div style={{
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  borderRadius: '10px',
+                  padding: '0.75rem 1rem',
+                  marginBottom: '1rem',
+                  color: '#fca5a5',
+                  fontSize: '0.85rem'
+                }}>
+                  {leadsError}
+                </div>
+              )}
+
+              {/* Header + Controls */}
+              <div className="admin-section-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+                <h2 style={{ margin: 0 }}>Signed-In Users &amp; Leads ({filteredLeads.length})</h2>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+                  <div className="admin-search-wrap" style={{ minWidth: '220px' }}>
+                    <FiSearch className="admin-search-icon" />
+                    <input
+                      type="text"
+                      placeholder="Search email, name, phone, college..."
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      className="admin-search-input"
+                    />
+                  </div>
+                  <select
+                    value={leadFilter}
+                    onChange={e => setLeadFilter(e.target.value)}
+                    className="admin-filter-select"
+                  >
+                    <option value="all">All ({totalSignedIn})</option>
+                    <option value="missing">Signed In · No Reg ({missingCount})</option>
+                    <option value="otp_pending">OTP Pending ({otpPendingCount})</option>
+                    <option value="registered">Registered ({signedInLeads.filter(l => l.lead_status === 'registered').length})</option>
+                  </select>
+                  <button
+                    onClick={() => fetchAllData(adminRole, currentStaff?.id)}
+                    className="admin-action-btn admin-action-secondary"
+                    title="Refresh Leads"
+                  >
+                    <FiRefreshCw />
+                    <span>Refresh</span>
+                  </button>
+                  <button
+                    onClick={() => handleExportCsv('signed_in_leads', exportLeadsData)}
+                    className="admin-action-btn admin-action-secondary"
+                  >
+                    <FiDownload />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Leads Table */}
+              <div className="admin-table-container" style={{ marginBottom: '2rem' }}>
+                <div className="admin-table-scroll">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Email &amp; Contact</th>
+                        <th>Name / Pass Code</th>
+                        <th>Phone</th>
+                        <th>College / Dept</th>
+                        <th>Status &amp; Events</th>
+                        <th>Last Activity</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLeads.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" style={{ textAlign: 'center', color: '#71717a', padding: '2rem' }}>
+                            No signed-in users match your filter.
+                          </td>
+                        </tr>
+                      ) : filteredLeads.map(l => {
+                        const badge = getStatusBadge(l.lead_status);
+                        const cleanPhone = String(l.phone || '').replace(/[^\d+]/g, '');
+                        const waDigits = cleanPhone.replace(/\D/g, '');
+                        const waPhone = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+                        return (
+                          <tr key={l.auth_user_id || l.email}>
+                            <td>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                <span style={{ color: '#f8fafc', fontWeight: 600, fontSize: '0.86rem', wordBreak: 'break-all' }}>
+                                  {l.email}
+                                </span>
+                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                  <a
+                                    href={`mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent('SRISHTI 2.7 Registration Follow-Up')}`}
+                                    className="admin-badge"
+                                    style={{
+                                      background: 'rgba(56,189,248,0.14)',
+                                      color: '#38bdf8',
+                                      border: '1px solid rgba(56,189,248,0.35)',
+                                      textDecoration: 'none',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.25rem',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    <FiMail size={11} /> Email
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => copyText(l.email, 'email')}
+                                    className="admin-badge"
+                                    style={{
+                                      background: 'rgba(255,255,255,0.06)',
+                                      color: '#d4d4d8',
+                                      border: '1px solid rgba(255,255,255,0.14)',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '0.25rem',
+                                      cursor: 'pointer'
+                                    }}
+                                  >
+                                    <FiCopy size={11} /> Copy
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              {l.name ? (
+                                <div>
+                                  <div style={{ color: '#f8fafc', fontWeight: 600 }}>{l.name}</div>
+                                  {l.participant_code && (
+                                    <div style={{ color: '#38bdf8', fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                                      {l.participant_code}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span style={{ color: '#71717a', fontSize: '0.82rem' }}>Not in participants table</span>
+                              )}
+                            </td>
+                            <td>
+                              {l.phone ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                  <span style={{ color: '#f8fafc', fontFamily: 'monospace', fontSize: '0.84rem' }}>{l.phone}</span>
+                                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                    <a
+                                      href={`tel:${cleanPhone}`}
+                                      className="admin-badge"
+                                      style={{
+                                        background: 'rgba(16,185,129,0.14)',
+                                        color: '#34d399',
+                                        border: '1px solid rgba(16,185,129,0.35)',
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.25rem'
+                                      }}
+                                    >
+                                      <FiPhone size={11} /> Call
+                                    </a>
+                                    {waPhone && (
+                                      <a
+                                        href={`https://wa.me/${waPhone}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="admin-badge"
+                                        style={{
+                                          background: 'rgba(34,197,94,0.14)',
+                                          color: '#4ade80',
+                                          border: '1px solid rgba(34,197,94,0.35)',
+                                          textDecoration: 'none'
+                                        }}
+                                      >
+                                        WhatsApp
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span style={{ color: '#71717a', fontSize: '0.8rem' }}>—</span>
+                              )}
+                            </td>
+                            <td>
+                              {l.college ? (
+                                <div style={{ fontSize: '0.82rem', color: '#e4e4e7' }}>
+                                  <div>{l.college}</div>
+                                  {(l.department || l.year) && (
+                                    <div style={{ color: '#a1a1aa', fontSize: '0.75rem' }}>
+                                      {[l.department, l.year].filter(Boolean).join(' · ')}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span style={{ color: '#71717a', fontSize: '0.8rem' }}>—</span>
+                              )}
+                            </td>
+                            <td>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
+                                <span
+                                  className="admin-badge"
+                                  style={{ background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}
+                                >
+                                  {badge.label}
+                                </span>
+                                {l.registered_events && (
+                                  <span style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
+                                    {l.registered_events}
+                                    {l.latest_payment_status ? ` (${l.latest_payment_status})` : ''}
+                                  </span>
+                                )}
+                                {l.otp_pending && l.otp_attempts > 0 && (
+                                  <span style={{ fontSize: '0.72rem', color: '#fbbf24' }}>
+                                    OTP attempts: {l.otp_attempts}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td style={{ fontSize: '0.78rem', color: '#a1a1aa', whiteSpace: 'nowrap' }}>
+                              <div>{formatLeadDate(l.last_sign_in_at || l.otp_last_sent_at || l.auth_created_at)}</div>
+                              {l.last_sign_in_at && (
+                                <div style={{ fontSize: '0.7rem', color: '#71717a' }}>
+                                  Created: {formatLeadDate(l.auth_created_at)}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Orphaned & All Payment Proof Screenshots */}
+              <div className="admin-section-header">
+                <h2 style={{ margin: 0 }}>
+                  Orphaned Payment Proofs ({unlinkedProofs.length} unlinked / {orphanedProofs.length} total)
+                </h2>
+              </div>
+              {orphanedProofs.length === 0 ? (
+                <div style={{ color: '#71717a', padding: '1rem 0' }}>No payment proof screenshots found in Storage.</div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+                  {orphanedProofs.map(proof => (
+                    <div
+                      key={proof.object_name}
+                      style={{
+                        background: 'rgba(15, 23, 42, 0.72)',
+                        border: proof.is_linked ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(244,63,94,0.45)',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        flexDirection: 'column'
+                      }}
+                    >
+                      <a href={proof.public_url} target="_blank" rel="noreferrer" style={{ display: 'block', background: '#020617' }}>
+                        <img
+                          src={proof.public_url}
+                          alt={proof.event_hint || 'Payment proof'}
+                          style={{ width: '100%', height: '180px', objectFit: 'cover', display: 'block' }}
+                        />
+                      </a>
+                      <div style={{ padding: '0.8rem 0.9rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: '0.84rem', fontFamily: 'monospace' }}>
+                            {proof.event_hint}
+                          </span>
+                          <span
+                            className="admin-badge"
+                            style={proof.is_linked
+                              ? { background: 'rgba(16,185,129,0.16)', color: '#34d399', border: '1px solid rgba(16,185,129,0.35)' }
+                              : { background: 'rgba(244,63,94,0.16)', color: '#fb7185', border: '1px solid rgba(244,63,94,0.35)' }}
+                          >
+                            {proof.is_linked ? 'Linked' : 'Unlinked / Missing'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                          Uploaded: {formatLeadDate(proof.created_at)}
+                        </div>
+                        <a
+                          href={proof.public_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="admin-action-btn admin-action-secondary"
+                          style={{ marginTop: '0.35rem', justifyContent: 'center', textDecoration: 'none', fontSize: '0.78rem' }}
+                        >
+                          <FiExternalLink size={13} />
+                          <span>Open Full Screenshot</span>
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           );
         })()}
 
