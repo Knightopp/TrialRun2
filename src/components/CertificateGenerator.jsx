@@ -32,6 +32,8 @@ import {
   utf8ToBase64Url,
   applyTemplateTokens
 } from '../utils/certificateGrouping';
+import { supabase } from '../supabaseClient';
+import { MAIN_BASE_URL } from '../utils/appHosts';
 import './CertificateGenerator.css';
 
 const DB_NAME = 'SmartCertGeneratorDB';
@@ -163,6 +165,91 @@ function formatSentTime(iso) {
   }
 }
 
+function getSiteCertEndpoint() {
+  const base =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? ''
+      : (MAIN_BASE_URL || '');
+  return `${base}/api/send_certificates`;
+}
+
+function reencodePngToJpegBase64(base64Png, maxWidth = 1800, quality = 0.88) {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !base64Png) {
+      resolve({ contentBase64: base64Png, mimeType: 'image/png', ext: '.png' });
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({ contentBase64: base64Png, mimeType: 'image/png', ext: '.png' });
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const jpgUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve({
+          contentBase64: jpgUrl.split(',')[1] || base64Png,
+          mimeType: 'image/jpeg',
+          ext: '.jpg'
+        });
+      } catch (_) {
+        resolve({ contentBase64: base64Png, mimeType: 'image/png', ext: '.png' });
+      }
+    };
+    img.onerror = () => resolve({ contentBase64: base64Png, mimeType: 'image/png', ext: '.png' });
+    img.src = `data:image/png;base64,${base64Png}`;
+  });
+}
+
+async function prepareAttachmentsForSiteMailer(attachments, maxTotalChars = 3_600_000) {
+  const initialTotal = attachments.reduce((sum, a) => sum + String(a.base64Png || '').length, 0);
+  if (initialTotal <= maxTotalChars) {
+    return attachments.map((a) => ({
+      filename: a.fileName,
+      contentBase64: a.base64Png,
+      mimeType: 'image/png'
+    }));
+  }
+
+  // Gently compress large multi-member bundles so they stay cleanly under Vercel's ~4.5 MB body limit
+  const presets = [
+    { maxWidth: 1800, quality: 0.88 },
+    { maxWidth: 1500, quality: 0.8 },
+    { maxWidth: 1280, quality: 0.72 }
+  ];
+
+  let latest = [];
+  for (const preset of presets) {
+    latest = await Promise.all(
+      attachments.map(async (a) => {
+        const res = await reencodePngToJpegBase64(a.base64Png, preset.maxWidth, preset.quality);
+        const filename = res.ext === '.jpg'
+          ? String(a.fileName || 'certificate.png').replace(/\.png$/i, '.jpg')
+          : a.fileName;
+        return {
+          filename,
+          contentBase64: res.contentBase64,
+          mimeType: res.mimeType
+        };
+      })
+    );
+    const total = latest.reduce((sum, a) => sum + String(a.contentBase64 || '').length, 0);
+    if (total <= maxTotalChars) break;
+  }
+  return latest;
+}
+
 export default function CertificateGenerator({
   events = [],
   participants = [],
@@ -235,7 +322,8 @@ export default function CertificateGenerator({
   const [lightboxState, setLightboxState] = useState(null); // { items: [{ row, cert }], index: number }
   const [emailPreviewModal, setEmailPreviewModal] = useState(null); // { teamGroup, to, subject, body, attachments, memberCount }
 
-  // Email dispatch (Gmail API OAuth — sends 1 bundled email per Event + Team to the Team Leader)
+  // Email dispatch (defaults to the site's existing Gmail SMTP mailer on Vercel; optional Google OAuth override)
+  const [sendTransport, setSendTransport] = useState('site_smtp'); // 'site_smtp' | 'google_oauth'
   const [showEmailPanel, setShowEmailPanel] = useState(true);
   const [emailSenderName, setEmailSenderName] = useState('SRISHTI 2.7 Organizing Team');
   const [emailSubject, setEmailSubject] = useState(DEFAULT_TEAM_EMAIL_SUBJECT);
@@ -247,6 +335,8 @@ export default function CertificateGenerator({
   const [sendingBundleKey, setSendingBundleKey] = useState(null);
   const [sentBundles, setSentBundles] = useState(() => loadSentBundles());
   const tokenClientRef = useRef(null);
+
+  const isMailerReady = sendTransport === 'site_smtp' || Boolean(googleAccessToken);
 
   useEffect(() => {
     try {
@@ -1584,8 +1674,18 @@ export default function CertificateGenerator({
   };
 
   const handleSendTeamBundles = async (teamGroupsToSend, { skipAlreadySent = true, confirmLabel = '' } = {}) => {
-    if (!googleAccessToken) {
-      showToast('Connect your Google account first.', 'warning');
+    let adminAccessToken = '';
+    if (sendTransport === 'site_smtp') {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        adminAccessToken = session?.access_token || '';
+      } catch (_) {}
+      if (!adminAccessToken) {
+        showToast('Your admin session expired. Please sign in to /admin again.', 'error');
+        return;
+      }
+    } else if (!googleAccessToken) {
+      showToast('Connect your Google account first or switch back to Site Mailer.', 'warning');
       setSubView('review');
       return;
     }
@@ -1622,6 +1722,7 @@ export default function CertificateGenerator({
     // Ensure every needed certificate is freshly rendered (no stale previews sent)
     const allNeededRows = targets.flatMap((t) => t.includedMembers);
     const readyMap = await renderCertificatesForRows(allNeededRows, { onlyMissingOrStale: true });
+    const siteEndpoint = getSiteCertEndpoint();
 
     for (let i = 0; i < targets.length; i++) {
       const { teamGroup, includedMembers } = targets[i];
@@ -1653,17 +1754,39 @@ export default function CertificateGenerator({
         continue;
       }
 
-      const mime = buildMultipartEmailMime({
-        senderEmail: googleUserEmail,
-        senderName: emailSenderName,
-        to: content.to,
-        subject: content.subject,
-        body: content.body,
-        attachments: content.attachments
-      });
-
       try {
-        const res = await sendMimeViaGmail(mime);
+        let res;
+        let sentFileNames = content.attachments.map((a) => a.fileName);
+
+        if (sendTransport === 'site_smtp') {
+          const packedAttachments = await prepareAttachmentsForSiteMailer(content.attachments);
+          sentFileNames = packedAttachments.map((a) => a.filename);
+          res = await fetch(siteEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${adminAccessToken}`
+            },
+            body: JSON.stringify({
+              to: content.to,
+              subject: content.subject,
+              body: content.body,
+              senderName: emailSenderName,
+              attachments: packedAttachments
+            })
+          });
+        } else {
+          const mime = buildMultipartEmailMime({
+            senderEmail: googleUserEmail,
+            senderName: emailSenderName,
+            to: content.to,
+            subject: content.subject,
+            body: content.body,
+            attachments: content.attachments
+          });
+          res = await sendMimeViaGmail(mime);
+        }
+
         if (res.ok) {
           sent++;
           setSentBundles((prev) => ({
@@ -1671,19 +1794,24 @@ export default function CertificateGenerator({
             [teamGroup.sentKey]: {
               to: content.to,
               sentAt: new Date().toISOString(),
-              count: content.attachments.length,
+              count: sentFileNames.length,
               eventName: teamGroup.eventName,
               teamName: teamGroup.isTeam ? teamGroup.teamName : teamGroup.leaderName,
-              fileNames: content.attachments.map((a) => a.fileName)
+              fileNames: sentFileNames
             }
           }));
         } else {
           failed++;
           let errText = `HTTP ${res.status}`;
-          try {
-            const j = await res.json();
-            if (j?.error?.message) errText = j.error.message;
-          } catch (_) {}
+          if (res.status === 404 && sendTransport === 'site_smtp') {
+            errText = 'Endpoint /api/send_certificates not found on this host (use deployed site or switch to Google OAuth).';
+          } else {
+            try {
+              const j = await res.json();
+              if (j?.error?.message) errText = j.error.message;
+              else if (typeof j?.error === 'string') errText = j.error;
+            } catch (_) {}
+          }
           errors.push(`${teamGroup.teamName} (${content.to}): ${errText}`);
         }
       } catch (err) {
@@ -2778,7 +2906,33 @@ export default function CertificateGenerator({
             {showEmailPanel && (
               <div className="cert-email-composer-grid">
                 <div className="cert-email-auth-col">
-                  {!googleAccessToken ? (
+                  <div className="cert-field-group">
+                    <span className="cert-field-label">Sender Account</span>
+                    <div className="cert-mode-pills" style={{ width: '100%' }}>
+                      <button
+                        type="button"
+                        className={`cert-mode-pill ${sendTransport === 'site_smtp' ? 'active' : ''}`}
+                        style={{ flex: 1, justifyContent: 'center' }}
+                        onClick={() => setSendTransport('site_smtp')}
+                      >
+                        Site Mailer
+                      </button>
+                      <button
+                        type="button"
+                        className={`cert-mode-pill ${sendTransport === 'google_oauth' ? 'active' : ''}`}
+                        style={{ flex: 1, justifyContent: 'center' }}
+                        onClick={() => setSendTransport('google_oauth')}
+                      >
+                        Custom Gmail
+                      </button>
+                    </div>
+                  </div>
+
+                  {sendTransport === 'site_smtp' ? (
+                    <div className="cert-connected-pill">
+                      <span>Ready: <strong>srishti2.7stc@gmail.com</strong> (site mailer)</span>
+                    </div>
+                  ) : !googleAccessToken ? (
                     <button type="button" className="cert-btn cert-btn-primary" onClick={handleConnectGoogle}>
                       <FiMail /> Connect Google Account
                     </button>
@@ -2853,7 +3007,7 @@ export default function CertificateGenerator({
               <button
                 type="button"
                 className="cert-btn cert-btn-success"
-                disabled={!googleAccessToken || isSendingEmails || isGenerating || bundleStats.pendingCount === 0}
+                disabled={!isMailerReady || isSendingEmails || isGenerating || bundleStats.pendingCount === 0}
                 onClick={handleSendBulkEmails}
               >
                 <FiSend />
@@ -2995,7 +3149,7 @@ export default function CertificateGenerator({
                           <button
                             type="button"
                             className="cert-btn cert-btn-success cert-btn-sm"
-                            disabled={!googleAccessToken || isSendingEmails || evPendingTeams.length === 0}
+                            disabled={!isMailerReady || isSendingEmails || evPendingTeams.length === 0}
                             onClick={() =>
                               handleSendTeamBundles(ev.teams, {
                                 skipAlreadySent: true,
@@ -3094,7 +3248,7 @@ export default function CertificateGenerator({
                                     <button
                                       type="button"
                                       className={`cert-btn cert-btn-sm ${sentInfo ? 'cert-btn-sky' : 'cert-btn-success'}`}
-                                      disabled={!googleAccessToken || isSendingEmails || isGenerating || teamIncluded.length === 0 || !team.leaderEmail}
+                                      disabled={!isMailerReady || isSendingEmails || isGenerating || teamIncluded.length === 0 || !team.leaderEmail}
                                       onClick={() => handleSendTeamBundles([team], { skipAlreadySent: false })}
                                     >
                                       <FiSend />
@@ -3350,7 +3504,7 @@ export default function CertificateGenerator({
               <button
                 type="button"
                 className="cert-btn cert-btn-success"
-                disabled={!googleAccessToken || isSendingEmails || !emailPreviewModal.to || emailPreviewModal.attachments.length === 0}
+                disabled={!isMailerReady || isSendingEmails || !emailPreviewModal.to || emailPreviewModal.attachments.length === 0}
                 onClick={async () => {
                   const target = emailPreviewModal.teamGroup;
                   setEmailPreviewModal(null);
@@ -3358,7 +3512,7 @@ export default function CertificateGenerator({
                 }}
               >
                 <FiSend />
-                {googleAccessToken ? `Send ${emailPreviewModal.attachments.length} Certs to Leader` : 'Connect Gmail First'}
+                {isMailerReady ? `Send ${emailPreviewModal.attachments.length} Certs to Leader` : 'Connect Gmail First'}
               </button>
             </div>
           </div>
