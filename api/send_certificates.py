@@ -51,6 +51,8 @@ def verify_supabase_admin(bearer_token: str) -> tuple[bool, int, str]:
             "apikey": SUPABASE_ANON_KEY,
             "Authorization": f"Bearer {bearer_token}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "srishti-cert-mailer/1.0",
         },
     )
 
@@ -111,9 +113,8 @@ def build_certificate_email_message(
         used_names.add(dedup.lower())
 
         subtype = "jpeg" if mime_type == "image/jpeg" else "png"
-        part = MIMEImage(img_bytes, _subtype=subtype)
+        part = MIMEImage(img_bytes, _subtype=subtype, name=dedup)
         part.add_header("Content-Disposition", "attachment", filename=dedup)
-        part.add_header("Content-Type", mime_type, name=dedup)
         msg.attach(part)
 
     return msg, len(used_names)

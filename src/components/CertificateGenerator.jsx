@@ -166,12 +166,23 @@ function formatSentTime(iso) {
 }
 
 function getSiteCertEndpoint() {
-  const base =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? ''
-      : (MAIN_BASE_URL || '');
-  return `${base}/api/send_certificates`;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    // Avoid 308 redirect from apex srishti27.in -> www.srishti27.in (browsers block CORS preflight redirects)
+    // and route register.srishti27.in to the main Vercel project where SRISHTI_GMAIL_APP_PASSWORD is set.
+    if (host === 'www.srishti27.in' || host === 'srishti2-7.vercel.app') {
+      return '/api/send_certificates';
+    }
+    if (host === 'srishti27.in' || host === 'register.srishti27.in') {
+      return 'https://www.srishti27.in/api/send_certificates';
+    }
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return '/api/send_certificates';
+    }
+  }
+  const raw = (MAIN_BASE_URL || 'https://www.srishti27.in').replace(/\/+$/, '');
+  const normalized = raw === 'https://srishti27.in' ? 'https://www.srishti27.in' : raw;
+  return `${normalized}/api/send_certificates`;
 }
 
 function reencodePngToJpegBase64(base64Png, maxWidth = 1800, quality = 0.88) {
@@ -212,7 +223,7 @@ function reencodePngToJpegBase64(base64Png, maxWidth = 1800, quality = 0.88) {
   });
 }
 
-async function prepareAttachmentsForSiteMailer(attachments, maxTotalChars = 3_600_000) {
+async function prepareAttachmentsForSiteMailer(attachments, maxTotalChars = 3_200_000) {
   const initialTotal = attachments.reduce((sum, a) => sum + String(a.base64Png || '').length, 0);
   if (initialTotal <= maxTotalChars) {
     return attachments.map((a) => ({
@@ -226,7 +237,8 @@ async function prepareAttachmentsForSiteMailer(attachments, maxTotalChars = 3_60
   const presets = [
     { maxWidth: 1800, quality: 0.88 },
     { maxWidth: 1500, quality: 0.8 },
-    { maxWidth: 1280, quality: 0.72 }
+    { maxWidth: 1280, quality: 0.72 },
+    { maxWidth: 1100, quality: 0.65 }
   ];
 
   let latest = [];
@@ -1829,7 +1841,7 @@ export default function CertificateGenerator({
     const summary = `Completed! Sent: ${sent} email bundle(s), Failed/Skipped: ${failed}${errors.length > 0 ? ` — ${errors[0]}` : ''}`;
     setEmailStatus(summary);
     showToast(
-      `Sent ${sent} bundle${sent === 1 ? '' : 's'}${failed > 0 ? `, ${failed} failed` : ''}`,
+      `Sent ${sent} bundle${sent === 1 ? '' : 's'}${failed > 0 ? `, ${failed} failed` : ''}${errors.length > 0 ? `: ${errors[0]}` : ''}`,
       sent > 0 && failed === 0 ? 'success' : failed > 0 ? 'warning' : 'info'
     );
   };
