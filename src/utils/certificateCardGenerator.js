@@ -66,7 +66,7 @@ async function ensureFontsLoaded(canvasObjects = []) {
   await document.fonts.ready.catch(() => {});
 }
 
-async function renderFromAdminTemplate(globalTemplate, fieldMap) {
+export async function renderFromAdminTemplate(globalTemplate, fieldMap) {
   const bgImgEl = await loadImg(globalTemplate.templateImage);
   if (!bgImgEl || !bgImgEl.width || !bgImgEl.height) return null;
 
@@ -96,6 +96,7 @@ async function renderFromAdminTemplate(globalTemplate, fieldMap) {
 
     const qrTasks = [];
     enlivened.forEach((obj) => {
+      if (obj.id === 'grid-line') return;
       if (obj.type === 'text' && obj.id) {
         const val = resolveTokenValue(fieldMap, obj.id);
         obj.set({ text: val });

@@ -558,6 +558,631 @@
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
+.cert-badge.neutral {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.cert-badge.purple {
+  background: rgba(168, 85, 247, 0.15);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+}
+
+.cert-btn-sm {
+  padding: 0.38rem 0.68rem;
+  font-size: 0.74rem;
+  border-radius: 7px;
+}
+
+.cert-section-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.cert-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cert-filter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.cert-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+}
+
+.cert-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #71717a;
+  pointer-events: none;
+}
+
+.cert-compact-select {
+  width: auto;
+  min-width: 175px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.76rem;
+}
+
+.cert-empty-state {
+  text-align: center;
+  padding: 2.5rem 1.25rem;
+  color: #71717a;
+  font-size: 0.85rem;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+
+/* Stats Strip (Review Tab) */
+.cert-review-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.cert-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.85rem;
+}
+
+.cert-stat-card {
+  background: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 0.9rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cert-stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #a1a1aa;
+}
+
+.cert-stat-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.cert-stat-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #a1a1aa;
+}
+
+/* Email Composer */
+.cert-email-composer-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.95rem;
+  border-radius: 12px;
+  background: #101014;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cert-email-auth-col,
+.cert-email-fields-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cert-connected-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #6ee7b7;
+  font-size: 0.76rem;
+}
+
+.cert-delivery-note {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.cert-review-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.cert-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cert-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cert-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #10b981);
+  transition: width 0.2s ease;
+}
+
+.cert-progress-text {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #7dd3fc;
+}
+
+.cert-email-status-bar {
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  color: #e4e4e7;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+/* Event -> Team -> Member Accordion */
+.cert-events-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cert-event-group {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: #0c0c10;
+  overflow: hidden;
+}
+
+.cert-event-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  background: #14141a;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.cert-event-header:hover {
+  background: #191922;
+}
+
+.cert-event-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #ffffff;
+}
+
+.cert-event-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.cert-code-pill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+}
+
+.cert-event-meta {
+  font-size: 0.74rem;
+  color: #a1a1aa;
+  margin-top: 0.18rem;
+}
+
+.cert-event-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cert-event-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cert-team-card {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #09090c;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.cert-team-card.is-team {
+  border-left: 3px solid #38bdf8;
+}
+
+.cert-team-card.is-sent {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.cert-team-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cert-team-header-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.cert-team-header-left input[type='checkbox'] {
+  margin-top: 0.28rem;
+}
+
+.cert-team-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cert-team-name {
+  color: #ffffff;
+  font-size: 0.92rem;
+}
+
+.cert-team-leader-line {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  margin-top: 0.28rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cert-team-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Member Certificate Preview Cards */
+.cert-member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 0.85rem;
+}
+
+.cert-member-card {
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #121218;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.cert-member-card.is-winner {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.cert-member-card.excluded {
+  opacity: 0.48;
+}
+
+.cert-thumb-box {
+  position: relative;
+  aspect-ratio: 16 / 11;
+  background: #07070b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.cert-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cert-thumb-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: #a1a1aa;
+  font-size: 0.76rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.cert-thumb-flag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 0.18rem 0.45rem;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cert-thumb-flag.warn {
+  background: rgba(245, 158, 11, 0.92);
+  color: #000000;
+}
+
+.cert-thumb-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 7px;
+  background: rgba(9, 9, 11, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cert-thumb-box:hover .cert-thumb-zoom {
+  opacity: 1;
+}
+
+.cert-member-info {
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.cert-member-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.cert-member-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.cert-member-name {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cert-member-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #7dd3fc;
+}
+
+.cert-member-sub {
+  font-size: 0.71rem;
+  color: #a1a1aa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cert-member-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+/* Lightbox & Email Preview Modals */
+.cert-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(6px);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.cert-modal-card {
+  width: 100%;
+  max-height: 92vh;
+  background: #0d0d12;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+}
+
+.cert-lightbox-card {
+  max-width: 1040px;
+}
+
+.cert-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1.2rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.cert-modal-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.cert-modal-sub {
+  font-size: 0.76rem;
+  color: #a1a1aa;
+  margin-top: 0.2rem;
+}
+
+.cert-lightbox-stage {
+  background: #050508;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  flex: 1;
+}
+
+.cert-lightbox-img {
+  max-width: 100%;
+  max-height: 68vh;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cert-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.cert-email-preview-fields {
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  overflow-y: auto;
+}
+
+.cert-preview-box {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #14141b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.82rem;
+}
+
+.cert-preview-pre {
+  margin: 0.25rem 0 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #14141b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.cert-attachments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.cert-attachment-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #e0f2fe;
+}
+
 @media (max-width: 1024px) {
   .cert-studio-workspace {
     grid-template-columns: 1fr;
@@ -572,5 +1197,19 @@
     height: auto;
     max-height: none;
     overflow: visible;
+  }
+
+  .cert-email-composer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .cert-member-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cert-compact-select {
+    width: 100%;
   }
 }

@@ -6,8 +6,10 @@ import { saveAs } from 'file-saver';
 import QRCode from 'qrcode';
 import {
   FiAward, FiDatabase, FiUploadCloud, FiGrid, FiPlus, FiTrash2,
-  FiDownload, FiEye, FiRefreshCw, FiCheckCircle,
-  FiSearch, FiMail, FiLayers, FiChevronLeft, FiChevronRight, FiRotateCcw, FiSave
+  FiDownload, FiEye, FiRefreshCw, FiUsers,
+  FiSearch, FiMail, FiLayers, FiChevronLeft, FiChevronRight,
+  FiChevronDown, FiChevronUp, FiRotateCcw, FiSave, FiSend,
+  FiX, FiAlertTriangle, FiFolder
 } from 'react-icons/fi';
 import {
   DEFAULT_CERT_UNLOCK_AT,
@@ -16,12 +18,31 @@ import {
   fetchGlobalCertificateTemplate,
   saveGlobalCertificateTemplate
 } from '../utils/certificateTemplateStore';
+import {
+  generateEventCertificatePng,
+  renderFromAdminTemplate
+} from '../utils/certificateCardGenerator';
+import {
+  sanitizeFilePart,
+  expandDbCandidateRows,
+  normalizeCsvRows,
+  groupRowsByEventAndTeam,
+  buildTeamEmailContent,
+  buildMultipartEmailMime,
+  utf8ToBase64Url,
+  applyTemplateTokens
+} from '../utils/certificateGrouping';
 import './CertificateGenerator.css';
 
 const DB_NAME = 'SmartCertGeneratorDB';
 const STORE_NAME = 'AppStateStore';
 const FORM_STORAGE_KEY = 'srishti_cert_generator_form_state';
+const SENT_BUNDLES_STORAGE_KEY = 'srishti_cert_sent_bundles_v1';
 const GRID_SIZE = 40;
+
+const DEFAULT_TEAM_EMAIL_SUBJECT = 'SRISHTI 2.7 Certificates — {Event} ({TeamName})';
+const DEFAULT_TEAM_EMAIL_BODY =
+  'Hello {LeaderName},\n\nCongratulations on participating in {Event} at SRISHTI 2.7!\nPlease find attached all {MemberCount} official certificate(s) for {TeamName}:\n\n{MemberList}\n\nPlease share each teammate\'s certificate with them.\n\nWarm regards,\nSRISHTI 2.7 Team\nSt Thomas College, Thrissur';
 
 const FONT_OPTIONS = [
   'Arial',
@@ -45,14 +66,6 @@ const POSITION_PRESETS = [
   'Coordinator',
   'Volunteer'
 ];
-
-function sanitizeSegment(val, fallback = 'NA') {
-  const cleaned = String(val || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '')
-    .slice(0, 14);
-  return cleaned || fallback;
-}
 
 function openIdb() {
   return new Promise((resolve, reject) => {
@@ -126,45 +139,28 @@ async function generateQrDataUrl(value) {
   }
 }
 
-function buildMimeMessage(senderEmail, senderName, to, subject, body, base64Png, fileName) {
-  const boundary = 'boundary_' + Math.random().toString(36).substring(2);
-  const fromHeader = senderName ? `${senderName} <${senderEmail}>` : senderEmail;
-  return [
-    `From: ${fromHeader}`,
-    `To: ${to}`,
-    `Subject: =?utf-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 7bit',
-    '',
-    body,
-    '',
-    `--${boundary}`,
-    `Content-Type: image/png; name="${fileName}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${fileName}"`,
-    '',
-    base64Png,
-    '',
-    `--${boundary}--`
-  ].join('\r\n');
+function loadSentBundles() {
+  try {
+    const raw = localStorage.getItem(SENT_BUNDLES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
 }
 
-function base64urlEncode(str) {
-  const base64 = btoa(unescape(encodeURIComponent(str)));
-  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function applyTemplateTokens(pattern, row, headers) {
-  let result = String(pattern || '');
-  headers.forEach((h) => {
-    const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    result = result.replace(new RegExp(`\\{${escaped}\\}`, 'gi'), String(row[h] ?? ''));
-  });
-  return result;
+function formatSentTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch (_) {
+    return '';
+  }
 }
 
 export default function CertificateGenerator({
@@ -178,12 +174,12 @@ export default function CertificateGenerator({
   onRefreshDb = null,
   showToast = () => {}
 }) {
-  // Top-level sub-view: 'studio' | 'recipients'
+  // Top-level sub-view: 'studio' | 'recipients' | 'review'
   const [subView, setSubView] = useState('studio');
   // Data source mode: 'database' | 'csv'
   const [dataSourceMode, setDataSourceMode] = useState('database');
 
-  // Database filter states (read-only from existing Supabase tables)
+  // Database & grouping filter states (read-only from existing Supabase tables)
   const [selectedEventId, setSelectedEventId] = useState('all');
   const [eligibilityFilter, setEligibilityFilter] = useState(() =>
     eventAttendance.length > 0 ? 'event_attended' : 'verified_registrations'
@@ -192,6 +188,9 @@ export default function CertificateGenerator({
   const [positionOverrides, setPositionOverrides] = useState({});
   const [excludedKeys, setExcludedKeys] = useState({});
   const [recipientSearch, setRecipientSearch] = useState('');
+  const [recipientTypeFilter, setRecipientTypeFilter] = useState('all'); // 'all' | 'teams' | 'solo' | 'unsent'
+  const [memberSortMode, setMemberSortMode] = useState('leader_first'); // 'leader_first' | 'name_az'
+  const [expandedEventKeys, setExpandedEventKeys] = useState({});
 
   // CSV mode states
   const [csvData, setCsvData] = useState([]);
@@ -213,6 +212,7 @@ export default function CertificateGenerator({
   const [winnerTemplateFileName, setWinnerTemplateFileName] = useState('');
   const [winnerCanvasObjects, setWinnerCanvasObjects] = useState([]);
   const [partCanvasObjects, setPartCanvasObjects] = useState([]);
+  const [templateVersion, setTemplateVersion] = useState(1);
   const [winnersMap, setWinnersMap] = useState({}); // { "SRI271003::SRI27-RELAY": { participantCode, eventCode, position } }
   const [unlockAt, setUnlockAt] = useState(DEFAULT_CERT_UNLOCK_AT);
   const [isPublishingGlobal, setIsPublishingGlobal] = useState(false);
@@ -226,49 +226,59 @@ export default function CertificateGenerator({
   const [previewIndex, setPreviewIndex] = useState(0);
   const [isPreviewingRealData, setIsPreviewingRealData] = useState(false);
 
-  // Generation & Filename states
+  // Generation, preview cache & Filename states
   const [fileNamePattern, setFileNamePattern] = useState('{ParticipantCode}_{Name}_Cert');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [renderProgress, setRenderProgress] = useState({ current: 0, total: 0, label: '' });
   const [statusMessage, setStatusMessage] = useState('');
-  const [generatedCerts, setGeneratedCerts] = useState([]);
+  const [certsByRowKey, setCertsByRowKey] = useState({});
+  const [lightboxState, setLightboxState] = useState(null); // { items: [{ row, cert }], index: number }
+  const [emailPreviewModal, setEmailPreviewModal] = useState(null); // { teamGroup, to, subject, body, attachments, memberCount }
 
-  // Email dispatch (Gmail API OAuth from bulk_certificate_generator)
-  const [showEmailPanel, setShowEmailPanel] = useState(false);
-  const [emailColumn, setEmailColumn] = useState('Email');
+  // Email dispatch (Gmail API OAuth — sends 1 bundled email per Event + Team to the Team Leader)
+  const [showEmailPanel, setShowEmailPanel] = useState(true);
   const [emailSenderName, setEmailSenderName] = useState('SRISHTI 2.7 Organizing Team');
-  const [emailSubject, setEmailSubject] = useState('Your Official SRISHTI 2.7 Certificate — {Event}');
-  const [emailBody, setEmailBody] = useState(
-    'Hello {Name},\n\nCongratulations! Please find attached your official SRISHTI 2.7 certificate for {Event}.\nDelegate ID: {ParticipantCode}\nCertificate ID: {CertificateID}\n\nWarm regards,\nSRISHTI 2.7 Team\nSt Thomas College, Thrissur'
-  );
+  const [emailSubject, setEmailSubject] = useState(DEFAULT_TEAM_EMAIL_SUBJECT);
+  const [emailBody, setEmailBody] = useState(DEFAULT_TEAM_EMAIL_BODY);
   const [googleAccessToken, setGoogleAccessToken] = useState(null);
   const [googleUserEmail, setGoogleUserEmail] = useState('');
   const [emailStatus, setEmailStatus] = useState('');
   const [isSendingEmails, setIsSendingEmails] = useState(false);
+  const [sendingBundleKey, setSendingBundleKey] = useState(null);
+  const [sentBundles, setSentBundles] = useState(() => loadSentBundles());
   const tokenClientRef = useRef(null);
 
-  // ---------------------------------------------------------------------------
-  // 1. READ RECIPIENT DATA FROM EXISTING CONNECTED SUPABASE TABLES
-  // ---------------------------------------------------------------------------
-  const gateCheckedInSet = useMemo(() => {
-    const set = new Set();
-    arrivalCheckins.forEach((a) => {
-      if (a.participant_id) set.add(a.participant_id);
-      if (a.participants?.participant_code) set.add(a.participants.participant_code);
-    });
-    return set;
-  }, [arrivalCheckins]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SENT_BUNDLES_STORAGE_KEY, JSON.stringify(sentBundles));
+    } catch (_) {}
+  }, [sentBundles]);
 
-  const eventAttendanceMap = useMemo(() => {
-    const map = new Map();
-    eventAttendance.forEach((att) => {
-      const pKey = att.participant_id || att.participants?.participant_code || '';
-      const eKey = att.event_id || att.events?.event_code || '';
-      if (pKey && eKey) map.set(`${pKey}::${eKey}`, att);
-      if (pKey) map.set(`${pKey}::ANY`, att);
-    });
-    return map;
-  }, [eventAttendance]);
+  useEffect(() => {
+    if (!lightboxState && !emailPreviewModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxState(null);
+        setEmailPreviewModal(null);
+      } else if (lightboxState && lightboxState.items.length > 1) {
+        if (e.key === 'ArrowRight') {
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: (prev.index + 1) % prev.items.length } : null
+          );
+        } else if (e.key === 'ArrowLeft') {
+          setLightboxState((prev) =>
+            prev ? { ...prev, index: (prev.index - 1 + prev.items.length) % prev.items.length } : null
+          );
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxState, emailPreviewModal]);
 
+  // ---------------------------------------------------------------------------
+  // 1. READ RECIPIENT & TEAMMATE DATA FROM EXISTING CONNECTED SUPABASE TABLES
+  // ---------------------------------------------------------------------------
   const eventsByIdOrCode = useMemo(() => {
     const map = new Map();
     events.forEach((ev) => {
@@ -278,152 +288,138 @@ export default function CertificateGenerator({
     return map;
   }, [events]);
 
-  const participantsByIdOrCode = useMemo(() => {
-    const map = new Map();
-    participants.forEach((p) => {
-      if (p.id) map.set(p.id, p);
-      if (p.participant_code) map.set(p.participant_code, p);
-    });
-    return map;
-  }, [participants]);
+  const dbAllCandidateRows = useMemo(
+    () =>
+      expandDbCandidateRows({
+        participants,
+        registrations,
+        eventAttendance,
+        arrivalCheckins,
+        events,
+        eligibilityFilter,
+        positionOverrides,
+        winnersMap,
+        defaultPosition
+      }),
+    [
+      participants,
+      registrations,
+      eventAttendance,
+      arrivalCheckins,
+      events,
+      eligibilityFilter,
+      positionOverrides,
+      winnersMap,
+      defaultPosition
+    ]
+  );
 
-  const dbAllCandidateRows = useMemo(() => {
-    const seen = new Set();
-    const rows = [];
+  const normalizedCsvRows = useMemo(
+    () =>
+      normalizeCsvRows(csvData).map((row) => ({
+        ...row,
+        Position: positionOverrides[row._rowKey] ?? row.Position ?? defaultPosition
+      })),
+    [csvData, positionOverrides, defaultPosition]
+  );
 
-    const makeRow = ({ participant, event, registration, attendedRecord }) => {
-      if (!participant) return null;
-      const pCode = participant.participant_code || participant.id || 'DELEGATE';
-      const evObj = event || (registration?.event_id ? eventsByIdOrCode.get(registration.event_id) : null);
-      const evCode = evObj?.event_code || 'FEST';
-      const evName = evObj?.name || evObj?.label || 'SRISHTI 2.7';
-      const rowKey = `${participant.id || pCode}::${evObj?.id || evCode}`;
+  const allSourceRows = dataSourceMode === 'csv' ? normalizedCsvRows : dbAllCandidateRows;
 
-      if (seen.has(rowKey)) return null;
-      seen.add(rowKey);
-
-      const certCode = `SRI27-${sanitizeSegment(evCode, 'FEST')}-${sanitizeSegment(pCode, 'PART')}`;
-      const gateCheckedIn = gateCheckedInSet.has(participant.id) || gateCheckedInSet.has(pCode);
-      const hasEventAttended = Boolean(
-        attendedRecord ||
-        eventAttendanceMap.get(`${participant.id}::${evObj?.id}`) ||
-        eventAttendanceMap.get(`${pCode}::${evCode}`)
-      );
-      const winnerKey = makeWinnerLookupKey(pCode, evCode);
-      const savedWinner = winnersMap[winnerKey];
-      const position = positionOverrides[rowKey] ?? savedWinner?.position ?? defaultPosition;
-
-      return {
-        _rowKey: rowKey,
-        _eventId: evObj?.id || null,
-        _gateCheckedIn: gateCheckedIn,
-        _eventAttended: hasEventAttended,
-        _paymentStatus: registration?.payment_status || 'none',
-        Name: participant.name || 'Participant',
-        ParticipantCode: pCode,
-        Email: participant.email || '',
-        Phone: participant.phone || '',
-        College: participant.college || 'St Thomas College, Thrissur',
-        Department: participant.department || '',
-        Year: participant.year || '',
-        Event: evName,
-        EventCode: evCode,
-        Category: evObj?.category || 'FEST',
-        Venue: evObj?.venue || 'Campus Venue',
-        Date: evObj?.date || '2026-12-10',
-        TeamName: registration?.team_name || 'Individual',
-        Position: position,
-        CertificateID: certCode
-      };
-    };
-
-    if (eligibilityFilter === 'all_participants') {
-      participants.forEach((p) => {
-        const row = makeRow({ participant: p, event: null, registration: null });
-        if (row) rows.push(row);
-      });
-    } else if (eligibilityFilter === 'event_attended') {
-      eventAttendance.forEach((att) => {
-        const participant =
-          participantsByIdOrCode.get(att.participant_id) ||
-          participantsByIdOrCode.get(att.participants?.participant_code) ||
-          att.participants;
-        const event =
-          eventsByIdOrCode.get(att.event_id) ||
-          eventsByIdOrCode.get(att.events?.event_code) ||
-          att.events;
-        const matchingReg = registrations.find(
-          (r) =>
-            (r.participant_id === participant?.id || r.participants?.participant_code === participant?.participant_code) &&
-            (r.event_id === event?.id || r.events?.event_code === event?.event_code)
-        );
-        const row = makeRow({ participant, event, registration: matchingReg, attendedRecord: att });
-        if (row) rows.push(row);
-      });
-    } else {
-      registrations.forEach((reg) => {
-        const participant =
-          participantsByIdOrCode.get(reg.participant_id) ||
-          participantsByIdOrCode.get(reg.participants?.participant_code) ||
-          reg.participants;
-        const event =
-          eventsByIdOrCode.get(reg.event_id) ||
-          eventsByIdOrCode.get(reg.events?.event_code) ||
-          reg.events;
-
-        if (!participant) return;
-
-        if (eligibilityFilter === 'verified_registrations') {
-          const st = String(reg.payment_status || '').toLowerCase();
-          if (st !== 'verified' && st !== 'paid' && st !== 'confirmed' && st !== 'free') return;
-        }
-        if (eligibilityFilter === 'gate_checked_in') {
-          const isGate = gateCheckedInSet.has(participant.id) || gateCheckedInSet.has(participant.participant_code);
-          if (!isGate) return;
-        }
-
-        const row = makeRow({ participant, event, registration: reg });
-        if (row) rows.push(row);
-      });
-    }
-
-    return rows;
-  }, [
-    participants,
-    registrations,
-    eventAttendance,
-    eligibilityFilter,
-    eventsByIdOrCode,
-    participantsByIdOrCode,
-    gateCheckedInSet,
-    eventAttendanceMap,
-    positionOverrides,
-    winnersMap,
-    defaultPosition
-  ]);
-
-  const filteredDbRows = useMemo(() => {
+  const filteredCandidateRows = useMemo(() => {
     const q = recipientSearch.trim().toLowerCase();
-    return dbAllCandidateRows.filter((row) => {
-      if (selectedEventId !== 'all') {
+    return allSourceRows.filter((row) => {
+      if (dataSourceMode === 'database' && selectedEventId !== 'all') {
         const targetEv = eventsByIdOrCode.get(selectedEventId);
         const matchesEvent =
           row._eventId === selectedEventId ||
           (targetEv && (row.EventCode === targetEv.event_code || row.Event === targetEv.name));
         if (!matchesEvent) return false;
       }
+      if (recipientTypeFilter === 'teams' && !row._isTeam) return false;
+      if (recipientTypeFilter === 'solo' && row._isTeam) return false;
+      if (recipientTypeFilter === 'unsent') {
+        const sentKey = `${String(row._eventKey || row.EventCode || 'FEST').trim()}::${String(row._teamKey || 'TEAM').trim()}`;
+        if (sentBundles[sentKey]) return false;
+      }
       if (q) {
-        const hay = `${row.Name} ${row.ParticipantCode} ${row.Email} ${row.College} ${row.Event} ${row.CertificateID}`.toLowerCase();
+        const hay = `${row.Name} ${row.ParticipantCode} ${row.Email} ${row.College} ${row.Event} ${row.EventCode} ${row.CertificateID} ${row.TeamName} ${row.LeaderName || ''} ${row.LeaderEmail || ''} ${row._memberRoll || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [dbAllCandidateRows, selectedEventId, eventsByIdOrCode, recipientSearch]);
+  }, [allSourceRows, dataSourceMode, selectedEventId, eventsByIdOrCode, recipientTypeFilter, sentBundles, recipientSearch]);
 
-  const activeRows = useMemo(() => {
-    if (dataSourceMode === 'csv') return csvData;
-    return filteredDbRows.filter((r) => !excludedKeys[r._rowKey]);
-  }, [dataSourceMode, csvData, filteredDbRows, excludedKeys]);
+  const activeRows = useMemo(
+    () => filteredCandidateRows.filter((r) => !excludedKeys[r._rowKey]),
+    [filteredCandidateRows, excludedKeys]
+  );
+
+  const groupedFilteredEvents = useMemo(
+    () => groupRowsByEventAndTeam(filteredCandidateRows, { sortMembers: memberSortMode }),
+    [filteredCandidateRows, memberSortMode]
+  );
+
+  const groupedActiveEvents = useMemo(
+    () => groupRowsByEventAndTeam(activeRows, { sortMembers: memberSortMode }),
+    [activeRows, memberSortMode]
+  );
+
+  const bundleStats = useMemo(() => {
+    let totalTeams = 0;
+    let totalSolo = 0;
+    let totalBundles = 0;
+    let sentCount = 0;
+    let missingEmailBundles = 0;
+    let renderedCount = 0;
+    let staleCount = 0;
+
+    groupedActiveEvents.forEach((ev) => {
+      ev.teams.forEach((team) => {
+        totalBundles++;
+        if (team.isTeam) totalTeams++;
+        else totalSolo++;
+        if (sentBundles[team.sentKey]) sentCount++;
+        if (!String(team.leaderEmail || '').trim()) missingEmailBundles++;
+        team.members.forEach((m) => {
+          const cert = certsByRowKey[m._rowKey];
+          if (cert?.dataUrl) {
+            renderedCount++;
+            if (cert.position !== m.Position || cert.templateVersion !== templateVersion) {
+              staleCount++;
+            }
+          }
+        });
+      });
+    });
+
+    return {
+      eventCount: groupedActiveEvents.length,
+      totalBundles,
+      totalTeams,
+      totalSolo,
+      totalCertificates: activeRows.length,
+      sentCount,
+      pendingCount: Math.max(0, totalBundles - sentCount),
+      missingEmailBundles,
+      renderedCount,
+      staleCount
+    };
+  }, [groupedActiveEvents, activeRows.length, sentBundles, certsByRowKey, templateVersion]);
+
+  const isEventExpanded = useCallback(
+    (eventKey) => {
+      if (expandedEventKeys[eventKey] !== undefined) return Boolean(expandedEventKeys[eventKey]);
+      return true;
+    },
+    [expandedEventKeys]
+  );
+
+  const toggleEventExpanded = useCallback((eventKey) => {
+    setExpandedEventKeys((prev) => ({
+      ...prev,
+      [eventKey]: prev[eventKey] === undefined ? false : !prev[eventKey]
+    }));
+  }, []);
 
   const availableHeaders = useMemo(() => {
     if (dataSourceMode === 'csv') {
@@ -441,6 +437,9 @@ export default function CertificateGenerator({
       'Venue',
       'Date',
       'TeamName',
+      'LeaderName',
+      'LeaderEmail',
+      'Role',
       'Position',
       'CertificateID',
       'Email',
@@ -624,14 +623,13 @@ export default function CertificateGenerator({
           qrColumn,
           isQrEnabled,
           isGridEnabled,
-          emailSubject,
-          emailBody,
-          emailSenderName,
-          emailColumn
+          teamEmailSubject: emailSubject,
+          teamEmailBody: emailBody,
+          emailSenderName
         })
       );
     } catch (_) {}
-  }, [fileNamePattern, qrColumn, isQrEnabled, isGridEnabled, emailSubject, emailBody, emailSenderName, emailColumn]);
+  }, [fileNamePattern, qrColumn, isQrEnabled, isGridEnabled, emailSubject, emailBody, emailSenderName]);
 
   useEffect(() => {
     if (!canvasElRef.current || !wrapperRef.current) return undefined;
@@ -729,6 +727,7 @@ export default function CertificateGenerator({
     const onMutate = () => {
       syncLayerList();
       saveCanvasToIdb();
+      setTemplateVersion((v) => v + 1);
     };
 
     canvas.on('selection:created', onSelect);
@@ -748,10 +747,9 @@ export default function CertificateGenerator({
           if (parsed.qrColumn) setQrColumn(parsed.qrColumn);
           if (typeof parsed.isQrEnabled === 'boolean') setIsQrEnabled(parsed.isQrEnabled);
           if (typeof parsed.isGridEnabled === 'boolean') setIsGridEnabled(parsed.isGridEnabled);
-          if (parsed.emailSubject) setEmailSubject(parsed.emailSubject);
-          if (parsed.emailBody) setEmailBody(parsed.emailBody);
+          if (parsed.teamEmailSubject) setEmailSubject(parsed.teamEmailSubject);
+          if (parsed.teamEmailBody) setEmailBody(parsed.teamEmailBody);
           if (parsed.emailSenderName) setEmailSenderName(parsed.emailSenderName);
-          if (parsed.emailColumn) setEmailColumn(parsed.emailColumn);
         }
       } catch (_) {}
 
@@ -867,12 +865,14 @@ export default function CertificateGenerator({
         setWinnerTemplateDataUrl(dataUrl);
         setWinnerTemplateFileName(file.name);
         setWinnerCanvasObjects([]);
+        setTemplateVersion((v) => v + 1);
         loadTemplateFromDataUrl(dataUrl, null);
         showToast(`Loaded WINNER template "${file.name}". Place fields and click "Save & Publish for Everyone"!`, 'success');
       } else {
         setTemplateDataUrl(dataUrl);
         setTemplateFileName(file.name);
         setPartCanvasObjects([]);
+        setTemplateVersion((v) => v + 1);
         await idbSet('templateDataUrl', dataUrl);
         await idbSet('templateFileName', file.name);
         loadTemplateFromDataUrl(dataUrl, null);
@@ -1007,8 +1007,6 @@ export default function CertificateGenerator({
         const cols = Object.keys(parsed[0]);
         if (cols.length > 0) {
           setQrColumn(cols[0]);
-          const emailCol = cols.find((c) => /email|mail/i.test(c)) || cols[0];
-          setEmailColumn(emailCol);
         }
         showToast(`Parsed ${parsed.length} rows from ${file.name}`, 'success');
       } catch (err) {
@@ -1218,86 +1216,255 @@ export default function CertificateGenerator({
   };
 
   // ---------------------------------------------------------------------------
-  // 6. BATCH CERTIFICATE GENERATION (ZIP DOWNLOAD)
+  // 6. CERTIFICATE RENDERING (OFFSCREEN), ZIP EXPORT & TEAM SELECTION HELPERS
   // ---------------------------------------------------------------------------
-  const handleBatchGenerate = async () => {
-    const canvas = fabricRef.current;
-    if (!canvas || !canvas.backgroundImage) {
-      showToast('Upload a certificate template image first.', 'warning');
-      return;
+  const getActiveTemplateBundle = useCallback(() => {
+    const liveObjects = serializeCanvasLayers();
+    const partImage = templateDataUrl || '';
+    const partObjs = templateSlot === 'participation' && hasTemplate ? liveObjects : partCanvasObjects;
+    const winImage = winnerTemplateDataUrl || '';
+    const winObjs = templateSlot === 'winner' && hasTemplate ? liveObjects : winnerCanvasObjects;
+    return {
+      templateImage: partImage || null,
+      canvasObjects: Array.isArray(partObjs) ? partObjs : [],
+      winnerTemplateImage: winImage || null,
+      winnerCanvasObjects: Array.isArray(winObjs) ? winObjs : []
+    };
+  }, [templateDataUrl, winnerTemplateDataUrl, templateSlot, hasTemplate, partCanvasObjects, winnerCanvasObjects]);
+
+  const setAwardForRows = useCallback((rowsList, nextPos) => {
+    if (!Array.isArray(rowsList) || rowsList.length === 0) return;
+    setPositionOverrides((prev) => {
+      const next = { ...prev };
+      rowsList.forEach((row) => {
+        next[row._rowKey] = nextPos;
+      });
+      return next;
+    });
+    if (dataSourceMode === 'database') {
+      setWinnersMap((prev) => {
+        const next = { ...prev };
+        rowsList.forEach((row) => {
+          const wKey = makeWinnerLookupKey(row.ParticipantCode, row.EventCode);
+          if (nextPos && nextPos.toLowerCase() !== 'participation') {
+            next[wKey] = {
+              participantCode: row.ParticipantCode,
+              eventCode: row.EventCode,
+              position: nextPos
+            };
+          } else {
+            delete next[wKey];
+          }
+        });
+        return next;
+      });
     }
-    if (activeRows.length === 0) {
+  }, [dataSourceMode]);
+
+  const setIncludedForRows = useCallback((rowsList, shouldInclude) => {
+    if (!Array.isArray(rowsList) || rowsList.length === 0) return;
+    setExcludedKeys((prev) => {
+      const next = { ...prev };
+      rowsList.forEach((row) => {
+        next[row._rowKey] = !shouldInclude;
+      });
+      return next;
+    });
+  }, []);
+
+  const renderSingleRowDataUrl = async (row, tplBundle) => {
+    const isWinner = Boolean(row.Position && String(row.Position).toLowerCase() !== 'participation');
+    const chosenTpl =
+      isWinner && tplBundle.winnerTemplateImage
+        ? { templateImage: tplBundle.winnerTemplateImage, canvasObjects: tplBundle.winnerCanvasObjects }
+        : tplBundle.templateImage
+          ? { templateImage: tplBundle.templateImage, canvasObjects: tplBundle.canvasObjects }
+          : null;
+
+    if (chosenTpl?.templateImage) {
+      const fieldMap = {
+        ...row,
+        Name: row.Name || 'Participant',
+        ParticipantCode: row.ParticipantCode || 'DELEGATE',
+        Email: row.Email || '',
+        Phone: row.Phone || '',
+        College: row.College || 'St Thomas College, Thrissur',
+        Department: row.Department || '',
+        Year: row.Year || '',
+        Event: row.Event || 'SRISHTI 2.7',
+        EventCode: row.EventCode || 'FEST',
+        Category: row.Category || 'FEST',
+        Venue: row.Venue || 'Campus Venue',
+        Date: row.Date || '2026-12-10',
+        TeamName: row.TeamName || 'Individual',
+        LeaderName: row.LeaderName || row.Name || 'Participant',
+        LeaderEmail: row.LeaderEmail || '',
+        Role: row.Role || 'Individual',
+        Position: row.Position || 'Participation',
+        CertificateID: row.CertificateID || ''
+      };
+      const rendered = await renderFromAdminTemplate(chosenTpl, fieldMap);
+      if (rendered) return rendered;
+    }
+
+    return await generateEventCertificatePng({
+      participantName: row.Name || 'Participant',
+      participantCode: row.ParticipantCode || 'DELEGATE',
+      participantEmail: row.Email || '',
+      participantPhone: row.Phone || '',
+      college: row.College || 'St Thomas College, Thrissur',
+      department: row.Department || '',
+      year: row.Year || '',
+      eventName: row.Event || 'SRISHTI 2.7 Event',
+      eventCode: row.EventCode || 'FEST',
+      eventCategory: row.Category || 'TECHNO-CULTURAL',
+      venue: row.Venue || 'St Thomas College, Thrissur',
+      eventDate: row.Date || '10–11 Dec 2026',
+      teamName: row.TeamName || 'Individual',
+      position: row.Position || 'Participation',
+      isWinner,
+      isAttended: Boolean(row._eventAttended),
+      globalTemplate: null
+    });
+  };
+
+  const renderCertificatesForRows = async (
+    rowsToRender,
+    { downloadZip = false, zipLabel = 'srishti_certificates', switchToReview = false, onlyMissingOrStale = false } = {}
+  ) => {
+    const targetList = Array.isArray(rowsToRender) ? rowsToRender : [];
+    if (targetList.length === 0) {
       showToast('No recipients selected.', 'warning');
-      return;
-    }
-    const designLayers = canvas.getObjects().filter((o) => (o.type === 'text' && o.id) || o.isQrCode);
-    if (designLayers.length === 0) {
-      showToast('Add at least one text field or QR code onto the template first.', 'warning');
-      return;
+      return certsByRowKey;
     }
 
-    setIsGenerating(true);
-    setStatusMessage('Initializing certificate engine...');
+    const tplBundle = getActiveTemplateBundle();
+    const pattern = fileNamePattern.trim() || '{ParticipantCode}_{Name}_Cert';
+    const workingMap = { ...certsByRowKey };
 
-    try {
-      canvas.discardActiveObject();
-      const wasGrid = isGridRef.current;
-      if (wasGrid) drawGrid(false);
+    const queue = onlyMissingOrStale
+      ? targetList.filter((row) => {
+          const existing = workingMap[row._rowKey];
+          return !existing?.dataUrl || existing.position !== row.Position || existing.templateVersion !== templateVersion;
+        })
+      : targetList;
 
-      const originalVpt = canvas.viewportTransform.slice();
-      const origW = canvas.getWidth();
-      const origH = canvas.getHeight();
-      const bgW = canvas.backgroundImage.width;
-      const bgH = canvas.backgroundImage.height;
+    if (queue.length > 0) {
+      setIsGenerating(true);
+      setRenderProgress({ current: 0, total: queue.length, label: 'Preparing renderer...' });
+      setStatusMessage(`Rendering ${queue.length} certificate${queue.length === 1 ? '' : 's'}...`);
 
-      const originalTexts = new Map();
-      canvas.getObjects().forEach((o) => {
-        if (o.type === 'text' && o.id) originalTexts.set(o, o.text);
+      try {
+        for (let i = 0; i < queue.length; i++) {
+          const row = queue[i];
+          setRenderProgress({
+            current: i + 1,
+            total: queue.length,
+            label: `${row.Event} • ${row.Name}`
+          });
+          setStatusMessage(`Rendering (${i + 1}/${queue.length}): ${row.Name} (${row.Event})...`);
+          await new Promise((r) => setTimeout(r, 0));
+
+          const dataUrl = await renderSingleRowDataUrl(row, tplBundle);
+          if (!dataUrl) continue;
+          const rawFname = applyTemplateTokens(pattern, row, availableHeaders) || `${row.ParticipantCode}_${row.Name}_Cert`;
+          const sanitized = sanitizeFilePart(rawFname, `Certificate_${i + 1}`);
+          workingMap[row._rowKey] = {
+            row,
+            fileName: sanitized,
+            dataUrl,
+            position: row.Position,
+            templateVersion
+          };
+        }
+
+        setCertsByRowKey(workingMap);
+        if (!tplBundle.templateImage && !tplBundle.winnerTemplateImage) {
+          showToast(`Rendered ${queue.length} preview(s) using the built-in SRISHTI 2.7 template.`, 'info');
+        } else {
+          showToast(`Rendered ${queue.length} certificate preview(s)!`, 'success');
+        }
+        setStatusMessage(`Ready! ${queue.length} certificate${queue.length === 1 ? '' : 's'} rendered.`);
+      } catch (err) {
+        console.error('Certificate batch error:', err);
+        setStatusMessage(`Error: ${err.message || 'Generation failed'}`);
+        showToast(`Generation failed: ${err.message}`, 'error');
+        setIsGenerating(false);
+        setRenderProgress({ current: 0, total: 0, label: '' });
+        return workingMap;
+      } finally {
+        setIsGenerating(false);
+        setRenderProgress({ current: 0, total: 0, label: '' });
+      }
+    }
+
+    if (downloadZip) {
+      setStatusMessage('Packaging Event/Team ZIP archive...');
+      const zip = new JSZip();
+      const grouped = groupRowsByEventAndTeam(targetList, { sortMembers: memberSortMode });
+      let zippedCount = 0;
+
+      grouped.forEach((ev) => {
+        const evFolder = sanitizeFilePart(`${ev.eventName}_${ev.eventCode}`, 'Event');
+        ev.teams.forEach((team) => {
+          const teamFolder = team.isTeam
+            ? `Team_${sanitizeFilePart(team.teamName, team.leaderName)}`
+            : 'Solo';
+          const used = new Set();
+          team.members.forEach((m, idx) => {
+            const cert = workingMap[m._rowKey];
+            if (!cert?.dataUrl) return;
+            const b64 = String(cert.dataUrl).split(',')[1];
+            if (!b64) return;
+            let fileBase = sanitizeFilePart(cert.fileName, `Certificate_${idx + 1}`);
+            let finalFile = `${fileBase}.png`;
+            let n = 2;
+            while (used.has(finalFile.toLowerCase())) {
+              finalFile = `${fileBase}_${n}.png`;
+              n++;
+            }
+            used.add(finalFile.toLowerCase());
+            zip.file(`${evFolder}/${teamFolder}/${finalFile}`, b64, { base64: true });
+            zippedCount++;
+          });
+        });
       });
 
-      const zip = new JSZip();
-      const pattern = fileNamePattern.trim() || `{${availableHeaders[0] || 'Name'}}_Certificate`;
-      const results = [];
-
-      canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
-      canvas.setWidth(bgW);
-      canvas.setHeight(bgH);
-
-      for (let i = 0; i < activeRows.length; i++) {
-        const row = activeRows[i];
-        setStatusMessage(`Rendering (${i + 1}/${activeRows.length}): ${row.Name || row.ParticipantCode || ''}...`);
-        await new Promise((r) => setTimeout(r, 0));
-
-        await populateCanvasForRow(row);
-        const blob = await new Promise((r) => canvas.getElement().toBlob(r, 'image/png'));
-        const dataUrl = canvas.toDataURL({ format: 'png', quality: 1.0 });
-        const rawFname = applyTemplateTokens(pattern, row, availableHeaders) || `Certificate_${i + 1}`;
-        const sanitized = rawFname.replace(/[^a-z0-9 \-_]/gi, '_').trim() || `Certificate_${i + 1}`;
-        zip.file(`${sanitized}.png`, blob);
-        results.push({ row, fileName: sanitized, dataUrl });
-      }
-
-      originalTexts.forEach((txt, obj) => obj.set({ text: txt }));
-      canvas.setWidth(origW);
-      canvas.setHeight(origH);
-      canvas.setViewportTransform(originalVpt);
-      if (wasGrid) drawGrid(true);
-      canvas.renderAll();
-
-      setStatusMessage('Packaging certificates.zip...');
       const zipBlob = await zip.generateAsync({ type: 'blob' });
-      saveAs(zipBlob, `srishti_certificates_${new Date().toISOString().slice(0, 10)}.zip`);
-      setGeneratedCerts(results);
-
-      setStatusMessage(`Done! ${activeRows.length} certificates downloaded as ZIP.`);
-      showToast(`Generated & downloaded ${activeRows.length} certificates!`, 'success');
-    } catch (err) {
-      console.error('Certificate batch error:', err);
-      setStatusMessage(`Error: ${err.message || 'Generation failed'}`);
-      showToast(`Generation failed: ${err.message}`, 'error');
-    } finally {
-      setIsGenerating(false);
+      saveAs(zipBlob, `${sanitizeFilePart(zipLabel, 'srishti_certificates')}_${new Date().toISOString().slice(0, 10)}.zip`);
+      setStatusMessage(`Done! ${zippedCount} certificates downloaded in Event/Team folders.`);
+      showToast(`Downloaded ZIP with ${zippedCount} certificates organized by Event & Team!`, 'success');
     }
+
+    if (switchToReview) {
+      setSubView('review');
+    }
+
+    return workingMap;
+  };
+
+  const handleBatchGenerate = async () => {
+    await renderCertificatesForRows(activeRows, {
+      downloadZip: true,
+      zipLabel: 'srishti_certificates',
+      switchToReview: true
+    });
+  };
+
+  const handleDownloadSingleCert = (row, cert) => {
+    if (!cert?.dataUrl) return;
+    const fname = `${sanitizeFilePart(cert.fileName || `${row.ParticipantCode}_${row.Name}_Cert`, 'certificate')}.png`;
+    saveAs(cert.dataUrl, fname);
+  };
+
+  const handleDownloadTeamZip = async (teamGroup) => {
+    const included = teamGroup.members.filter((m) => !excludedKeys[m._rowKey]);
+    if (included.length === 0) return;
+    await renderCertificatesForRows(included, {
+      downloadZip: true,
+      zipLabel: `${teamGroup.eventCode}_${teamGroup.isTeam ? teamGroup.teamName : teamGroup.leaderName}`,
+      onlyMissingOrStale: true
+    });
   };
 
   const handleResetWorkspace = async () => {
@@ -1318,13 +1485,13 @@ export default function CertificateGenerator({
     setCsvFileName('');
     setLayers([]);
     setActiveProps(null);
-    setGeneratedCerts([]);
+    setCertsByRowKey({});
     setStatusMessage('');
     showToast('Certificate workspace reset.', 'info');
   };
 
   // ---------------------------------------------------------------------------
-  // 7. GOOGLE OAUTH GMAIL DISPATCH (from bulk_certificate_generator)
+  // 7. GOOGLE OAUTH GMAIL DISPATCH (TEAM-BUNDLED PER EVENT TO TEAM LEADER)
   // ---------------------------------------------------------------------------
   const handleConnectGoogle = () => {
     const initClient = () => {
@@ -1371,53 +1538,180 @@ export default function CertificateGenerator({
     }
   };
 
-  const handleSendBulkEmails = async () => {
+  const handleOpenEmailPreview = async (teamGroup) => {
+    const included = teamGroup.members.filter((m) => !excludedKeys[m._rowKey]);
+    if (included.length === 0) {
+      showToast('Select at least one member in this team to preview the email.', 'warning');
+      return;
+    }
+    const latestMap = await renderCertificatesForRows(included, { onlyMissingOrStale: true });
+    const payload = buildTeamEmailContent({
+      teamGroup,
+      includedMembers: included,
+      certsByRowKey: latestMap,
+      subjectTemplate: emailSubject,
+      bodyTemplate: emailBody,
+      availableHeaders
+    });
+    setEmailPreviewModal({
+      teamGroup,
+      ...payload,
+      memberCount: included.length
+    });
+  };
+
+  const sendMimeViaGmail = async (mime) => {
+    // Use raw RFC 822 upload endpoint for larger multi-attachment team bundles
+    if (mime.length > 3_500_000) {
+      return await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${googleAccessToken}`,
+          'Content-Type': 'message/rfc822'
+        },
+        body: new Blob([mime], { type: 'message/rfc822' })
+      });
+    }
+    const raw = utf8ToBase64Url(mime);
+    return await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${googleAccessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ raw })
+    });
+  };
+
+  const handleSendTeamBundles = async (teamGroupsToSend, { skipAlreadySent = true, confirmLabel = '' } = {}) => {
     if (!googleAccessToken) {
       showToast('Connect your Google account first.', 'warning');
+      setSubView('review');
       return;
     }
-    if (generatedCerts.length === 0) {
-      showToast('Generate certificates first so PNG attachments are ready.', 'warning');
+
+    const targets = (teamGroupsToSend || [])
+      .map((teamGroup) => ({
+        teamGroup,
+        includedMembers: teamGroup.members.filter((m) => !excludedKeys[m._rowKey])
+      }))
+      .filter(({ teamGroup, includedMembers }) => {
+        if (includedMembers.length === 0) return false;
+        if (skipAlreadySent && sentBundles[teamGroup.sentKey]) return false;
+        return true;
+      });
+
+    if (targets.length === 0) {
+      showToast('No pending team/solo email bundles to send.', 'info');
       return;
     }
+
+    const totalCertsCount = targets.reduce((sum, t) => sum + t.includedMembers.length, 0);
+    if (targets.length > 1) {
+      const ok = window.confirm(
+        `Send ${targets.length} email bundle(s) containing ${totalCertsCount} total certificate(s)${confirmLabel ? ` for ${confirmLabel}` : ''}?\n\nEach team gets ONE email sent to its Team Leader with all included teammates' certificates attached.`
+      );
+      if (!ok) return;
+    }
+
     setIsSendingEmails(true);
     let sent = 0;
     let failed = 0;
+    const errors = [];
 
-    for (let i = 0; i < generatedCerts.length; i++) {
-      const cert = generatedCerts[i];
-      const recipient = String(cert.row[emailColumn] || '').trim();
-      if (!recipient) {
+    // Ensure every needed certificate is freshly rendered (no stale previews sent)
+    const allNeededRows = targets.flatMap((t) => t.includedMembers);
+    const readyMap = await renderCertificatesForRows(allNeededRows, { onlyMissingOrStale: true });
+
+    for (let i = 0; i < targets.length; i++) {
+      const { teamGroup, includedMembers } = targets[i];
+      setSendingBundleKey(teamGroup.sentKey);
+      const leaderEmail = String(teamGroup.leaderEmail || '').trim();
+
+      if (!leaderEmail) {
         failed++;
+        errors.push(`${teamGroup.eventName} / ${teamGroup.teamName}: Missing Team Leader email`);
         continue;
       }
-      setEmailStatus(`Sending (${i + 1}/${generatedCerts.length}) to ${recipient}...`);
-      const subj = applyTemplateTokens(emailSubject, cert.row, availableHeaders) || 'Your SRISHTI 2.7 Certificate';
-      const body = applyTemplateTokens(emailBody, cert.row, availableHeaders);
-      const rawBase64 = cert.dataUrl.split(',')[1];
-      const mime = buildMimeMessage(googleUserEmail, emailSenderName, recipient, subj, body, rawBase64, `${cert.fileName}.png`);
-      const raw = base64urlEncode(mime);
+
+      setEmailStatus(
+        `Sending (${i + 1}/${targets.length}) ${teamGroup.eventName} — ${teamGroup.isTeam ? teamGroup.teamName : teamGroup.leaderName} (${includedMembers.length} cert${includedMembers.length === 1 ? '' : 's'}) → ${leaderEmail}`
+      );
+
+      const content = buildTeamEmailContent({
+        teamGroup,
+        includedMembers,
+        certsByRowKey: readyMap,
+        subjectTemplate: emailSubject,
+        bodyTemplate: emailBody,
+        availableHeaders
+      });
+
+      if (content.attachments.length === 0) {
+        failed++;
+        errors.push(`${teamGroup.eventName} / ${teamGroup.teamName}: No rendered certificate attachments`);
+        continue;
+      }
+
+      const mime = buildMultipartEmailMime({
+        senderEmail: googleUserEmail,
+        senderName: emailSenderName,
+        to: content.to,
+        subject: content.subject,
+        body: content.body,
+        attachments: content.attachments
+      });
 
       try {
-        const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${googleAccessToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ raw })
-        });
-        if (res.ok) sent++;
-        else failed++;
-      } catch (_) {
+        const res = await sendMimeViaGmail(mime);
+        if (res.ok) {
+          sent++;
+          setSentBundles((prev) => ({
+            ...prev,
+            [teamGroup.sentKey]: {
+              to: content.to,
+              sentAt: new Date().toISOString(),
+              count: content.attachments.length,
+              eventName: teamGroup.eventName,
+              teamName: teamGroup.isTeam ? teamGroup.teamName : teamGroup.leaderName,
+              fileNames: content.attachments.map((a) => a.fileName)
+            }
+          }));
+        } else {
+          failed++;
+          let errText = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.error?.message) errText = j.error.message;
+          } catch (_) {}
+          errors.push(`${teamGroup.teamName} (${content.to}): ${errText}`);
+        }
+      } catch (err) {
         failed++;
+        errors.push(`${teamGroup.teamName} (${content.to}): ${err.message || 'Network error'}`);
       }
-      await new Promise((r) => setTimeout(r, 750));
+
+      if (i < targets.length - 1) {
+        await new Promise((r) => setTimeout(r, 750));
+      }
     }
 
-    setEmailStatus(`Completed! Sent: ${sent}, Failed/Skipped: ${failed}`);
+    setSendingBundleKey(null);
     setIsSendingEmails(false);
-    showToast(`Email dispatch finished: ${sent} sent, ${failed} failed`, sent > 0 ? 'success' : 'warning');
+    const summary = `Completed! Sent: ${sent} email bundle(s), Failed/Skipped: ${failed}${errors.length > 0 ? ` — ${errors[0]}` : ''}`;
+    setEmailStatus(summary);
+    showToast(
+      `Sent ${sent} bundle${sent === 1 ? '' : 's'}${failed > 0 ? `, ${failed} failed` : ''}`,
+      sent > 0 && failed === 0 ? 'success' : failed > 0 ? 'warning' : 'info'
+    );
+  };
+
+  const handleSendBulkEmails = async () => {
+    const allTeams = groupedActiveEvents.flatMap((ev) => ev.teams);
+    await handleSendTeamBundles(allTeams, {
+      skipAlreadySent: true,
+      confirmLabel: 'all filtered events'
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -1433,7 +1727,7 @@ export default function CertificateGenerator({
             <span>Bulk Certificate Studio</span>
           </h2>
           <p className="cert-topbar-sub">
-            Reads participant & event details directly from your existing database (read-only) to design, preview, and bulk-export certificates.
+            Expands full team rosters per event, previews every certificate categorized by Event → Team → Member Names, and sends each team&apos;s full bundle to the Team Leader.
           </p>
         </div>
 
@@ -1451,7 +1745,14 @@ export default function CertificateGenerator({
               className={`cert-mode-pill ${subView === 'recipients' ? 'active' : ''}`}
               onClick={() => setSubView('recipients')}
             >
-              <FiCheckCircle /> Recipients ({activeRows.length})
+              <FiUsers /> Teams &amp; Names ({activeRows.length})
+            </button>
+            <button
+              type="button"
+              className={`cert-mode-pill ${subView === 'review' ? 'active' : ''}`}
+              onClick={() => setSubView('review')}
+            >
+              <FiMail /> Preview &amp; Send ({bundleStats.totalBundles})
             </button>
           </div>
 
@@ -2011,8 +2312,20 @@ export default function CertificateGenerator({
 
               <button
                 type="button"
+                className="cert-btn cert-btn-primary"
+                disabled={isGenerating || activeRows.length === 0}
+                onClick={() => renderCertificatesForRows(activeRows, { switchToReview: true })}
+              >
+                <FiEye />
+                {isGenerating
+                  ? `Rendering ${renderProgress.current}/${renderProgress.total}...`
+                  : `Preview All (${activeRows.length}) by Event & Team`}
+              </button>
+
+              <button
+                type="button"
                 className="cert-btn cert-btn-success"
-                disabled={isGenerating || !hasTemplate || activeRows.length === 0}
+                disabled={isGenerating || activeRows.length === 0}
                 onClick={handleBatchGenerate}
               >
                 <FiDownload />
@@ -2025,82 +2338,898 @@ export default function CertificateGenerator({
                 </div>
               )}
 
-              {generatedCerts.length > 0 && (
+              <button
+                type="button"
+                className="cert-btn cert-btn-ghost"
+                onClick={() => setSubView('review')}
+              >
+                <FiMail /> Open Preview &amp; Send ({bundleStats.totalBundles} email{bundleStats.totalBundles === 1 ? '' : 's'})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* VIEW 2: TEAMS & NAMES ROSTER (EVENT -> TEAM -> MEMBER NAMES) */}
+      {/* ===================================================================== */}
+      {subView === 'recipients' && (
+        <div className="cert-panel-card">
+          <div className="cert-section-header-row">
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#ffffff' }}>
+                Teams &amp; Names — Categorized by Event &amp; Team ({activeRows.length} certificates → {bundleStats.totalBundles} email bundle{bundleStats.totalBundles === 1 ? '' : 's'})
+              </h3>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', color: '#a1a1aa' }}>
+                Teammates from <code>team_members</code> are expanded automatically under their Team Leader for each event. All included certificates in a team are sent together to the Team Leader.
+              </p>
+            </div>
+
+            <div className="cert-toolbar-actions">
+              <button
+                type="button"
+                className="cert-btn cert-btn-primary"
+                disabled={isGenerating || activeRows.length === 0}
+                onClick={() => renderCertificatesForRows(activeRows, { switchToReview: true })}
+              >
+                <FiEye />
+                {isGenerating ? `Rendering ${renderProgress.current}/${renderProgress.total}...` : 'Preview All Certificates'}
+              </button>
+              <button
+                type="button"
+                className="cert-btn cert-btn-ghost"
+                onClick={() => setIncludedForRows(filteredCandidateRows, true)}
+              >
+                Select All
+              </button>
+              <button
+                type="button"
+                className="cert-btn cert-btn-ghost"
+                onClick={() => setIncludedForRows(filteredCandidateRows, false)}
+              >
+                Deselect All
+              </button>
+            </div>
+          </div>
+
+          <div className="cert-filter-strip">
+            <div className="cert-search-wrap">
+              <FiSearch className="cert-search-icon" />
+              <input
+                className="cert-input"
+                style={{ paddingLeft: '2rem' }}
+                placeholder="Search by name, team, leader email, code, roll, or event..."
+                value={recipientSearch}
+                onChange={(e) => setRecipientSearch(e.target.value)}
+              />
+            </div>
+
+            <select
+              className="cert-select cert-compact-select"
+              value={recipientTypeFilter}
+              onChange={(e) => setRecipientTypeFilter(e.target.value)}
+            >
+              <option value="all">All Entries (Teams + Solo)</option>
+              <option value="teams">Teams Only (2+ members)</option>
+              <option value="solo">Solo Only</option>
+              <option value="unsent">Unsent Bundles Only</option>
+            </select>
+
+            <select
+              className="cert-select cert-compact-select"
+              value={memberSortMode}
+              onChange={(e) => setMemberSortMode(e.target.value)}
+            >
+              <option value="leader_first">Sort Members: Leader First</option>
+              <option value="name_az">Sort Members: Name A–Z</option>
+            </select>
+
+            <button
+              type="button"
+              className="cert-btn cert-btn-ghost"
+              onClick={() => {
+                const next = {};
+                groupedFilteredEvents.forEach((ev) => { next[ev.eventKey] = true; });
+                setExpandedEventKeys(next);
+              }}
+            >
+              Expand All
+            </button>
+            <button
+              type="button"
+              className="cert-btn cert-btn-ghost"
+              onClick={() => {
+                const next = {};
+                groupedFilteredEvents.forEach((ev) => { next[ev.eventKey] = false; });
+                setExpandedEventKeys(next);
+              }}
+            >
+              Collapse All
+            </button>
+          </div>
+
+          {groupedFilteredEvents.length === 0 ? (
+            <div className="cert-empty-state">
+              No recipients or teams match your current filter. Try changing the Event Scope, Filter, or Search above.
+            </div>
+          ) : (
+            <div className="cert-events-accordion">
+              {groupedFilteredEvents.map((ev) => {
+                const expanded = isEventExpanded(ev.eventKey);
+                const evRows = ev.teams.flatMap((t) => t.members);
+                const evIncludedCount = evRows.filter((r) => !excludedKeys[r._rowKey]).length;
+
+                return (
+                  <div key={ev.eventKey} className="cert-event-group">
+                    <div
+                      className="cert-event-header"
+                      onClick={() => toggleEventExpanded(ev.eventKey)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleEventExpanded(ev.eventKey);
+                        }
+                      }}
+                    >
+                      <div className="cert-event-header-left">
+                        {expanded ? <FiChevronUp /> : <FiChevronDown />}
+                        <div>
+                          <div className="cert-event-title">
+                            <span>{ev.eventName}</span>
+                            <span className="cert-code-pill">{ev.eventCode}</span>
+                          </div>
+                          <div className="cert-event-meta">
+                            {ev.teamCount} team{ev.teamCount === 1 ? '' : 's'} • {ev.soloCount} solo • {evIncludedCount}/{ev.totalMembers} names selected
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="cert-event-header-actions" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="cert-btn cert-btn-ghost cert-btn-sm"
+                          onClick={() => setIncludedForRows(evRows, evIncludedCount < evRows.length)}
+                        >
+                          {evIncludedCount < evRows.length ? 'Select Event' : 'Clear Event'}
+                        </button>
+                        <button
+                          type="button"
+                          className="cert-btn cert-btn-sky cert-btn-sm"
+                          disabled={isGenerating || evIncludedCount === 0}
+                          onClick={() => {
+                            const inc = evRows.filter((r) => !excludedKeys[r._rowKey]);
+                            renderCertificatesForRows(inc, { switchToReview: true });
+                          }}
+                        >
+                          <FiEye /> Preview Event
+                        </button>
+                      </div>
+                    </div>
+
+                    {expanded && (
+                      <div className="cert-event-body">
+                        {ev.teams.map((team) => {
+                          const teamIncluded = team.members.filter((m) => !excludedKeys[m._rowKey]);
+                          const allChecked = teamIncluded.length === team.members.length;
+                          const commonPosition = team.members[0]?.Position || 'Participation';
+                          const hasMixedPositions = team.members.some((m) => m.Position !== commonPosition);
+
+                          return (
+                            <div key={team.teamKey} className={`cert-team-card ${team.isTeam ? 'is-team' : 'is-solo'}`}>
+                              <div className="cert-team-header">
+                                <div className="cert-team-header-left">
+                                  <input
+                                    type="checkbox"
+                                    checked={allChecked}
+                                    onChange={(e) => setIncludedForRows(team.members, e.target.checked)}
+                                    title="Include or exclude entire team"
+                                  />
+                                  <div>
+                                    <div className="cert-team-title-line">
+                                      <span className={`cert-badge ${team.isTeam ? 'info' : 'neutral'}`}>
+                                        {team.isTeam ? `TEAM OF ${team.members.length}` : 'SOLO'}
+                                      </span>
+                                      <strong className="cert-team-name">
+                                        {team.isTeam ? team.teamName : team.leaderName}
+                                      </strong>
+                                      {sentBundles[team.sentKey] && (
+                                        <span className="cert-badge ok">Sent</span>
+                                      )}
+                                    </div>
+                                    <div className="cert-team-leader-line">
+                                      <span>Send {teamIncluded.length} cert{teamIncluded.length === 1 ? '' : 's'} → Team Leader:</span>{' '}
+                                      {team.leaderEmail ? (
+                                        <strong style={{ color: '#e4e4e7' }}>{team.leaderEmail}</strong>
+                                      ) : (
+                                        <span className="cert-badge danger">Missing Leader Email</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="cert-team-header-actions">
+                                  {team.isTeam && (
+                                    <select
+                                      className="cert-select cert-compact-select"
+                                      style={{ minWidth: '150px' }}
+                                      value={hasMixedPositions ? '' : commonPosition}
+                                      onChange={(e) => {
+                                        if (e.target.value) setAwardForRows(team.members, e.target.value);
+                                      }}
+                                      title="Set award/position for all members in this team"
+                                    >
+                                      <option value="" disabled>Team Award (Mixed)</option>
+                                      {POSITION_PRESETS.map((pos) => (
+                                        <option key={pos} value={pos}>Team: {pos}</option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="cert-table-wrap">
+                                <table className="cert-table">
+                                  <thead>
+                                    <tr>
+                                      <th style={{ width: '56px' }}>Inc</th>
+                                      <th>Member Name</th>
+                                      <th>Role</th>
+                                      <th>Code / Certificate ID</th>
+                                      <th>Verification</th>
+                                      <th>Award / Position</th>
+                                      <th>Canvas</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {team.members.map((row) => {
+                                      const isIncluded = !excludedKeys[row._rowKey];
+                                      return (
+                                        <tr key={row._rowKey} style={{ opacity: isIncluded ? 1 : 0.45 }}>
+                                          <td>
+                                            <input
+                                              type="checkbox"
+                                              checked={isIncluded}
+                                              onChange={(e) =>
+                                                setExcludedKeys((prev) => ({
+                                                  ...prev,
+                                                  [row._rowKey]: !e.target.checked
+                                                }))
+                                              }
+                                            />
+                                          </td>
+                                          <td>
+                                            <div style={{ fontWeight: 700, color: '#ffffff' }}>{row.Name}</div>
+                                            <div style={{ fontSize: '0.72rem', color: '#71717a' }}>
+                                              {row.Email || (row._isLeader ? 'No email' : 'Uses leader email for delivery')}
+                                              {row._memberRoll ? ` • Roll: ${row._memberRoll}` : ''}
+                                            </div>
+                                          </td>
+                                          <td>
+                                            <span className={`cert-badge ${row._isLeader ? (row._isTeam ? 'info' : 'neutral') : 'purple'}`}>
+                                              {row._isTeam ? (row._isLeader ? 'Leader' : `Member ${row._memberIndex}`) : 'Solo'}
+                                            </span>
+                                          </td>
+                                          <td>
+                                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: '#38bdf8' }}>
+                                              {row.ParticipantCode || '—'}
+                                            </div>
+                                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#71717a' }}>
+                                              {row.CertificateID || ''}
+                                            </div>
+                                          </td>
+                                          <td>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+                                              <span className={`cert-badge ${row._eventAttended ? 'ok' : 'warn'}`}>
+                                                {row._eventAttended ? (row._inheritedAttendance ? 'Via Leader' : 'Attended') : 'No Scan'}
+                                              </span>
+                                              <span className={`cert-badge ${row._gateCheckedIn ? 'ok' : 'warn'}`}>
+                                                {row._gateCheckedIn ? 'Gate In' : 'No Gate'}
+                                              </span>
+                                            </div>
+                                          </td>
+                                          <td>
+                                            <select
+                                              className="cert-select"
+                                              style={{ minWidth: '148px', padding: '0.35rem 0.55rem', fontSize: '0.76rem' }}
+                                              value={row.Position}
+                                              onChange={(e) => setAwardForRows([row], e.target.value)}
+                                            >
+                                              {POSITION_PRESETS.map((pos) => (
+                                                <option key={pos} value={pos}>{pos}</option>
+                                              ))}
+                                            </select>
+                                          </td>
+                                          <td>
+                                            <button
+                                              type="button"
+                                              className="cert-btn cert-btn-sky cert-btn-sm"
+                                              onClick={async () => {
+                                                setSubView('studio');
+                                                const activeIdx = activeRows.findIndex((r) => r._rowKey === row._rowKey);
+                                                if (activeIdx >= 0) await handlePreviewRow(activeIdx);
+                                              }}
+                                            >
+                                              <FiEye /> Studio
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* VIEW 3: PREVIEW & SEND (EVENT -> TEAM -> MEMBER CERTIFICATE GALLERY) */}
+      {/* ===================================================================== */}
+      {subView === 'review' && (
+        <div className="cert-review-stack">
+          {/* Summary Stats Strip */}
+          <div className="cert-stats-grid">
+            <div className="cert-stat-card">
+              <span className="cert-stat-label">Events</span>
+              <strong className="cert-stat-value">{bundleStats.eventCount}</strong>
+            </div>
+            <div className="cert-stat-card">
+              <span className="cert-stat-label">Team / Solo Emails</span>
+              <strong className="cert-stat-value">
+                {bundleStats.totalBundles}
+                <span className="cert-stat-sub">{bundleStats.totalTeams} team • {bundleStats.totalSolo} solo</span>
+              </strong>
+            </div>
+            <div className="cert-stat-card">
+              <span className="cert-stat-label">Certificates</span>
+              <strong className="cert-stat-value">
+                {bundleStats.totalCertificates}
+                <span className="cert-stat-sub">
+                  {bundleStats.renderedCount} rendered{bundleStats.staleCount > 0 ? ` • ${bundleStats.staleCount} outdated` : ''}
+                </span>
+              </strong>
+            </div>
+            <div className="cert-stat-card">
+              <span className="cert-stat-label">Dispatch Status</span>
+              <strong className="cert-stat-value" style={{ color: bundleStats.pendingCount === 0 && bundleStats.totalBundles > 0 ? '#34d399' : '#38bdf8' }}>
+                {bundleStats.sentCount} / {bundleStats.totalBundles}
+                <span className="cert-stat-sub">
+                  {bundleStats.pendingCount} pending{bundleStats.missingEmailBundles > 0 ? ` • ${bundleStats.missingEmailBundles} no email` : ''}
+                </span>
+              </strong>
+            </div>
+          </div>
+
+          {!templateDataUrl && !winnerTemplateDataUrl && (
+            <div className="cert-db-banner warn">
+              <span>
+                No custom certificate image is uploaded yet — previews currently use the built-in SRISHTI 2.7 design. Upload a custom PNG/JPG in <strong>Studio</strong> anytime.
+              </span>
+              <button type="button" className="cert-btn cert-btn-ghost cert-btn-sm" onClick={() => setSubView('studio')}>
+                Open Studio
+              </button>
+            </div>
+          )}
+
+          {bundleStats.staleCount > 0 && (
+            <div className="cert-db-banner warn">
+              <span>
+                <FiAlertTriangle style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
+                {bundleStats.staleCount} rendered certificate(s) are outdated after a template or award change. Refresh before sending (sending also auto-refreshes stale ones).
+              </span>
+              <button
+                type="button"
+                className="cert-btn cert-btn-sky cert-btn-sm"
+                disabled={isGenerating}
+                onClick={() => renderCertificatesForRows(activeRows, { onlyMissingOrStale: true })}
+              >
+                <FiRefreshCw /> Refresh Outdated
+              </button>
+            </div>
+          )}
+
+          {/* Gmail Bundled Sender Card */}
+          <div className="cert-panel-card">
+            <div className="cert-section-header-row">
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <FiMail style={{ color: '#34d399' }} />
+                  Team Leader Bundled Gmail Dispatch
+                </h3>
+                <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', color: '#a1a1aa' }}>
+                  Sends <strong>one email per Team per Event</strong> directly to the Team Leader with every included teammate&apos;s PNG certificate attached. Review every card below before sending.
+                </p>
+              </div>
+              <div className="cert-toolbar-actions">
+                <button
+                  type="button"
+                  className="cert-btn cert-btn-ghost cert-btn-sm"
+                  onClick={() => setShowEmailPanel((v) => !v)}
+                >
+                  {showEmailPanel ? 'Hide Email Template' : 'Edit Email Template'}
+                </button>
+                {Object.keys(sentBundles).length > 0 && (
+                  <button
+                    type="button"
+                    className="cert-btn cert-btn-danger cert-btn-sm"
+                    onClick={() => {
+                      if (window.confirm('Clear the local sent-bundle history? This lets you bulk-send previously sent teams again.')) {
+                        setSentBundles({});
+                      }
+                    }}
+                  >
+                    Clear Sent Log ({Object.keys(sentBundles).length})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showEmailPanel && (
+              <div className="cert-email-composer-grid">
+                <div className="cert-email-auth-col">
+                  {!googleAccessToken ? (
+                    <button type="button" className="cert-btn cert-btn-primary" onClick={handleConnectGoogle}>
+                      <FiMail /> Connect Google Account
+                    </button>
+                  ) : (
+                    <div className="cert-connected-pill">
+                      <span>Connected: <strong>{googleUserEmail}</strong></span>
+                      <button
+                        type="button"
+                        className="cert-btn cert-btn-ghost cert-btn-sm"
+                        onClick={() => {
+                          setGoogleAccessToken(null);
+                          setGoogleUserEmail('');
+                        }}
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="cert-field-group">
+                    <span className="cert-field-label">Sender Name</span>
+                    <input className="cert-input" value={emailSenderName} onChange={(e) => setEmailSenderName(e.target.value)} />
+                  </div>
+
+                  <div className="cert-field-group">
+                    <span className="cert-field-label">Delivery Recipient Rule</span>
+                    <div className="cert-delivery-note">
+                      Always sends to <strong>Team Leader Email</strong> for each specific event, bundling all checked teammates&apos; PNG certificates as attachments.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="cert-email-fields-col">
+                  <div className="cert-field-group">
+                    <span className="cert-field-label">Subject Template (tokens: {'{Event}'}, {'{TeamName}'}, {'{LeaderName}'}, {'{MemberCount}'})</span>
+                    <input className="cert-input" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+                  </div>
+
+                  <div className="cert-field-group">
+                    <span className="cert-field-label">Body Template (tokens: {'{LeaderName}'}, {'{TeamName}'}, {'{Event}'}, {'{MemberCount}'}, {'{MemberList}'}, {'{MemberNames}'})</span>
+                    <textarea className="cert-textarea" rows={5} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="cert-review-actions-bar">
+              <div className="cert-toolbar-actions">
                 <button
                   type="button"
                   className="cert-btn cert-btn-sky"
-                  onClick={() => setShowEmailPanel((v) => !v)}
+                  disabled={isGenerating || activeRows.length === 0}
+                  onClick={() => renderCertificatesForRows(activeRows, { onlyMissingOrStale: false })}
                 >
-                  <FiMail /> {showEmailPanel ? 'Hide Email Dispatch' : `Email ${generatedCerts.length} Certificates`}
+                  <FiRefreshCw className={isGenerating ? 'spin' : ''} />
+                  {isGenerating
+                    ? `Rendering ${renderProgress.current}/${renderProgress.total}...`
+                    : bundleStats.renderedCount === 0
+                      ? `Render All ${activeRows.length} Previews`
+                      : `Re-render All (${activeRows.length})`}
                 </button>
-              )}
-            </div>
-
-            {/* Step 8: Optional Gmail API Dispatch */}
-            {showEmailPanel && generatedCerts.length > 0 && (
-              <div className="cert-step-card active-prop">
-                <div className="cert-step-header">
-                  <h3 className="cert-step-title" style={{ color: '#34d399' }}>
-                    <FiMail /> Send via Gmail
-                  </h3>
-                </div>
-
-                {!googleAccessToken ? (
-                  <button type="button" className="cert-btn cert-btn-primary" onClick={handleConnectGoogle}>
-                    Connect Google Account
-                  </button>
-                ) : (
-                  <div style={{ fontSize: '0.76rem', color: '#34d399', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>Connected: {googleUserEmail}</span>
-                    <button
-                      type="button"
-                      className="cert-btn cert-btn-ghost"
-                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.7rem' }}
-                      onClick={() => {
-                        setGoogleAccessToken(null);
-                        setGoogleUserEmail('');
-                      }}
-                    >
-                      Disconnect
-                    </button>
-                  </div>
-                )}
-
-                <div className="cert-field-group">
-                  <span className="cert-field-label">Email Column</span>
-                  <select className="cert-select" value={emailColumn} onChange={(e) => setEmailColumn(e.target.value)}>
-                    {availableHeaders.map((h) => (
-                      <option key={h} value={h}>{h}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="cert-field-group">
-                  <span className="cert-field-label">Sender Name</span>
-                  <input className="cert-input" value={emailSenderName} onChange={(e) => setEmailSenderName(e.target.value)} />
-                </div>
-
-                <div className="cert-field-group">
-                  <span className="cert-field-label">Subject</span>
-                  <input className="cert-input" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
-                </div>
-
-                <div className="cert-field-group">
-                  <span className="cert-field-label">Message Body</span>
-                  <textarea className="cert-textarea" rows={4} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
-                </div>
-
                 <button
                   type="button"
-                  className="cert-btn cert-btn-primary"
-                  disabled={!googleAccessToken || isSendingEmails}
-                  onClick={handleSendBulkEmails}
+                  className="cert-btn cert-btn-ghost"
+                  disabled={isGenerating || activeRows.length === 0}
+                  onClick={() => renderCertificatesForRows(activeRows, { downloadZip: true, zipLabel: 'srishti_certificates_by_event_team', onlyMissingOrStale: true })}
                 >
-                  <FiMail /> {isSendingEmails ? 'Sending...' : `Send to ${generatedCerts.length} Recipients`}
+                  <FiFolder /> Download Event/Team ZIP
                 </button>
-                {emailStatus && (
-                  <div style={{ fontSize: '0.74rem', color: '#a1a1aa' }}>{emailStatus}</div>
-                )}
+              </div>
+
+              <button
+                type="button"
+                className="cert-btn cert-btn-success"
+                disabled={!googleAccessToken || isSendingEmails || isGenerating || bundleStats.pendingCount === 0}
+                onClick={handleSendBulkEmails}
+              >
+                <FiSend />
+                {isSendingEmails
+                  ? 'Sending Bundles...'
+                  : `Send ${bundleStats.pendingCount} Pending Bundle${bundleStats.pendingCount === 1 ? '' : 's'} to Team Leaders`}
+              </button>
+            </div>
+
+            {isGenerating && renderProgress.total > 0 && (
+              <div className="cert-progress-wrap">
+                <div className="cert-progress-bar">
+                  <div
+                    className="cert-progress-fill"
+                    style={{ width: `${Math.min(100, Math.round((renderProgress.current / renderProgress.total) * 100))}%` }}
+                  />
+                </div>
+                <div className="cert-progress-text">
+                  Rendering {renderProgress.current} / {renderProgress.total} — {renderProgress.label}
+                </div>
+              </div>
+            )}
+
+            {emailStatus && (
+              <div className="cert-email-status-bar">{emailStatus}</div>
+            )}
+          </div>
+
+          {/* Search, Filter & Sort Toolbar for Pre-send Verification */}
+          <div className="cert-panel-card">
+            <div className="cert-filter-strip">
+              <div className="cert-search-wrap">
+                <FiSearch className="cert-search-icon" />
+                <input
+                  className="cert-input"
+                  style={{ paddingLeft: '2rem' }}
+                  placeholder="Search by event, team, member name, leader email, or certificate ID..."
+                  value={recipientSearch}
+                  onChange={(e) => setRecipientSearch(e.target.value)}
+                />
+              </div>
+
+              <select
+                className="cert-select cert-compact-select"
+                value={recipientTypeFilter}
+                onChange={(e) => setRecipientTypeFilter(e.target.value)}
+              >
+                <option value="all">All (Teams + Solo)</option>
+                <option value="teams">Teams Only</option>
+                <option value="solo">Solo Only</option>
+                <option value="unsent">Unsent Only</option>
+              </select>
+
+              <select
+                className="cert-select cert-compact-select"
+                value={memberSortMode}
+                onChange={(e) => setMemberSortMode(e.target.value)}
+              >
+                <option value="leader_first">Sort Names: Leader First</option>
+                <option value="name_az">Sort Names: A–Z</option>
+              </select>
+
+              <button
+                type="button"
+                className="cert-btn cert-btn-ghost"
+                onClick={() => {
+                  const next = {};
+                  groupedFilteredEvents.forEach((ev) => { next[ev.eventKey] = true; });
+                  setExpandedEventKeys(next);
+                }}
+              >
+                Expand All
+              </button>
+              <button
+                type="button"
+                className="cert-btn cert-btn-ghost"
+                onClick={() => {
+                  const next = {};
+                  groupedFilteredEvents.forEach((ev) => { next[ev.eventKey] = false; });
+                  setExpandedEventKeys(next);
+                }}
+              >
+                Collapse All
+              </button>
+            </div>
+
+            {groupedFilteredEvents.length === 0 ? (
+              <div className="cert-empty-state">
+                No certificates match the current Event Scope / Filter / Search.
+              </div>
+            ) : (
+              <div className="cert-events-accordion">
+                {groupedFilteredEvents.map((ev) => {
+                  const expanded = isEventExpanded(ev.eventKey);
+                  const evRows = ev.teams.flatMap((t) => t.members);
+                  const evIncludedRows = evRows.filter((r) => !excludedKeys[r._rowKey]);
+                  const evPendingTeams = ev.teams.filter(
+                    (t) => t.members.some((m) => !excludedKeys[m._rowKey]) && !sentBundles[t.sentKey]
+                  );
+                  const evSentCount = ev.teams.filter((t) => sentBundles[t.sentKey]).length;
+                  const evRenderedCount = evRows.filter((r) => certsByRowKey[r._rowKey]?.dataUrl).length;
+
+                  return (
+                    <div key={ev.eventKey} className="cert-event-group">
+                      <div
+                        className="cert-event-header"
+                        onClick={() => toggleEventExpanded(ev.eventKey)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleEventExpanded(ev.eventKey);
+                          }
+                        }}
+                      >
+                        <div className="cert-event-header-left">
+                          {expanded ? <FiChevronUp /> : <FiChevronDown />}
+                          <div>
+                            <div className="cert-event-title">
+                              <span>{ev.eventName}</span>
+                              <span className="cert-code-pill">{ev.eventCode}</span>
+                            </div>
+                            <div className="cert-event-meta">
+                              {ev.teamCount} team{ev.teamCount === 1 ? '' : 's'} • {ev.soloCount} solo • {evRenderedCount}/{ev.totalMembers} previews ready • {evSentCount}/{ev.teams.length} emails sent
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="cert-event-header-actions" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className="cert-btn cert-btn-sky cert-btn-sm"
+                            disabled={isGenerating || evIncludedRows.length === 0}
+                            onClick={() => renderCertificatesForRows(evIncludedRows, { onlyMissingOrStale: false })}
+                          >
+                            <FiRefreshCw /> Render Event
+                          </button>
+                          <button
+                            type="button"
+                            className="cert-btn cert-btn-success cert-btn-sm"
+                            disabled={!googleAccessToken || isSendingEmails || evPendingTeams.length === 0}
+                            onClick={() =>
+                              handleSendTeamBundles(ev.teams, {
+                                skipAlreadySent: true,
+                                confirmLabel: ev.eventName
+                              })
+                            }
+                          >
+                            <FiSend /> Send Event ({evPendingTeams.length})
+                          </button>
+                        </div>
+                      </div>
+
+                      {expanded && (
+                        <div className="cert-event-body">
+                          {ev.teams.map((team) => {
+                            const teamIncluded = team.members.filter((m) => !excludedKeys[m._rowKey]);
+                            const allChecked = teamIncluded.length === team.members.length;
+                            const sentInfo = sentBundles[team.sentKey];
+                            const isThisSending = sendingBundleKey === team.sentKey;
+                            const commonPosition = team.members[0]?.Position || 'Participation';
+                            const hasMixedPositions = team.members.some((m) => m.Position !== commonPosition);
+
+                            const lightboxItems = team.members
+                              .filter((m) => certsByRowKey[m._rowKey]?.dataUrl)
+                              .map((m) => ({ row: m, cert: certsByRowKey[m._rowKey] }));
+
+                            return (
+                              <div key={team.teamKey} className={`cert-team-card ${team.isTeam ? 'is-team' : 'is-solo'} ${sentInfo ? 'is-sent' : ''}`}>
+                                <div className="cert-team-header">
+                                  <div className="cert-team-header-left">
+                                    <input
+                                      type="checkbox"
+                                      checked={allChecked}
+                                      onChange={(e) => setIncludedForRows(team.members, e.target.checked)}
+                                      title="Include or exclude all certificates in this team"
+                                    />
+                                    <div>
+                                      <div className="cert-team-title-line">
+                                        <span className={`cert-badge ${team.isTeam ? 'info' : 'neutral'}`}>
+                                          {team.isTeam ? `TEAM OF ${team.members.length}` : 'SOLO'}
+                                        </span>
+                                        <strong className="cert-team-name">
+                                          {team.isTeam ? team.teamName : team.leaderName}
+                                        </strong>
+                                        {sentInfo && (
+                                          <span className="cert-badge ok">
+                                            Sent {sentInfo.count} cert{sentInfo.count === 1 ? '' : 's'} • {formatSentTime(sentInfo.sentAt)}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="cert-team-leader-line">
+                                        <span>{teamIncluded.length} attachment{teamIncluded.length === 1 ? '' : 's'} → Team Leader:</span>{' '}
+                                        {team.leaderEmail ? (
+                                          <strong style={{ color: '#e4e4e7' }}>{team.leaderEmail}</strong>
+                                        ) : (
+                                          <span className="cert-badge danger">Missing Leader Email</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="cert-team-header-actions">
+                                    {team.isTeam && (
+                                      <select
+                                        className="cert-select cert-compact-select"
+                                        style={{ minWidth: '140px' }}
+                                        value={hasMixedPositions ? '' : commonPosition}
+                                        onChange={(e) => {
+                                          if (e.target.value) setAwardForRows(team.members, e.target.value);
+                                        }}
+                                      >
+                                        <option value="" disabled>Award (Mixed)</option>
+                                        {POSITION_PRESETS.map((pos) => (
+                                          <option key={pos} value={pos}>Team: {pos}</option>
+                                        ))}
+                                      </select>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="cert-btn cert-btn-ghost cert-btn-sm"
+                                      disabled={teamIncluded.length === 0 || isGenerating}
+                                      onClick={() => handleOpenEmailPreview(team)}
+                                      title="Preview exact email subject, body, recipient, and attachments"
+                                    >
+                                      <FiEye /> Preview Email
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="cert-btn cert-btn-ghost cert-btn-sm"
+                                      disabled={teamIncluded.length === 0 || isGenerating}
+                                      onClick={() => handleDownloadTeamZip(team)}
+                                      title="Download ZIP of this team's certificates"
+                                    >
+                                      <FiDownload /> ZIP
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`cert-btn cert-btn-sm ${sentInfo ? 'cert-btn-sky' : 'cert-btn-success'}`}
+                                      disabled={!googleAccessToken || isSendingEmails || isGenerating || teamIncluded.length === 0 || !team.leaderEmail}
+                                      onClick={() => handleSendTeamBundles([team], { skipAlreadySent: false })}
+                                    >
+                                      <FiSend />
+                                      {isThisSending
+                                        ? 'Sending...'
+                                        : sentInfo
+                                          ? 'Resend'
+                                          : team.isTeam
+                                            ? 'Send to Leader'
+                                            : 'Send Email'}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <div className="cert-member-grid">
+                                  {team.members.map((row) => {
+                                    const isIncluded = !excludedKeys[row._rowKey];
+                                    const cert = certsByRowKey[row._rowKey];
+                                    const isStale = Boolean(
+                                      cert?.dataUrl && (cert.position !== row.Position || cert.templateVersion !== templateVersion)
+                                    );
+                                    const isWinner = Boolean(row.Position && row.Position.toLowerCase() !== 'participation');
+
+                                    return (
+                                      <div
+                                        key={row._rowKey}
+                                        className={`cert-member-card ${!isIncluded ? 'excluded' : ''} ${isWinner ? 'is-winner' : ''}`}
+                                      >
+                                        <div
+                                          className="cert-thumb-box"
+                                          onClick={() => {
+                                            if (!cert?.dataUrl) {
+                                              renderCertificatesForRows([row]);
+                                              return;
+                                            }
+                                            const idx = lightboxItems.findIndex((it) => it.row._rowKey === row._rowKey);
+                                            setLightboxState({
+                                              items: lightboxItems,
+                                              index: Math.max(0, idx)
+                                            });
+                                          }}
+                                          title={cert?.dataUrl ? 'Click to inspect full-size certificate' : 'Click to render preview'}
+                                        >
+                                          {cert?.dataUrl ? (
+                                            <>
+                                              <img src={cert.dataUrl} alt={`Certificate for ${row.Name}`} className="cert-thumb-img" />
+                                              {isStale && <span className="cert-thumb-flag warn">Outdated</span>}
+                                              <span className="cert-thumb-zoom">
+                                                <FiEye /> Inspect
+                                              </span>
+                                            </>
+                                          ) : (
+                                            <div className="cert-thumb-placeholder">
+                                              <FiAward size={24} style={{ color: '#38bdf8' }} />
+                                              <span>Click to Render Preview</span>
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        <div className="cert-member-info">
+                                          <div className="cert-member-top-row">
+                                            <label className="cert-member-check">
+                                              <input
+                                                type="checkbox"
+                                                checked={isIncluded}
+                                                onChange={(e) =>
+                                                  setExcludedKeys((prev) => ({
+                                                    ...prev,
+                                                    [row._rowKey]: !e.target.checked
+                                                  }))
+                                                }
+                                              />
+                                              <span className="cert-member-name">{row.Name}</span>
+                                            </label>
+                                            <span className={`cert-badge ${row._isLeader ? (row._isTeam ? 'info' : 'neutral') : 'purple'}`}>
+                                              {row._isTeam ? (row._isLeader ? 'Leader' : `M${row._memberIndex}`) : 'Solo'}
+                                            </span>
+                                          </div>
+
+                                          <div className="cert-member-meta">
+                                            <span>{row.ParticipantCode}</span>
+                                            <span>•</span>
+                                            <span>{row.CertificateID}</span>
+                                          </div>
+
+                                          {(row.Email || row._memberRoll) && (
+                                            <div className="cert-member-sub">
+                                              {row.Email || ''}{row.Email && row._memberRoll ? ' • ' : ''}{row._memberRoll ? `Roll: ${row._memberRoll}` : ''}
+                                            </div>
+                                          )}
+
+                                          <div className="cert-member-footer">
+                                            <select
+                                              className="cert-select cert-compact-select"
+                                              style={{ flex: 1, minWidth: '120px' }}
+                                              value={row.Position}
+                                              onChange={(e) => setAwardForRows([row], e.target.value)}
+                                            >
+                                              {POSITION_PRESETS.map((pos) => (
+                                                <option key={pos} value={pos}>{pos}</option>
+                                              ))}
+                                            </select>
+
+                                            <button
+                                              type="button"
+                                              className="cert-btn cert-btn-ghost cert-btn-sm"
+                                              onClick={() => renderCertificatesForRows([row])}
+                                              disabled={isGenerating}
+                                              title="Re-render this certificate"
+                                            >
+                                              <FiRefreshCw />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              className="cert-btn cert-btn-ghost cert-btn-sm"
+                                              disabled={!cert?.dataUrl}
+                                              onClick={() => handleDownloadSingleCert(row, cert)}
+                                              title="Download this PNG certificate"
+                                            >
+                                              <FiDownload />
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2108,176 +3237,130 @@ export default function CertificateGenerator({
       )}
 
       {/* ===================================================================== */}
-      {/* VIEW 2: RECIPIENTS LIST & POSITION EDITOR */}
+      {/* MODAL: FULL-RESOLUTION CERTIFICATE LIGHTBOX */}
       {/* ===================================================================== */}
-      {subView === 'recipients' && (
-        <div className="cert-panel-card">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', color: '#ffffff' }}>
-                Recipients from Database ({activeRows.length} selected of {dataSourceMode === 'csv' ? csvData.length : filteredDbRows.length})
-              </h3>
-              <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#a1a1aa' }}>
-                Pulled read-only from participants, registrations, gate check-ins, and event attendance.
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-              <div style={{ position: 'relative', minWidth: '220px' }}>
-                <FiSearch style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#71717a' }} />
-                <input
-                  className="cert-input"
-                  style={{ paddingLeft: '2rem' }}
-                  placeholder="Search recipient, code, event..."
-                  value={recipientSearch}
-                  onChange={(e) => setRecipientSearch(e.target.value)}
-                />
+      {lightboxState && lightboxState.items[lightboxState.index] && (() => {
+        const current = lightboxState.items[lightboxState.index];
+        const total = lightboxState.items.length;
+        return (
+          <div className="cert-modal-backdrop" onClick={() => setLightboxState(null)}>
+            <div className="cert-modal-card cert-lightbox-card" onClick={(e) => e.stopPropagation()}>
+              <div className="cert-modal-header">
+                <div>
+                  <div className="cert-modal-title">{current.row.Name}</div>
+                  <div className="cert-modal-sub">
+                    {current.row.Event} • {current.row.TeamName} • {current.row.Role} • {current.row.Position} • {current.row.CertificateID}
+                  </div>
+                </div>
+                <button type="button" className="cert-btn cert-btn-ghost cert-btn-sm" onClick={() => setLightboxState(null)}>
+                  <FiX /> Close
+                </button>
               </div>
-              {dataSourceMode === 'database' && (
-                <>
+
+              <div className="cert-lightbox-stage">
+                <img src={current.cert.dataUrl} alt={`Full certificate preview for ${current.row.Name}`} className="cert-lightbox-img" />
+              </div>
+
+              <div className="cert-modal-footer">
+                <div className="cert-toolbar-actions">
                   <button
                     type="button"
-                    className="cert-btn cert-btn-ghost"
-                    onClick={() => setExcludedKeys({})}
+                    className="cert-btn cert-btn-ghost cert-btn-sm"
+                    disabled={total <= 1}
+                    onClick={() =>
+                      setLightboxState((prev) => ({
+                        ...prev,
+                        index: (prev.index - 1 + prev.items.length) % prev.items.length
+                      }))
+                    }
                   >
-                    Select All
+                    <FiChevronLeft /> Prev
                   </button>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: '#a1a1aa' }}>
+                    {lightboxState.index + 1} / {total}
+                  </span>
                   <button
                     type="button"
-                    className="cert-btn cert-btn-ghost"
-                    onClick={() => {
-                      const next = {};
-                      filteredDbRows.forEach((r) => {
-                        next[r._rowKey] = true;
-                      });
-                      setExcludedKeys(next);
-                    }}
+                    className="cert-btn cert-btn-ghost cert-btn-sm"
+                    disabled={total <= 1}
+                    onClick={() =>
+                      setLightboxState((prev) => ({
+                        ...prev,
+                        index: (prev.index + 1) % prev.items.length
+                      }))
+                    }
                   >
-                    Deselect All
+                    Next <FiChevronRight />
                   </button>
-                </>
-              )}
+                </div>
+
+                <button
+                  type="button"
+                  className="cert-btn cert-btn-success cert-btn-sm"
+                  onClick={() => handleDownloadSingleCert(current.row, current.cert)}
+                >
+                  <FiDownload /> Download PNG
+                </button>
+              </div>
             </div>
           </div>
+        );
+      })()}
 
-          <div className="cert-table-wrap">
-            <table className="cert-table">
-              <thead>
-                <tr>
-                  {dataSourceMode === 'database' && <th>Include</th>}
-                  <th>Recipient</th>
-                  <th>Code / College</th>
-                  <th>Event</th>
-                  {dataSourceMode === 'database' && <th>Verification</th>}
-                  <th>Position / Award</th>
-                  <th>Preview</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(dataSourceMode === 'csv' ? csvData : filteredDbRows).map((row, idx) => {
-                  const key = row._rowKey || `csv-${idx}`;
-                  const isIncluded = dataSourceMode === 'csv' || !excludedKeys[key];
-                  return (
-                    <tr key={key} style={{ opacity: isIncluded ? 1 : 0.45 }}>
-                      {dataSourceMode === 'database' && (
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={isIncluded}
-                            onChange={(e) =>
-                              setExcludedKeys((prev) => ({
-                                ...prev,
-                                [key]: !e.target.checked
-                              }))
-                            }
-                          />
-                        </td>
-                      )}
-                      <td>
-                        <div style={{ fontWeight: 700, color: '#ffffff' }}>{row.Name || row.name}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#71717a' }}>{row.Email || ''}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: '#38bdf8' }}>
-                          {row.ParticipantCode || '—'}
-                        </div>
-                        <div style={{ fontSize: '0.7rem', color: '#71717a' }}>{row.College || ''}</div>
-                      </td>
-                      <td>{row.Event || '—'}</td>
-                      {dataSourceMode === 'database' && (
-                        <td>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                            <span className={`cert-badge ${row._eventAttended ? 'ok' : 'warn'}`}>
-                              {row._eventAttended ? 'Attended' : 'No Event Scan'}
-                            </span>
-                            <span className={`cert-badge ${row._gateCheckedIn ? 'ok' : 'warn'}`}>
-                              {row._gateCheckedIn ? 'Gate In' : 'No Gate'}
-                            </span>
-                          </div>
-                        </td>
-                      )}
-                      <td>
-                        {dataSourceMode === 'database' ? (
-                          <select
-                            className="cert-select"
-                            style={{ minWidth: '155px', padding: '0.35rem 0.55rem', fontSize: '0.76rem' }}
-                            value={row.Position}
-                            onChange={(e) => {
-                              const nextPos = e.target.value;
-                              const wKey = makeWinnerLookupKey(row.ParticipantCode, row.EventCode);
-                              setPositionOverrides((prev) => ({
-                                ...prev,
-                                [key]: nextPos
-                              }));
-                              setWinnersMap((prev) => {
-                                const next = { ...prev };
-                                if (nextPos && nextPos.toLowerCase() !== 'participation') {
-                                  next[wKey] = {
-                                    participantCode: row.ParticipantCode,
-                                    eventCode: row.EventCode,
-                                    position: nextPos
-                                  };
-                                } else {
-                                  delete next[wKey];
-                                }
-                                return next;
-                              });
-                            }}
-                          >
-                            {POSITION_PRESETS.map((pos) => (
-                              <option key={pos} value={pos}>{pos}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span>{row.Position || '—'}</span>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="cert-btn cert-btn-sky"
-                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.72rem' }}
-                          onClick={async () => {
-                            setSubView('studio');
-                            const activeIdx = activeRows.findIndex((r) => (r._rowKey || r) === (row._rowKey || row));
-                            if (activeIdx >= 0) await handlePreviewRow(activeIdx);
-                          }}
-                        >
-                          <FiEye /> Canvas
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {(dataSourceMode === 'csv' ? csvData : filteredDbRows).length === 0 && (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: '#71717a' }}>
-                      No recipients match your current filter. Try changing the Event Scope or Filter above.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+      {/* ===================================================================== */}
+      {/* MODAL: EMAIL BUNDLE PREVIEW (BEFORE SENDING TO TEAM LEADER) */}
+      {/* ===================================================================== */}
+      {emailPreviewModal && (
+        <div className="cert-modal-backdrop" onClick={() => setEmailPreviewModal(null)}>
+          <div className="cert-modal-card" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="cert-modal-header">
+              <div>
+                <div className="cert-modal-title">Email Bundle Preview</div>
+                <div className="cert-modal-sub">
+                  {emailPreviewModal.teamGroup.eventName} • {emailPreviewModal.teamGroup.isTeam ? emailPreviewModal.teamGroup.teamName : emailPreviewModal.teamGroup.leaderName}
+                </div>
+              </div>
+              <button type="button" className="cert-btn cert-btn-ghost cert-btn-sm" onClick={() => setEmailPreviewModal(null)}>
+                <FiX /> Close
+              </button>
+            </div>
+
+            <div className="cert-email-preview-fields">
+              <div><span className="cert-field-label">To (Team Leader)</span><div className="cert-preview-box">{emailPreviewModal.to || 'Missing Team Leader email!'}</div></div>
+              <div><span className="cert-field-label">Subject</span><div className="cert-preview-box">{emailPreviewModal.subject}</div></div>
+              <div><span className="cert-field-label">Message Body</span><pre className="cert-preview-pre">{emailPreviewModal.body}</pre></div>
+              <div>
+                <span className="cert-field-label">Attachments ({emailPreviewModal.attachments.length} PNG file{emailPreviewModal.attachments.length === 1 ? '' : 's'})</span>
+                <div className="cert-attachments-list">
+                  {emailPreviewModal.attachments.map((att) => (
+                    <div key={att.rowKey} className="cert-attachment-chip">
+                      <FiAward style={{ color: '#38bdf8' }} />
+                      <span>{att.fileName}</span>
+                      <span style={{ color: '#71717a' }}>({att.memberName})</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="cert-modal-footer">
+              <button type="button" className="cert-btn cert-btn-ghost" onClick={() => setEmailPreviewModal(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="cert-btn cert-btn-success"
+                disabled={!googleAccessToken || isSendingEmails || !emailPreviewModal.to || emailPreviewModal.attachments.length === 0}
+                onClick={async () => {
+                  const target = emailPreviewModal.teamGroup;
+                  setEmailPreviewModal(null);
+                  await handleSendTeamBundles([target], { skipAlreadySent: false });
+                }}
+              >
+                <FiSend />
+                {googleAccessToken ? `Send ${emailPreviewModal.attachments.length} Certs to Leader` : 'Connect Gmail First'}
+              </button>
+            </div>
           </div>
         </div>
       )}
