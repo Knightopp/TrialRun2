@@ -51,10 +51,11 @@ function parseTeamMembersList(raw) {
   }
   if (!Array.isArray(list)) return [];
   return list
-    .filter((m) => m && (m.name || m.email || m.phone || m.roll))
+    .filter((m) => m && (m.name || m.college || m.email || m.phone || m.roll))
     .map((m, idx) => ({
       member_index: Number(m.member_index) || idx + 2,
       name: String(m.name || '').trim(),
+      college: String(m.college || '').trim(),
       email: String(m.email || '').trim(),
       phone: String(m.phone || '').trim(),
       roll: String(m.roll || '').trim()
@@ -1929,7 +1930,7 @@ See you at *SRISHTI 2.7*! 🚀`;
       const evName = r.events?.name || r.event_name || '';
       const payRef = r.payment_reference || '';
       const teammates = parseTeamMembersList(r.team_members);
-      const teamText = teammates.map(m => `${m.name} ${m.email} ${m.phone} ${m.roll}`).join(' ').toLowerCase();
+      const teamText = teammates.map(m => `${m.name} ${m.college} ${m.email} ${m.phone} ${m.roll}`).join(' ').toLowerCase();
 
       const matchesSearch = !q ||
         pName.toLowerCase().includes(q) ||
@@ -6632,6 +6633,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                             Member {m.member_index || idx + 2}: {m.name || 'Unnamed'}
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', fontSize: '0.78rem', color: '#a1a1aa' }}>
+                            {m.college && <span>College: <strong style={{ color: '#e4e4e7' }}>{m.college}</strong></span>}
                             <span>Email: <strong style={{ color: '#e4e4e7' }}>{m.email || '—'}</strong></span>
                             <span>Phone: <strong style={{ color: '#e4e4e7' }}>{m.phone || '—'}</strong></span>
                             {m.roll && <span>Roll / ID: <strong style={{ color: '#e4e4e7' }}>{m.roll}</strong></span>}

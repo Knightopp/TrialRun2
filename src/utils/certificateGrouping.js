@@ -34,7 +34,7 @@ export function parseTeamMembersList(raw) {
   }
   if (!Array.isArray(list)) return [];
   return list
-    .filter((m) => m && typeof m === 'object' && (m.name || m.email || m.phone || m.roll))
+    .filter((m) => m && typeof m === 'object' && (m.name || m.college || m.email || m.phone || m.roll))
     .map((m, idx) => ({
       member_index: Number(m.member_index) || idx + 2,
       name: String(m.name || '').trim(),

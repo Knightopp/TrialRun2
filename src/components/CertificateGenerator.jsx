@@ -2741,6 +2741,9 @@ export default function CertificateGenerator({
                                           </td>
                                           <td>
                                             <div style={{ fontWeight: 700, color: '#ffffff' }}>{row.Name}</div>
+                                            {row.College && (
+                                              <div style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>{row.College}</div>
+                                            )}
                                             <div style={{ fontSize: '0.72rem', color: '#71717a' }}>
                                               {row.Email || (row._isLeader ? 'No email' : 'Uses leader email for delivery')}
                                               {row._memberRoll ? ` • Roll: ${row._memberRoll}` : ''}
@@ -3346,9 +3349,9 @@ export default function CertificateGenerator({
                                             <span>{row.CertificateID}</span>
                                           </div>
 
-                                          {(row.Email || row._memberRoll) && (
+                                          {(row.College || row.Email || row._memberRoll) && (
                                             <div className="cert-member-sub">
-                                              {row.Email || ''}{row.Email && row._memberRoll ? ' • ' : ''}{row._memberRoll ? `Roll: ${row._memberRoll}` : ''}
+                                              {[row.College, row.Email, row._memberRoll ? `Roll: ${row._memberRoll}` : ''].filter(Boolean).join(' • ')}
                                             </div>
                                           )}
 

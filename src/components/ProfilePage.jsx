@@ -2500,7 +2500,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                               : reg.team_members;
                             if (Array.isArray(rawMembers)) {
                               teamMembersList = rawMembers.filter(
-                                m => m && (m.name || m.phone || m.email || m.roll)
+                                m => m && (m.name || m.college || m.phone || m.email || m.roll)
                               );
                             }
                           } catch (_) {}
@@ -2662,6 +2662,11 @@ See you at *SRISHTI 2.7*! 🚀`;
                                               <span style={{ color: '#ffffff', fontSize: '0.72rem', fontWeight: '600' }}>
                                                 {tm.name || `Member ${tmIdx + 1}`}
                                               </span>
+                                              {tm.college && (
+                                                <span className="profile-mono-meta" style={{ color: '#cbd5e1', fontSize: '0.62rem' }}>
+                                                  {tm.college}
+                                                </span>
+                                              )}
                                               {tm.phone && (
                                                 <span className="profile-mono-meta" style={{ color: '#d4d4d8', fontSize: '0.64rem' }}>
                                                   {tm.phone}

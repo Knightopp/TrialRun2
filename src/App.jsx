@@ -858,10 +858,10 @@ export default function App() {
   const [activeStep, setActiveStep] = useState(1);
 
   const [teamMembers, setTeamMembers] = useState({
-    2: { name: '', email: '', phone: '', roll: '' },
-    3: { name: '', email: '', phone: '', roll: '' },
-    4: { name: '', email: '', phone: '', roll: '' },
-    5: { name: '', email: '', phone: '', roll: '' },
+    2: { name: '', college: '', email: '', phone: '', roll: '' },
+    3: { name: '', college: '', email: '', phone: '', roll: '' },
+    4: { name: '', college: '', email: '', phone: '', roll: '' },
+    5: { name: '', college: '', email: '', phone: '', roll: '' },
   });
 
   const updateTeamMember = (id, field, value) => {
@@ -979,10 +979,10 @@ export default function App() {
     setUpiUniqueCode(activeEventData?.id ? generateUniqueUpiCode(activeEventData.id) : '');
     setIsPaymentPending(false);
     setTeamMembers({
-      2: { name: '', email: '', phone: '', roll: '' },
-      3: { name: '', email: '', phone: '', roll: '' },
-      4: { name: '', email: '', phone: '', roll: '' },
-      5: { name: '', email: '', phone: '', roll: '' },
+      2: { name: '', college: '', email: '', phone: '', roll: '' },
+      3: { name: '', college: '', email: '', phone: '', roll: '' },
+      4: { name: '', college: '', email: '', phone: '', roll: '' },
+      5: { name: '', college: '', email: '', phone: '', roll: '' },
     });
   }, [activeEventData?.dbId, activeEventData?.id]);
 
@@ -1128,7 +1128,7 @@ export default function App() {
       const memberIndex = step - 1;
       const member = teamMembers[memberIndex];
       if (!member) return false;
-      return member.name.trim() !== '' && member.email.trim() !== '' && member.phone.trim() !== '';
+      return member.name.trim() !== '' && (member.college || '').trim() !== '' && member.email.trim() !== '' && member.phone.trim() !== '';
     }
 
     // OTP verification step (only shown when delegate email differs from signed-in session)
@@ -1220,6 +1220,7 @@ export default function App() {
         members.push({
           member_index: i,
           name: teamMembers[i].name,
+          college: (teamMembers[i].college || '').trim(),
           email: teamMembers[i].email,
           phone: teamMembers[i].phone,
           roll: teamMembers[i].roll
@@ -2888,7 +2889,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                             </Step>
 
                             {Array.from({ length: Math.max(0, formTeamSize - 1) }, (_, index) => index + 2).map((memberIndex) => {
-                              const member = teamMembers[memberIndex] || { name: '', email: '', phone: '', roll: '' };
+                              const member = teamMembers[memberIndex] || { name: '', college: '', email: '', phone: '', roll: '' };
                               return (
                                 <Step key={memberIndex}>
                                   <div style={{ maxHeight: isMobile ? 'none' : '55vh', overflowY: 'auto', paddingRight: '0.5rem' }} className="reg-form-fields">
@@ -2896,6 +2897,30 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     <div className="form-group-item">
                                       <label className="field-caption" style={{ color: '#cbd5e1' }}>Full Name</label>
                                       <input type="text" required className="app-input" placeholder="Full Name" value={member.name} onChange={(e) => updateTeamMember(memberIndex, 'name', e.target.value)} />
+                                    </div>
+                                    <div className="form-group-item" style={{ marginTop: '1.25rem' }}>
+                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                                        <label className="field-caption" style={{ color: '#cbd5e1', marginBottom: 0 }}>College / Institute</label>
+                                        {formCollege.trim() && (
+                                          <button
+                                            type="button"
+                                            onClick={() => updateTeamMember(memberIndex, 'college', formCollege.trim())}
+                                            style={{
+                                              background: 'rgba(56, 189, 248, 0.12)',
+                                              border: '1px solid rgba(56, 189, 248, 0.35)',
+                                              color: '#7dd3fc',
+                                              borderRadius: '6px',
+                                              padding: '0.18rem 0.5rem',
+                                              fontSize: '0.7rem',
+                                              fontFamily: 'var(--font-mono)',
+                                              cursor: 'pointer'
+                                            }}
+                                          >
+                                            Same as Lead
+                                          </button>
+                                        )}
+                                      </div>
+                                      <input type="text" required className="app-input" placeholder="e.g. St Thomas College" value={member.college || ''} onChange={(e) => updateTeamMember(memberIndex, 'college', e.target.value)} />
                                     </div>
                                     <div className="form-group-item" style={{ marginTop: '1.25rem' }}>
                                       <label className="field-caption" style={{ color: '#cbd5e1' }}>Email Address</label>
@@ -3377,7 +3402,7 @@ See you at *SRISHTI 2.7*! 🚀`;
                                     </div>
                                     {Array.from({ length: formTeamSize - 1 }, (_, idx) => teamMembers[idx + 2]).filter(Boolean).map((m, idx) => (
                                       <div key={idx} style={{ color: '#a1a1aa', fontSize: '0.74rem', marginTop: '0.2rem' }}>
-                                        {idx + 2}. {m.name || 'Teammate'} {m.phone ? `• ${m.phone}` : ''} {m.email ? `• ${m.email}` : ''}
+                                        {idx + 2}. {m.name || 'Teammate'} {m.college ? `• ${m.college}` : ''} {m.phone ? `• ${m.phone}` : ''} {m.email ? `• ${m.email}` : ''}
                                       </div>
                                     ))}
                                   </div>

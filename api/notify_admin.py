@@ -75,9 +75,12 @@ def build_email(event_type: str, data: dict):
             for idx, m in enumerate(team_members[:10], start=1):
                 if isinstance(m, dict):
                     m_name = html.escape(sanitize_text(m.get("name"), 80) or "Member")
+                    m_college = html.escape(sanitize_text(m.get("college"), 140))
                     m_phone = html.escape(sanitize_text(m.get("phone"), 30))
                     m_email = html.escape(sanitize_text(m.get("email"), 120))
                     line = f"{idx}. {m_name}"
+                    if m_college:
+                        line += f" — {m_college}"
                     if m_phone:
                         line += f" ({m_phone})"
                     if m_email:
